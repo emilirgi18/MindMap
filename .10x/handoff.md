@@ -1,8 +1,8 @@
 # Handoff
 
-**From:** SDE (security-hardening) → **To:** QA / user
+**From:** DevOps (security-hardening, shipped 2026-11-24) → **To:** QA / user
 
-ADR-001 (review items 1–3) and ADR-002 (item 4) are implemented. To ship:
+ADR-001 (review items 1–3) and ADR-002 (item 4) are live (migrations applied, `88e078b` deployed). Steps 1–2 are done:
 1. Apply migrations `20240101000010_security_hardening.sql` and `20240101000011_redeem_invite_approves.sql`, in that order (`supabase db push`, or paste them into the SQL editor).
 2. Deploy the app.
 3. Manual checks:
