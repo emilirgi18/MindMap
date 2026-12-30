@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/server/auth'
 import { getDb } from '@/server/db'
 import { createKyselyDocStore } from '@/server/docs/docStore'
 import { MAX_REQUEST_CHARS, parseDocSaveRequest } from '@/server/docs/saveRequest'
+import { isLoadableYjsUpdate } from '@/server/docs/validateState'
 import { canEditNote, loadNoteAccess } from '@/server/policy/notes'
 
 // The only writer of a note's collaborative document (ADR-003). Saves are
@@ -44,6 +45,8 @@ export async function PUT(request: NextRequest, { params }: { params: { noteId: 
     // The direct connection bypasses RLS, so this check is the guard.
     const facts = await loadNoteAccess(db, user.id, noteId)
     if (!facts || !canEditNote(facts)) return reply({ error: 'Note not found' }, 404)
+    // Storing a state no client can load would lock everyone out of the note.
+    if (!isLoadableYjsUpdate(state)) return reply({ error: 'state is not a document' }, 400)
 
     const store = createKyselyDocStore(db)
     const result = seed

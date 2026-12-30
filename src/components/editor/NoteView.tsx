@@ -89,18 +89,21 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       const ydoc = new Y.Doc()
       let version = note.yjs_version ?? 0
 
-      if (note.yjs_state) {
-        Y.applyUpdate(ydoc, fromBase64(note.yjs_state), STORE)
-      } else if (note.body.trim()) {
-        // A note from before collaborative editing: convert it once. The
-        // server keeps the first conversion; everyone else loads that one.
-        const result = await seedDoc({ noteId: note.id, doc: ydoc, seedUpdate: buildSeedUpdate(note.body), body: note.body })
-        if (!result.ok) {
-          ydoc.destroy()
-          if (!cancelled) setLoadError(result.error)
-          return
+      try {
+        if (note.yjs_state) {
+          Y.applyUpdate(ydoc, fromBase64(note.yjs_state), STORE)
+        } else if (note.body.trim()) {
+          // A note from before collaborative editing: convert it once. The
+          // server keeps the first conversion; everyone else loads that one.
+          const result = await seedDoc({ noteId: note.id, doc: ydoc, seedUpdate: buildSeedUpdate(note.body), body: note.body })
+          if (!result.ok) throw new Error(result.error)
+          version = result.version
         }
-        version = result.version
+      } catch (error) {
+        ydoc.destroy()
+        console.error('[collab] could not open note', { noteId: note.id, error })
+        if (!cancelled) setLoadError(error instanceof Error && error.message ? error.message : 'The note could not be opened')
+        return
       }
       if (cancelled) {
         ydoc.destroy()
@@ -234,7 +237,8 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }, [collab])
 
   useEffect(() => { editorRef.current = editor }, [editor])
-  useEffect(() => { if (!titleEditingRef.current) setTitle(note.title); setSaveStatus('saved') }, [note.id, note.title])
+  // The page is keyed by note id, so this only follows title changes made elsewhere.
+  useEffect(() => { if (!titleEditingRef.current) setTitle(note.title) }, [note.id, note.title])
 
   function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value

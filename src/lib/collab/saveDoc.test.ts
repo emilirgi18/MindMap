@@ -117,6 +117,33 @@ describe('createDocSaver', () => {
     expect(server.version).toBe(1)
   })
 
+  it('tries again by itself after a server error, but not after a refusal', async () => {
+    const server = new FakeDocServer({ state: null })
+    const statuses: SaveStatus[] = []
+    const doc = new Y.Doc()
+    const saver = createDocSaver({
+      noteId: 'n1', doc, getBody: () => textOf(doc), initialVersion: 0,
+      fetchImpl: server.fetch, onStatus: (s) => statuses.push(s), delayMs: 5, retryMs: 20,
+    })
+    onLocalEdits(doc, () => saver.markDirty())
+
+    server.failNext = { status: 503, count: 1 }
+    append(doc, 'x')
+    await saver.flush()
+    expect(statuses.at(-1)).toBe('unsaved')
+    await sleep(60)
+    expect(statuses.at(-1)).toBe('saved')
+    expect(server.version).toBe(1)
+
+    server.failNext = { status: 404, count: 1 }
+    append(doc, 'y')
+    await saver.flush()
+    await sleep(60)
+    expect(statuses.at(-1)).toBe('unsaved')
+    expect(server.requests).toHaveLength(3)
+    saver.destroy()
+  })
+
   it('does nothing when there is nothing to save', async () => {
     const server = new FakeDocServer({ state: null })
     const a = client(server)

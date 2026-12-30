@@ -16,6 +16,8 @@ interface SaverOptions {
   fetchImpl?: typeof fetch
   delayMs?: number
   maxAttempts?: number
+  /** Wait before trying again after a network or server error. */
+  retryMs?: number
 }
 
 export interface DocSaver {
@@ -96,6 +98,7 @@ export function createDocSaver({
   fetchImpl,
   delayMs = 2000,
   maxAttempts = 3,
+  retryMs = 10_000,
 }: SaverOptions): DocSaver {
   let version = initialVersion
   let dirty = false
@@ -107,7 +110,11 @@ export function createDocSaver({
     if (!destroyed) onStatus?.(status)
   }
 
+  /** Offline, rate-limited or a server error: worth trying again by itself. */
+  let retriable = false
+
   async function saveOnce(keepalive: boolean): Promise<boolean> {
+    retriable = false
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       report('saving')
       const result = await putDoc(
@@ -121,6 +128,7 @@ export function createDocSaver({
       }
       if (result.kind === 'failed') {
         console.error('[collab] save failed', { noteId, status: result.status, error: result.error })
+        retriable = result.status === 0 || result.status === 429 || result.status >= 500
         return false
       }
       // Someone saved first: take their document, then try on their version.
@@ -138,9 +146,14 @@ export function createDocSaver({
       const saved = await saveOnce(keepalive)
       keepalive = false
       if (!saved) {
-        // Stays unsaved; the next edit or flush tries again.
+        // Stays unsaved. The next edit or flush tries again, and so does a
+        // timer when the failure may pass by itself.
         dirty = true
         report('unsaved')
+        if (retriable && !destroyed) {
+          clearTimeout(timer)
+          timer = setTimeout(() => void flush(), retryMs)
+        }
         return
       }
     }

@@ -90,7 +90,15 @@ export class CollabProvider {
     if (this.destroyed) return
     if (message.from === this.peerId) return
     if (message.to !== undefined && message.to !== this.peerId) return
+    try {
+      this.apply(message)
+    } catch (error) {
+      // A malformed message from one peer must not stop the relay.
+      console.error('[collab] ignored a message that could not be applied', { type: message.type, error })
+    }
+  }
 
+  private apply(message: CollabMessage) {
     switch (message.type) {
       case 'sync-step-1': {
         const theirVector = fromBase64(message.data)
