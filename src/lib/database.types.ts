@@ -139,6 +139,7 @@ export type Database = {
           body: string
           dm_only: boolean
           yjs_state: string | null
+          yjs_version: number
           folder_id: string | null
           kanban_column_id: string | null
           kanban_position: number | null
@@ -155,6 +156,7 @@ export type Database = {
           body?: string
           dm_only?: boolean
           yjs_state?: string | null
+          yjs_version?: number
           folder_id?: string | null
           kanban_column_id?: string | null
           kanban_position?: number | null
@@ -171,6 +173,7 @@ export type Database = {
           body?: string
           dm_only?: boolean
           yjs_state?: string | null
+          yjs_version?: number
           folder_id?: string | null
           kanban_column_id?: string | null
           kanban_position?: number | null
