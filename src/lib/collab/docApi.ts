@@ -1,0 +1,48 @@
+// The browser side of PUT /api/notes/[noteId]/doc (ADR-003 §4).
+
+export type PutDocResult =
+  | { kind: 'saved'; version: number }
+  | { kind: 'conflict'; state: string | null; version: number }
+  | { kind: 'failed'; status: number; error?: string }
+
+export interface PutDocPayload {
+  state: string
+  body: string
+  expectedVersion: number
+  seed?: boolean
+}
+
+/** Browsers cap the total size of keepalive requests in flight at 64 KB. */
+export const KEEPALIVE_LIMIT = 60 * 1024
+
+export async function putDoc(
+  noteId: string,
+  payload: PutDocPayload,
+  { fetchImpl = fetch, keepalive = false }: { fetchImpl?: typeof fetch; keepalive?: boolean } = {},
+): Promise<PutDocResult> {
+  const body = JSON.stringify(payload)
+  let response: Response
+  try {
+    response = await fetchImpl(`/api/notes/${encodeURIComponent(noteId)}/doc`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: keepalive && body.length <= KEEPALIVE_LIMIT,
+    })
+  } catch {
+    return { kind: 'failed', status: 0, error: 'offline' }
+  }
+
+  let data: Record<string, unknown> = {}
+  try {
+    data = (await response.json()) as Record<string, unknown>
+  } catch {
+    // An empty or non-JSON answer is treated as a failure below.
+  }
+
+  if (response.ok && typeof data.version === 'number') return { kind: 'saved', version: data.version }
+  if (response.status === 409 && typeof data.version === 'number') {
+    return { kind: 'conflict', state: typeof data.state === 'string' ? data.state : null, version: data.version }
+  }
+  return { kind: 'failed', status: response.status, error: typeof data.error === 'string' ? data.error : undefined }
+}

@@ -20,7 +20,7 @@ export default async function NotePage({
     // Stable columns only — always succeeds even before the kanban migration
     supabase
       .from('notes')
-      .select('id, title, body, yjs_state, workspace_id, dm_only')
+      .select('id, title, body, yjs_state, yjs_version, workspace_id, dm_only')
       .eq('id', noteId)
       .is('deleted_at', null)
       .single(),

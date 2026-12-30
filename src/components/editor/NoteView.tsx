@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useEditor, EditorContent } from '@tiptap/react'
+import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import ImageExt from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -10,8 +10,13 @@ import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
 import { Markdown } from 'tiptap-markdown'
 import * as Y from 'yjs'
-import { SupabaseProvider } from '@/lib/yjs/SupabaseProvider'
-import { fromBase64, toBase64, getUserColor } from '@/lib/yjs/utils'
+import { CollabProvider } from '@/lib/collab/CollabProvider'
+import { createSupabaseTransport } from '@/lib/collab/transport.supabase'
+import { fromBase64 } from '@/lib/collab/encoding'
+import { STORE } from '@/lib/collab/origins'
+import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus } from '@/lib/collab/saveDoc'
+import { buildSeedUpdate } from '@/lib/collab/seed'
+import { getUserColor } from '@/lib/yjs/utils'
 import { createClient } from '@/lib/supabase/client'
 import { WikilinkExtension } from './extensions/WikilinkExtension'
 import Toolbar from './Toolbar'
@@ -28,6 +33,7 @@ interface NoteData {
   title: string
   body: string
   yjs_state: string | null
+  yjs_version: number
   workspace_id: string
   dm_only: boolean
   kanban_column_id?: string | null
@@ -47,44 +53,116 @@ interface Props {
   kanbanColumns?: KanbanColumnItem[]
 }
 
-type SaveStatus = 'saved' | 'saving' | 'unsaved'
-
 interface CollabState {
   noteId: string
   ydoc: Y.Doc
-  provider: SupabaseProvider
+  provider: CollabProvider
+  saver: DocSaver
 }
 
 export default function NoteView({ note, role, profile, kanbanColumns = [] }: Props) {
   const router = useRouter()
   const supabase = createClient()
 
-  // Created and destroyed together in one effect (rather than split between
-  // render-body creation and an effect-only cleanup) so the pairing survives
-  // React StrictMode's dev-only mount→cleanup→mount cycle. With the old split
-  // setup, that cycle destroyed the Y.Doc the editor's Collaboration extension
-  // was already bound to, leaving the autosave listener attached to an
-  // orphaned doc that never received edits — so the body silently never saved.
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const editorRef = useRef<Editor | null>(null)
+  // The last Markdown read from the editor, for saves that finish after it is gone.
+  const lastBodyRef = useRef(note.body)
+
+  // The document, its peers and its save loop are created and destroyed
+  // together in one effect, so the pairing survives React StrictMode's
+  // dev-only mount, cleanup, mount cycle. The editor is shown only once the
+  // document is ready (ADR-003 §6), so nothing typed can land in a document
+  // that is about to be replaced.
   const [collab, setCollab] = useState<CollabState | null>(null)
+  const collabRef = useRef<CollabState | null>(null)
 
   useEffect(() => {
-    const ydoc = new Y.Doc()
-    if (note.yjs_state) Y.applyUpdate(ydoc, fromBase64(note.yjs_state))
-    const supabaseClient = createClient()
-    const provider = new SupabaseProvider({ doc: ydoc, supabase: supabaseClient, channelName: note.id })
-    provider.setUser({ name: profile.full_name ?? profile.email, color: getUserColor(profile.id) })
-    setCollab({ noteId: note.id, ydoc, provider })
+    let cancelled = false
+    let teardown: (() => void) | null = null
+    setCollab(null)
+    setLoadError(null)
 
+    async function open() {
+      const ydoc = new Y.Doc()
+      let version = note.yjs_version ?? 0
+
+      try {
+        if (note.yjs_state) {
+          Y.applyUpdate(ydoc, fromBase64(note.yjs_state), STORE)
+        } else if (note.body.trim()) {
+          // A note from before collaborative editing: convert it once. The
+          // server keeps the first conversion; everyone else loads that one.
+          const result = await seedDoc({ noteId: note.id, doc: ydoc, seedUpdate: buildSeedUpdate(note.body), body: note.body })
+          if (!result.ok) throw new Error(result.error)
+          version = result.version
+        }
+      } catch (error) {
+        ydoc.destroy()
+        console.error('[collab] could not open note', { noteId: note.id, error })
+        if (!cancelled) setLoadError(error instanceof Error && error.message ? error.message : 'The note could not be opened')
+        return
+      }
+      if (cancelled) {
+        ydoc.destroy()
+        return
+      }
+
+      const provider = new CollabProvider({ doc: ydoc, transport: createSupabaseTransport(createClient(), note.id) })
+      provider.setUser({ name: profile.full_name ?? profile.email, color: getUserColor(profile.id) })
+
+      const saver = createDocSaver({
+        noteId: note.id,
+        doc: ydoc,
+        initialVersion: version,
+        onStatus: setSaveStatus,
+        getBody: () => {
+          const ed = editorRef.current
+          const bound = ed && !ed.isDestroyed
+            && ed.extensionManager.extensions.some((x) => x.name === 'collaboration' && x.options.document === ydoc)
+          if (bound) lastBodyRef.current = ed.storage.markdown?.getMarkdown?.() ?? lastBodyRef.current
+          return lastBodyRef.current
+        },
+      })
+      const stopTracking = onLocalEdits(ydoc, () => saver.markDirty())
+
+      // Closing or hiding the tab: send what is unsaved straight away.
+      const flushNow = () => void saver.flush({ keepalive: true })
+      const onVisibility = () => {
+        if (document.visibilityState === 'hidden') flushNow()
+      }
+      window.addEventListener('pagehide', flushNow)
+      document.addEventListener('visibilitychange', onVisibility)
+
+      teardown = () => {
+        window.removeEventListener('pagehide', flushNow)
+        document.removeEventListener('visibilitychange', onVisibility)
+        stopTracking()
+        provider.destroy()
+        // Save what is left before letting the document go.
+        void saver.flush().finally(() => {
+          saver.destroy()
+          ydoc.destroy()
+        })
+      }
+      const state = { noteId: note.id, ydoc, provider, saver }
+      collabRef.current = state
+      setCollab(state)
+    }
+
+    void open()
     return () => {
-      provider.destroy()
-      ydoc.destroy()
+      cancelled = true
+      collabRef.current = null
+      teardown?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note.id])
+  }, [note.id, loadAttempt])
 
   const [title, setTitle] = useState(note.title)
   const [dmOnly, setDmOnly] = useState(note.dm_only)
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [imageError, setImageError] = useState<string | null>(null)
   const [showGraph, setShowGraph] = useState(false)
 
@@ -97,37 +175,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }
 
   const titleTimer      = useRef<ReturnType<typeof setTimeout>>()
-  const snapTimer       = useRef<ReturnType<typeof setTimeout>>()
-  const editorRef       = useRef<ReturnType<typeof useEditor>>(null)
   const titleEditingRef = useRef(false)
-
-  const flushSnapshot = useCallback(async () => {
-    const ed = editorRef.current
-    if (!ed || ed.isDestroyed || !collab) return
-    setSaveStatus('saving')
-    try {
-      const yjsState = toBase64(Y.encodeStateAsUpdate(collab.ydoc))
-      const body = ed.storage.markdown?.getMarkdown?.() ?? ''
-      const { error } = await supabase.from('notes').update({ yjs_state: yjsState, body }).eq('id', note.id)
-      setSaveStatus(error ? 'unsaved' : 'saved')
-      if (error) console.error('Save failed:', error)
-    } catch (err) {
-      console.error('Save threw:', err)
-      setSaveStatus('unsaved')
-    }
-  }, [collab, supabase, note.id])
-
-  useEffect(() => {
-    if (!collab) return
-    const ydoc = collab.ydoc
-    function handleDocUpdate() {
-      setSaveStatus('unsaved')
-      clearTimeout(snapTimer.current)
-      snapTimer.current = setTimeout(flushSnapshot, 2000)
-    }
-    ydoc.on('update', handleDocUpdate)
-    return () => { ydoc.off('update', handleDocUpdate); clearTimeout(snapTimer.current) }
-  }, [collab, flushSnapshot])
 
   async function uploadImage(file: File): Promise<string> {
     const ext = file.name.split('.').pop() ?? 'png'
@@ -145,18 +193,23 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     } else {
       ed.chain().focus().setImage({ src: url }).run()
     }
-    clearTimeout(snapTimer.current)
-    await flushSnapshot()
+    await collabRef.current?.saver.flush()
   }
 
   const editor = useEditor({
     immediatelyRender: false,
+    editable: Boolean(collab),
     extensions: [
       StarterKit.configure({ history: false }),
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
       ImageExt.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: 'Start writing…' }),
-      ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({ provider: collab.provider })] : []),
+      ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({
+        provider: collab.provider,
+        // The extension writes this into the shared presence state when it
+        // starts; without it, peers see "User: <number>" instead of a name.
+        user: { name: profile.full_name ?? profile.email, color: getUserColor(profile.id) },
+      })] : []),
       WikilinkExtension,
     ],
     editorProps: {
@@ -189,8 +242,8 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }, [collab])
 
   useEffect(() => { editorRef.current = editor }, [editor])
-  useEffect(() => { if (!editor || note.yjs_state || !note.body) return; editor.commands.setContent(note.body) }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!titleEditingRef.current) setTitle(note.title); setSaveStatus('saved') }, [note.id, note.title])
+  // The page is keyed by note id, so this only follows title changes made elsewhere.
+  useEffect(() => { if (!titleEditingRef.current) setTitle(note.title) }, [note.id, note.title])
 
   function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const val = e.target.value
@@ -272,7 +325,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       </div>
 
       {/* Formatting toolbar */}
-      {editor && (
+      {editor && collab && (
         <Toolbar
           editor={editor}
           onImageFile={canEdit ? (file) => uploadImage(file).then((url) => insertImageUrl(url)).catch((err) => { console.error(err); setImageError('Image upload failed') }) : undefined}
@@ -289,7 +342,18 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       {/* Editor + bottom panels, with an optional right-side linked-graph panel */}
       <div className="flex-1 min-h-0 flex gap-4 px-10 py-4">
         <div className="flex-1 min-w-0 overflow-y-auto">
-          <EditorContent editor={editor} />
+          {collab ? (
+            <EditorContent editor={editor} />
+          ) : loadError ? (
+            <div role="alert" className="flex items-center gap-3 py-1 text-sm text-slate-400">
+              <span>{loadError}</span>
+              <button onClick={() => setLoadAttempt((n) => n + 1)} className="text-orange-400 hover:text-orange-300">
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="py-1 text-sm text-slate-500" aria-busy="true">Opening note</p>
+          )}
           <div className="mt-6 pt-5 border-t border-[#334155] flex gap-10">
             <div className="flex-1 min-w-0">
               <NoteLinksPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
