@@ -1,6 +1,8 @@
 # Handoff
 
-**From:** Architect + Staff Engineer (`yjs-sync` design, 2026-12-30) → **To:** EM + Senior Engineer (planning)
+**From:** EM + Senior Engineer (`yjs-sync` plan, 2026-12-30) → **To:** SDE + DBA (implementation)
+
+Ordered tasks T1–T11 are in `decisions/engineering-manager/yjs-sync.md`, and the approach for each is in `decisions/senior-engineer/yjs-sync.md`.
 
 Read ADR-003 (`.10x/adrs/003-yjs-sync-portable.md`), then `decisions/architect/yjs-sync.md` (components, data flow, failure modes) and `decisions/staff-engineer/yjs-sync.md` (conventions). Spec: `.10x/specs/2026-12-30-general-notes-direction.md` §9 and §11.
 
