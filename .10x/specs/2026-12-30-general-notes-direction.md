@@ -136,7 +136,10 @@ MindMap must run on **Postgres, MySQL 8+ or SQLite**, chosen by configuration (`
 - Images live in Supabase Storage.
 
 **Rules**
-1. **One query layer:** Kysely, which has dialects for Postgres, MySQL and SQLite and one set of typed queries. The alternatives (Prisma, Drizzle) are weighed in the `data-layer` ADR.
+1. **One query layer: Kysely** (user decision, 2026-12-30). It picks the dialect at runtime, keeps one set of typed queries and one TypeScript migration history for all three engines, and has `withRecursive`.
+   - Prisma was weighed: one `provider` per schema and per migration history (as of Prisma 7), no common table expressions, but schema-first auto-migrations and easier relations.
+   - Drizzle was weighed: a separate schema per dialect.
+   - The cost accepted: migrations and joins are written by hand.
 2. **Authorization lives only in the app.** A server-side policy module, `can(user, action, resource)`, denies by default, and every repository call takes the acting user. RLS can't be relied on, since MySQL and SQLite have none. On Supabase, RLS stays switched on as deny-all for the browser's roles.
    The cost being accepted: there's no second wall in the database, so the policy module gets a test for every rule.
 3. **The browser never touches the database:** no anon-key queries. Reads and writes go through server components, server actions and route handlers.
