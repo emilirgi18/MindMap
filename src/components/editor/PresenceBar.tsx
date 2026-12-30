@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { SupabaseProvider } from '@/lib/yjs/SupabaseProvider'
+import type { CollabProvider } from '@/lib/collab/CollabProvider'
 
 interface AwarenessUser {
   name: string
@@ -13,7 +13,7 @@ interface AwarenessState {
 }
 
 interface Props {
-  provider: SupabaseProvider | null
+  provider: CollabProvider | null
 }
 
 export default function PresenceBar({ provider }: Props) {
