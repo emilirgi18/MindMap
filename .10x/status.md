@@ -5,9 +5,9 @@
 - Direction: general-purpose linked notes, personal and shared, weighted equally. UI: `@emilirgi/ui` with the Parchment palette.
 - Database: engine-agnostic (Postgres, MySQL 8+ or SQLite); spec §11.
 - Sub-projects, in order: 1 `yjs-sync` (the first slice of the portable data layer) → 2 `platform-upgrade` → 3 `data-layer` → 4 `kit-screens` → 5 `files-page`.
-- Next: the design for sub-project 1 (`yjs-sync`). The architect reads spec §9, then ADR-003. No code yet.
+- `yjs-sync`: **Design Complete** (2026-12-30). ADR-003 accepted; `decisions/architect/yjs-sync.md` and `decisions/staff-engineer/yjs-sync.md` written. Next: planning (EM and senior engineer).
 
-**Phase:** general-notes: Strategy Complete (2026-12-30). security-hardening: shipped 2026-11-24, awaiting manual verification
+**Phase:** general-notes: Strategy Complete; yjs-sync: Design Complete (2026-12-30). security-hardening: shipped 2026-11-24, awaiting manual verification
 **Last code activity:** 2026-06-30 (`3b59898 hotfix`)
 
 ## Open findings (awaiting user confirmation)
