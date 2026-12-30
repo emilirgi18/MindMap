@@ -3,7 +3,8 @@
 ## General notes: Strategy Complete (2026-12-30)
 - Spec: `.10x/specs/2026-12-30-general-notes-direction.md`. Phase 1: `decisions/cto/general-notes.md`, `decisions/product-manager/general-notes.md`.
 - Direction: general-purpose linked notes, personal and shared, weighted equally. UI: `@emilirgi/ui` with the Parchment palette.
-- Sub-projects, in order: 1 `yjs-sync` → 2 `platform-upgrade` → 3 `general-model` → 4 `kit-screens` → 5 `files-page`.
+- Database: engine-agnostic (Postgres, MySQL 8+ or SQLite); spec §11.
+- Sub-projects, in order: 1 `yjs-sync` (the first slice of the portable data layer) → 2 `platform-upgrade` → 3 `data-layer` → 4 `kit-screens` → 5 `files-page`.
 - Next: the design for sub-project 1 (`yjs-sync`). The architect reads spec §9, then ADR-003. No code yet.
 
 **Phase:** general-notes: Strategy Complete (2026-12-30). security-hardening: shipped 2026-11-24, awaiting manual verification

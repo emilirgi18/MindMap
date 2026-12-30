@@ -25,3 +25,9 @@ Build. The value is owning the tool and its data on the user's own Supabase, wit
 - **A migration on a drifted live database** ("dev is prod"). Mitigation: back up, run `supabase db diff`, then migrate, with a per-user before/after access check.
 - **Yjs correctness.** Mitigation: Vitest tests for catch-up and save-and-retry before shipping.
 - **Two TTRPG-style apps with separate identities.** Accepted by the user's choice; revisit if both keep growing toward each other.
+
+## Database: engine-agnostic (user decision, 2026-12-30)
+- MindMap must run on Postgres, MySQL 8+ or SQLite. The other two levels considered were any Postgres host behind interfaces (Claude's recommendation) and fully off Supabase now. The rules are in spec §11.
+- Query layer: Kysely (proposed; the `data-layer` ADR weighs Prisma and Drizzle). Authorization is app-only and deny-by-default. The browser never touches the database. Triggers and RPCs become app services. Auth, storage, events and the Yjs transport sit behind interfaces, with Supabase adapters first.
+- Accepted costs: no RLS as a second wall (mitigated with a test for every policy rule); SQL limited to what all three engines support; a socket service is needed later if Supabase Realtime is dropped.
+- Benefit: repository tests run on in-memory SQLite, and moving off Supabase becomes a set of adapters.

@@ -26,7 +26,8 @@ MindMap hedges between a campaign tool and a general notes app, so neither job i
 - UI: `@emilirgi/ui`; the Parchment palette; Newsreader titles.
 - Board drag and drop on React Aria inside MindMap.
 - New: the **Files page** as its own page (not a window), at `/workspace/[id]/files[/folderId]`.
-- Order: yjs-sync → platform-upgrade → general-model → kit-screens → files-page.
+- Database: engine-agnostic (Postgres, MySQL or SQLite); spec §11.
+- Order: yjs-sync → platform-upgrade → data-layer → kit-screens → files-page.
 
 ## Out of scope
 Offline, mobile apps, Notion or Obsidian import, public publishing, AI, a dark theme (for now), TipTap 3, and the image-URL fix unless asked.

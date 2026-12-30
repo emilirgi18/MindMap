@@ -2,6 +2,7 @@
 
 **Status:** The strategy, positioning, model mapping, UI direction and sub-project order were approved by the user in chat on 2026-12-30. Each sub-project still gets its own design approval before any code.
 **Feature slug:** `general-notes` (umbrella). Sub-project slugs are in §8.
+**Amended 2026-12-30:** the database must be engine-agnostic (§11). This changes §8 (sub-project 3 becomes `data-layer`) and §9 (Yjs is built on the portable layer).
 
 ## 1. Why the change
 MindMap started as a campaign notebook for tabletop RPG groups (owner, DM and player roles, DM-only notes). It hedged on that ("for campaigns and beyond"), and its tools (kanban, timeline, graph) were general rather than campaign-specific. The user's other app, `~/Documents/DnD-Playsheet`, already serves the table.
@@ -29,7 +30,7 @@ Sign-in stays Google only. The admin approval gate stays. Invites stay.
 | (new) | `viewer` | read-only: no note, folder, tag, link or board writes |
 | `notes.dm_only` | `notes.restricted` | visible only to `owner` and `admin` |
 
-Every existing member keeps exactly the notes and actions they have today. The viewer role is the only new permission. Details go in the `general-model` spec and ADR.
+Every existing member keeps exactly the notes and actions they have today. The viewer role is the only new permission. Details go in the `data-layer` spec and ADR.
 
 ## 5. Features
 **Kept:** personal workspace; shared workspaces; invites; members; wikilinks and backlinks (`note_links`); tags; nested folders with soft delete; Board (kanban); Timeline; Graph (2D and 3D); images; live co-editing with presence and cursors; admin pages.
@@ -97,28 +98,76 @@ Each one goes through design approval, an ADR, a plan, the build, QA and securit
 
 | # | Slug | What | Why this order |
 |---|---|---|---|
-| 1 | `yjs-sync` | Yjs catch-up on connect and saves that can't overwrite each other (§9) | The only item that loses data. It's small and touches only `src/lib/yjs` and the save path |
+| 1 | `yjs-sync` | Yjs catch-up on connect and saves that can't overwrite each other (§9). Built as **the first slice of the portable data layer** (§11): Kysely, `DocStore`, `CollabTransport`, and the first app-level policy check | The only item that loses data. It proves the data layer on one table before everything moves to it |
 | 2 | `platform-upgrade` | Next 14.2 → 16.5, React 18 → 19, Tailwind 3.4 → 4, `@supabase/ssr` 0.5 → 0.12, `@emilirgi/ui`, the Parchment theme | Everything after builds on it. Localhost turns Parchment here |
-| 3 | `general-model` | The roles and visibility migration (§4), access rules, viewer enforcement, no campaign words in the UI | The model the screens need |
+| 3 | `data-layer` | The portable data layer everywhere (§11), plus the role and visibility migration (§4): repositories, the policy module, no browser database access, triggers and RPCs moved into app services, server-pushed events, the auth and storage interfaces, a portable baseline schema, contract tests on three engines | The access rules get rewritten here anyway. The screens need the new model |
 | 4 | `kit-screens` | The unslop passes over every screen on kit parts, including the React Aria board | The visible rebuild |
-| 5 | `files-page` | The Files page (§7.3) | New feature. It needs the kit (2) and benefits from the model (3) |
+| 5 | `files-page` | The Files page (§7.3) | New feature. It needs the kit (2) and the data layer (3) |
 
 ## 9. Yjs sync design (proposed; approve in the `yjs-sync` design)
-- **Catch-up on connect:** on every subscribe and re-subscribe to the private `collab:<noteId>` channel, a client broadcasts `sync-step-1` with its state vector. Peers reply with `sync-step-2`, the update it is missing, and send their own state vector so the exchange runs both ways. This also recovers broadcasts dropped during a disconnect. The channel's access rules don't change.
-- **Saves that can't overwrite:** a new column, `notes.yjs_version bigint not null default 0`. A save writes `yjs_state` and `body` only where `yjs_version` still matches what the client last saw, and bumps it. On a mismatch, the client fetches the stored state, applies it to its own document (Yjs merges never lose edits), and retries up to 3 times. Only clients with local-origin edits save.
-- **Converting a legacy note once:** for a note with a Markdown `body` and no `yjs_state`, each client builds the seed off-screen: a headless editor turns the Markdown into ProseMirror JSON, then `prosemirrorJSONToYDoc` builds the document. A save from version 0 to 1, made only where `yjs_state is null`, decides the winner. Losers load the stored state. No duplicated content.
-- **Tests:** Vitest is added. Two-document catch-up, and save-and-retry against a fake store. These are the project's first tests.
+- **Catch-up on connect:** on every subscribe and re-subscribe, a client sends `sync-step-1` with its state vector. Peers reply with `sync-step-2`, the update it is missing, and send their own state vector so the exchange runs both ways. This also recovers broadcasts dropped during a disconnect. It runs against a `CollabTransport` interface. The first adapter is the existing private Supabase Realtime channel `collab:<noteId>`, whose access rules don't change.
+- **Saves that can't overwrite:** a new column, `notes.yjs_version` (an integer, default 0). Saves no longer go from the browser to the database. The browser calls a server route (`PUT /api/notes/[id]/doc`), which checks `can(user, 'edit', note)` and calls `DocStore.save(noteId, expectedVersion, state, body)`. That runs `UPDATE notes SET … , yjs_version = yjs_version + 1 WHERE id = ? AND yjs_version = ?`, and success is one updated row. That is portable SQL with no `RETURNING`.
+  On a conflict, the route answers with the stored state and version. The client applies it to its own document (Yjs merges never lose edits) and retries up to 3 times. Only clients with local-origin edits save.
+- **Converting a legacy note once:** for a note with a Markdown `body` and no `yjs_state`, each client builds the seed off-screen: a headless editor turns the Markdown into ProseMirror JSON, then `prosemirrorJSONToYDoc` builds the document. `DocStore.seed` saves from version 0 to 1 only where `yjs_state` is null, which decides the winner. Losers load the stored state. No duplicated content.
+- **Database access:** Kysely on the existing Supabase Postgres through a server-only `DATABASE_URL` (the transaction pooler). The `yjs_version` column is added with a Supabase SQL migration for now and carried into the portable baseline schema in `data-layer`.
+- **Tests:** Vitest is added, with:
+  - two-document catch-up over a fake transport
+  - save-and-retry
+  - `DocStore` contract tests on SQLite, which proves portability from the first slice
+
+  These are the project's first tests.
 
 ## 10. Success criteria
 - No "campaign", "DM" or "player" in user-facing copy (grep of `src/`).
-- After the `general-model` migration, every existing user can read and write exactly the same set of notes as before (a SQL before/after check per user).
+- After the `data-layer` migration, every existing user can read and write exactly the same set of notes as before (a SQL before/after check per user).
 - Two clients editing the same note concurrently both keep every edit after saves (Vitest), and opening a legacy note in two tabs never doubles its content.
 - A viewer can't write any row (an access-rule check from a viewer session).
 - `npx ui-contrast` passes on the Parchment theme. Every screen can be reached by keyboard and has visible focus.
 - `npm run build` passes on Next 16. The production deploy succeeds.
+- The repository contract tests pass on SQLite, Postgres and MySQL. `grep` finds no browser-side database client and no Supabase import outside `src/server/adapters/supabase`.
 
-## 11. Open, settled in later specs
+## 11. Database agnosticism (user decision, 2026-12-30: any database engine)
+MindMap must run on **Postgres, MySQL 8+ or SQLite**, chosen by configuration (`DATABASE_URL` and a dialect). The other two levels considered were any Postgres host and fully off Supabase now. Today everything is tied to Supabase:
+- 12 client components query the database from the browser.
+- Authorization is 47 RLS policies and 14 plpgsql functions.
+- There are about 108 `.from()` calls with no data layer.
+- The board, timeline and graph refresh from `postgres_changes`.
+- Sign-in uses Supabase Auth, with `profiles.id` referencing `auth.users`.
+- Images live in Supabase Storage.
+
+**Rules**
+1. **One query layer:** Kysely, which has dialects for Postgres, MySQL and SQLite and one set of typed queries. The alternatives (Prisma, Drizzle) are weighed in the `data-layer` ADR.
+2. **Authorization lives only in the app.** A server-side policy module, `can(user, action, resource)`, denies by default, and every repository call takes the acting user. RLS can't be relied on, since MySQL and SQLite have none. On Supabase, RLS stays switched on as deny-all for the browser's roles.
+   The cost being accepted: there's no second wall in the database, so the policy module gets a test for every rule.
+3. **The browser never touches the database:** no anon-key queries. Reads and writes go through server components, server actions and route handlers.
+4. **Portable SQL only:**
+   - App-generated UUIDv7 ids, stored as text.
+   - Booleans and timestamps normalized in the repositories.
+   - No `RETURNING`; upserts go through a helper (`ON CONFLICT` or `ON DUPLICATE KEY`).
+   - `WITH RECURSIVE` is allowed.
+   - No JSON columns, `ILIKE`, triggers, stored functions or database enums.
+   - Large text, such as Yjs state, uses a long-text type mapped per dialect, because MySQL `TEXT` stops at 64 KB.
+5. **Triggers and RPCs become app services**, each run in a transaction:
+   - `handle_new_user` (the profile and personal workspace)
+   - `handle_profile_delete`
+   - `set_updated_at`
+   - `prevent_workspace_type_change`
+   - `enforce_single_dm` (removed by §4)
+   - `guard_profile_privileged_columns`
+   - `get_invite` and `redeem_invite`
+   - `create_campaign_workspace`
+   - the membership and role helpers
+6. **Interfaces, with Supabase adapters first:**
+   - `AuthPort`: Supabase Auth now. Better Auth, which runs on Kysely and works on all three engines, when moving. Sign-in is Google only, so no passwords need migrating; users are matched by email.
+   - `StoragePort`: the S3 API. Supabase Storage, R2, MinIO and AWS all speak it.
+   - `EventBus`: the server pushes workspace events after each change, replacing `postgres_changes`.
+   - `CollabTransport`: Yjs.
+   A move off Supabase Realtime needs a socket service (Vercel can't hold sockets): a Hocuspocus or y-websocket host, or a hosted pub/sub with tokens issued by the server.
+7. **Tests:** repository contract tests run on SQLite in Vitest, and on Postgres and MySQL in CI.
+8. **Data migration** from the current Supabase schema to the portable baseline happens in `data-layer`, with a backup first and per-user access checks before and after.
+
+## 12. Open, settled in later specs
 - Files page: whether to include the grid view and dragging onto folders (§7.3).
 - Whether Timeline keeps a manual order or gains dates.
 - A dark twin for Parchment (later).
-- The live database has drifted from the migrations (review item 9). Run `supabase db diff` before the `general-model` migration.
+- The live database has drifted from the migrations (review item 9). Run `supabase db diff` before the `data-layer` migration.
