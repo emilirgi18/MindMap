@@ -1,13 +1,14 @@
 # Handoff
 
-**From:** EM + Senior Engineer (`yjs-sync` plan, 2026-12-30) → **To:** SDE + DBA (implementation)
+**From:** SDE + DBA (`yjs-sync` built, 2026-12-30) → **To:** QA + Security (verification)
 
-Ordered tasks T1–T11 are in `decisions/engineering-manager/yjs-sync.md`, and the approach for each is in `decisions/senior-engineer/yjs-sync.md`.
+Built on branch `yjs-sync`: see `decisions/sde/yjs-sync.md` (files, deviations, debt) and `decisions/dba/yjs-sync.md` (migrations and their order).
 
-Read ADR-003 (`.10x/adrs/003-yjs-sync-portable.md`), then `decisions/architect/yjs-sync.md` (components, data flow, failure modes) and `decisions/staff-engineer/yjs-sync.md` (conventions). Spec: `.10x/specs/2026-12-30-general-notes-direction.md` §9 and §11.
+To verify:
+- Automated: `npm test` (50 tests), `npx tsc --noEmit`, `npx next build`.
+- Review: `src/app/api/notes/[noteId]/doc/route.ts`, `src/server/policy/notes.ts` (the only guard, since the route bypasses RLS), and migration 000013's column list.
+- Manual, once the user applies 000012 and sets `DATABASE_URL`: two tabs on one note. Edit both, one offline for a while, reload; open a legacy note in two tabs at once; close a tab within 2 s of typing.
 
-To plan: tasks of half a day or less, in dependency order. Tooling and migration first, then the server store, policy and route, then the client transport, provider and save loop, then the seed and `NoteView` integration, then verification.
-
-Constraints: engine-agnostic SQL only; dev is prod; Next 14 for this sub-project. The migration (`yjs_version` plus the `notes` column grants) needs the user's go-ahead before `supabase db push`, and `DATABASE_URL` must be added to `.env.local` and Vercel by the user.
+Rollout order (dev is prod): apply 000012 → deploy → apply 000013. Each step needs the user's go-ahead.
 
 Earlier handoff (security hardening, 2026-11-24): live and waiting on the user's manual checks (`88e078b`).
