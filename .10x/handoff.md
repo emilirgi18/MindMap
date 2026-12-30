@@ -1,14 +1,14 @@
 # Handoff
 
-**From:** DevOps (security-hardening, shipped 2026-11-24) → **To:** QA / user
+**From:** CTO + PM (general-notes strategy, 2026-12-30) → **To:** Architect (sub-project 1, `yjs-sync`)
 
-ADR-001 (review items 1–3) and ADR-002 (item 4) are live (migrations applied, `88e078b` deployed). Steps 1–2 are done:
-1. Apply migrations `20240101000010_security_hardening.sql` and `20240101000011_redeem_invite_approves.sql`, in that order (`supabase db push`, or paste them into the SQL editor).
-2. Deploy the app.
-3. Manual checks:
-   - From the browser console as a normal user, `update profiles set approved=true` should fail.
-   - As a player, `select * from invites` should return nothing. Opening an invite link should still show the right state.
-   - A brand-new account opening an invite link should land in the campaign, not on `/pending`.
-   - Two users editing the same note should still sync. A player should not receive updates on a DM-only note's channel.
+The product is now **general-purpose linked notes**, personal and shared. Read `.10x/specs/2026-12-30-general-notes-direction.md` first. It holds the positioning, the role mapping (§4), the UI direction and the components (§6–7), the five sub-projects (§8) and the proposed Yjs design (§9).
 
-Next candidates: item 6 (Yjs sync handshake), RLS tests + CI.
+Next, for `yjs-sync`:
+1. Present §9 to the user for approval: catch-up on connect over the private channel, saves keyed on `notes.yjs_version`, converting legacy notes once, and Vitest.
+2. Write ADR-003 (Yjs sync), plus `decisions/architect/yjs-sync.md` and `decisions/staff-engineer/yjs-sync.md`.
+3. Plan the work (EM and senior engineer), then build. The DBA writes the migration that adds `yjs_version`.
+
+Constraints: dev is prod (one Supabase project), the live database has drifted from the migrations, and the stack stays on Next 14 for this sub-project. The platform upgrade is sub-project 2.
+
+Earlier handoff (security hardening, 2026-11-24): live and waiting on the user's manual checks (see the ADR-001 and ADR-002 checklists in git history, `88e078b`).

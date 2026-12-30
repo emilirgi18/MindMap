@@ -1,6 +1,12 @@
 # Status
 
-**Phase:** security-hardening: Shipped 2026-11-24, awaiting manual verification
+## General notes: Strategy Complete (2026-12-30)
+- Spec: `.10x/specs/2026-12-30-general-notes-direction.md`. Phase 1: `decisions/cto/general-notes.md`, `decisions/product-manager/general-notes.md`.
+- Direction: general-purpose linked notes, personal and shared, weighted equally. UI: `@emilirgi/ui` with the Parchment palette.
+- Sub-projects, in order: 1 `yjs-sync` → 2 `platform-upgrade` → 3 `general-model` → 4 `kit-screens` → 5 `files-page`.
+- Next: the design for sub-project 1 (`yjs-sync`). The architect reads spec §9, then ADR-003. No code yet.
+
+**Phase:** general-notes: Strategy Complete (2026-12-30). security-hardening: shipped 2026-11-24, awaiting manual verification
 **Last code activity:** 2026-06-30 (`3b59898 hotfix`)
 
 ## Open findings (awaiting user confirmation)
@@ -9,10 +15,10 @@ See `.10x/reviews/2026-11-24-discovery-review.md`.
 - ~~[CRITICAL] Any approved user can list every pending invite token~~ fixed (ADR-001, live)
 - ~~[HIGH] Collab broadcast channels are public: DM-only note edits leak~~ fixed (ADR-001, live)
 - ~~[HIGH] Invite flow for brand-new (unapproved) users looks broken~~ fixed (ADR-002, live)
-- [HIGH] Yjs has no initial-sync handshake, so last-writer-wins snapshots can drop edits
+- [HIGH] Yjs has no initial-sync handshake, so last-writer-wins snapshots can drop edits (sub-project 1, `yjs-sync`)
 - [MED] Images use getPublicUrl on a private bucket
 - [MED] Live DB has drifted from migrations (see migration 000009 comment)
-- [MED] No tests, no CI
+- [MED] No tests, no CI (Vitest starts in `yjs-sync`)
 
 ## Blockers
 Shipped 2026-11-24: migrations 000010 + 000011 applied via `supabase db push`. `88e078b` deployed to Vercel production (success). Manual checks are in the handoff.
