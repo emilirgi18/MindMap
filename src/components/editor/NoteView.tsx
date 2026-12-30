@@ -204,7 +204,12 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
       ImageExt.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: 'Start writing…' }),
-      ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({ provider: collab.provider })] : []),
+      ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({
+        provider: collab.provider,
+        // The extension writes this into the shared presence state when it
+        // starts; without it, peers see "User: <number>" instead of a name.
+        user: { name: profile.full_name ?? profile.email, color: getUserColor(profile.id) },
+      })] : []),
       WikilinkExtension,
     ],
     editorProps: {

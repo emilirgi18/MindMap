@@ -33,14 +33,26 @@ Branch `yjs-sync`, ADR-003. Verdict: **passes the automated gates**. The manual 
 4. The route stored any base64 as `state`, and one bad save could lock everyone out of the note. Yjs now has to load it first.
 5. A title save reset the status to "Saved" while the document still had unsaved edits.
 
-## Not covered (manual, after 000012 and `DATABASE_URL`)
-- [ ] Two tabs on one note, both typing: each sees the other live, "Saved" appears in both, and a reload shows both edits.
-- [ ] Tab B offline (DevTools) while A types, B types too, then B goes back online: both converge without a reload.
-- [ ] A legacy note (body, no `yjs_state`) opened in two tabs at once: the content appears once.
-- [ ] Typing, then closing the tab within 2 s: the edit is there after reopening.
-- [ ] Image paste: it saves at once.
-- [ ] Presence: a cursor appears for the other tab and disappears quickly when that tab closes.
-- [ ] After 000013: a direct `update notes set yjs_state` from the browser console is refused, and title, board, timeline and folder moves still work.
+## Manual checks (2026-12-30, local dev server against the live database, after 000012)
+Run in the browser pane on a throwaway note ("Sync test (delete me)", now in the trash), checking the stored row read-only after each step.
+
+| Check | Result |
+|---|---|
+| Typing in tab 1 shows in tab 2, and the other way | **Pass**: under 1 s both ways |
+| Saves land and survive a reload | **Pass**: both tabs reloaded showing both lines; version 2 |
+| Typing in both tabs within the same 2 s | **Pass**: tab 1 got 409, merged, and the retry returned 200; version 4 with all four edits; both tabs identical and "Saved" |
+| A late joiner gets edits that were never saved | **Pass**: a new tab loaded version 4 and pulled the unsaved phrase from tab 1 through the catch-up exchange |
+| Leaving the page within 1 s of typing | **Pass**: navigating away saved the edit (version 6) |
+| Closing a tab within 1 s of typing | **Not confirmed**: closing a tab *in the browser pane* sent no save, and the edit survived only because another open tab had it. A normal navigation does fire the flush, so the pane's tab close most likely skips `pagehide`. **Re-check in a real browser after the deploy** |
+| Presence cursor shows the user's name | **Fail → fixed**: it showed "User: <number>". The cursor extension overwrote the name with its empty default. This bug was older than the sync work and is fixed in `NoteView` |
+| A departed tab's cursor goes away | **Pass**: gone within 30 s (the presence timeout; page unloads don't run React cleanup) |
+| One tab offline while the other types | **Not run**: the pane can't go offline. The unit tests cover catch-up after a rejoin |
+| An old-style note opened in two tabs at once | **Not run**: the live database has 0 such notes. The unit tests cover the seed race |
+| Image paste saves at once | Not run |
+
+## Still to check after the deploy and 000013
+- [ ] Closing a tab within 2 s of typing, in Chrome: the edit is there after reopening.
+- [ ] A direct `update notes set yjs_state` from the browser console is refused, while title, board, timeline and folder moves still work.
 
 ## Known limits
 - Vercel caps request bodies at 4.5 MB, below the route's own 8 MB limit for `state`. A note whose Yjs state passes about 4.5 MB of base64 stops saving, and the status shows "Unsaved".

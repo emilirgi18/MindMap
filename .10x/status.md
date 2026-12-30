@@ -10,7 +10,8 @@
     - [x] `DATABASE_URL` in `.env.local` (2026-12-30; connection checked read-only: role `postgres`, the `notes` owner, bypasses RLS as designed)
     - [x] 000012 applied to the live database (2026-12-30, user-approved), alone and recorded in `supabase_migrations.schema_migrations`. 118 notes, all at version 0, 0 legacy notes to seed
     - [ ] `DATABASE_URL` on Vercel (user)
-    - [ ] Manual two-tab checks (QA report), locally or after the deploy
+    - [x] Manual two-tab checks, locally against the live database (2026-12-30): live relay, saves, conflict merge, late-joiner catch-up and leave-page flush pass. Closing a tab in the pane sent no save, to re-check in Chrome after the deploy. A presence-name bug that predates this work was fixed
+    - [x] Supabase Auth redirect URLs: added `http://localhost:3000/**` and `https://mindmap.irgi.eu/**` (user-approved, via the Management API); kept the two old entries
     - [ ] Merge `yjs-sync` and deploy (needs the user's go-ahead)
     - [ ] 000013 after the deploy (needs the user's go-ahead). `supabase db push` would now apply only 000013 ADR-003 accepted. Plan in `decisions/engineering-manager/yjs-sync.md`:
   - [x] T1 tooling · [x] T2 migrations (split 000012 and 000013; **not applied**) · [x] T3 db factory · [x] T4 DocStore + SQLite tests · [x] T5 policy + tests · [x] T6 route
