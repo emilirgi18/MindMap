@@ -6,7 +6,13 @@
 - Database: engine-agnostic (Postgres, MySQL 8+ or SQLite); spec §11.
 - Sub-projects, in order: 1 `yjs-sync` (the first slice of the portable data layer) → 2 `platform-upgrade` → 3 `data-layer` → 4 `kit-screens` → 5 `files-page`.
 - `yjs-sync`: **Verification Complete** (2026-12-30), on branch `yjs-sync`. 53 Vitest tests, `tsc` and `next build` pass. QA fixed 5 bugs found in review (`4107f67`). Security: no blockers. Reports are in `.10x/reviews/2026-12-30-yjs-sync-*`.
-  - **Release readiness:** ready for rollout once the user (1) adds `DATABASE_URL` (Supabase transaction pooler, plus optional `DATABASE_CA_CERT`) to `.env.local` and Vercel, and (2) approves each step: apply 000012 → deploy → manual two-tab checks → apply 000013. ADR-003 accepted. Plan in `decisions/engineering-manager/yjs-sync.md`:
+  - **Rollout:**
+    - [x] `DATABASE_URL` in `.env.local` (2026-12-30; connection checked read-only: role `postgres`, the `notes` owner, bypasses RLS as designed)
+    - [x] 000012 applied to the live database (2026-12-30, user-approved), alone and recorded in `supabase_migrations.schema_migrations`. 118 notes, all at version 0, 0 legacy notes to seed
+    - [ ] `DATABASE_URL` on Vercel (user)
+    - [ ] Manual two-tab checks (QA report), locally or after the deploy
+    - [ ] Merge `yjs-sync` and deploy (needs the user's go-ahead)
+    - [ ] 000013 after the deploy (needs the user's go-ahead). `supabase db push` would now apply only 000013 ADR-003 accepted. Plan in `decisions/engineering-manager/yjs-sync.md`:
   - [x] T1 tooling · [x] T2 migrations (split 000012 and 000013; **not applied**) · [x] T3 db factory · [x] T4 DocStore + SQLite tests · [x] T5 policy + tests · [x] T6 route
   - [x] T7 transport + provider + tests · [x] T8 save loop + tests · [x] T9 seed · [x] T10 NoteView · [ ] T11 verify (automated part done; two-tab manual test waits for the migration and `DATABASE_URL`)
 

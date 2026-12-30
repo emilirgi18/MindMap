@@ -10,6 +10,7 @@
 | `20240101000012_notes_yjs_version.sql` | add the column and a comment | **before** deploying `yjs-sync` | yes, the old code never reads it |
 | `20240101000013_notes_doc_column_grants.sql` | revoke table-level `UPDATE` on `notes` from `anon` and `authenticated`; grant `UPDATE (title, dm_only, folder_id, kanban_column_id, kanban_position, timeline_position)` to `authenticated` | **after** `yjs-sync` is live | no: old tabs' saves fail until they reload |
 
+- **Applied:** 000012 on 2026-12-30, run by itself in one transaction through `DATABASE_URL` and recorded in `supabase_migrations.schema_migrations` (version, name, statements), so `supabase db push` won't run it again. 118 notes, all at version 0, and none are legacy (body without Yjs state), so the seed path has nothing to convert today.
 - Column list check: every `.update(` on `notes` in `src/` writes only these columns. `deleted_at` is set through the service role (`createAdminClient`), which keeps its grants.
 - After 000013, check with `\dp public.notes`: `authenticated` should show column privileges only, and `service_role` and `postgres` should be unchanged.
 - Undo 000013: `grant update on table public.notes to authenticated;`. Undo 000012: `alter table public.notes drop column yjs_version;` (only after reverting the code).

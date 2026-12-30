@@ -6,8 +6,8 @@
 - Security: `.10x/reviews/2026-12-30-yjs-sync-security-review.md`. No blockers. S1 (apply 000013) and S2 (`DATABASE_CA_CERT`) are rollout steps.
 
 Rollout, each step only on the user's go-ahead (dev is prod):
-1. The user adds `DATABASE_URL` (and optionally `DATABASE_CA_CERT`) to `.env.local` and to the Vercel project.
-2. Apply `20240101000012_notes_yjs_version.sql` (the column; safe with the live code).
+1. ~~The user adds `DATABASE_URL` to `.env.local`~~ done. Still to do: add it to the Vercel project (and optionally `DATABASE_CA_CERT`).
+2. ~~Apply `20240101000012_notes_yjs_version.sql`~~ done 2026-12-30 (recorded in the migration history).
 3. Merge `yjs-sync` and deploy. Run the manual checklist from the QA report.
 4. Apply `20240101000013_notes_doc_column_grants.sql`. Check with `\dp public.notes`.
 
