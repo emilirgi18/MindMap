@@ -1,6 +1,20 @@
 # Handoff
 
-**From:** DevOps (R2-T18 ship, 2026-12-31) → **To:** the next sub-project, 3 `data-layer` (brainstorming first)
+**From:** brainstorming (`data-layer`, 2026-12-31) → **To:** the user's review of the spec, then Phase 1 (CTO + PM) and Phase 2 (architect + staff engineer, ADR-008)
+
+- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`. The user approved its four sections in chat (architecture and data flow; sign-in; rules and roles; schema and cut-over) and still has to review the written document. Its §1 lists the ten decisions; nothing is open except what §16 leaves to planning.
+- **Branch:** `claude/awesome-shtern-af3bba`, fast-forwarded onto `c609f59` (release 2 delivery notes from `platform-redesign`), so it carries those notes to `main` with the next merge.
+- **Next, once the user approves the spec:**
+  1. Write `decisions/cto/data-layer.md`, `decisions/product-manager/data-layer.md`, and their index lines.
+  2. Write ADR-008 and `decisions/architect/data-layer.md` and `decisions/staff-engineer/data-layer.md`.
+  3. Plan, with the Realtime token spike (spec §6) as the first task. If Realtime refuses a server-signed token, stop and choose a fallback with the user.
+- **Facts found:**
+  - The project's anon key is a legacy JWT, so a legacy JWT secret exists to sign Realtime tokens.
+  - Docker, the Supabase CLI, `pg_dump` and `psql` aren't installed on this machine, so the drift check and the rehearsal use read-only introspection and PGlite (spec §10).
+  - The migration files leave 39 RLS policies (not 47), 13 functions and 6 triggers.
+- **Nothing has touched the live database or production** in this phase.
+
+## Earlier: platform-upgrade delivered (DevOps, R2-T18, 2026-12-31)
 
 - **platform-upgrade is delivered.** Release 2 is merged into `main` as `577a57e` and live on production: CI passed, the Vercel deploy passed, and production was checked signed out and signed in at both widths (`decisions/devops/platform-upgrade.md`). Rollback: `git revert -m 1 577a57e`, no database change.
 - **These notes** were committed on `platform-redesign` after the merge and not pushed, so they cause no docs-only deploy (the user's choice for notes: "With the next merge"). Merge `platform-redesign` into `main` with the next change that ships.
