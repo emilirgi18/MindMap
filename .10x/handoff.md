@@ -1,22 +1,17 @@
 # Handoff
 
-**From:** QA (R2-T17 verify, 2026-12-31) → **To:** DevOps, for R2-T18 ship
+**From:** DevOps (R2-T18 ship, 2026-12-31) → **To:** the next sub-project, 3 `data-layer` (brainstorming first)
 
-- Branch `platform-redesign` (not pushed), at the commit after `5a6f2d0`, the merge of `main` (workspace image cleanup). Release 2 ships in one merge into `main` once the user approves the screenshots.
-- **Verify passed, no blockers:** `.10x/reviews/2026-12-31-platform-upgrade-r2-qa-report.md` and `-security-review.md`. 228 tests, typecheck, clean build, contrast and `npm audit --omit=dev` (0) pass. The board's six keyboard moves showed live in a second tab, and the board is back as it started.
-- **Screenshots for the user:** two before/after contact sheets in the session scratchpad (`shots-r2/sheet-desktop.png`, `shots-r2/sheet-phone.png`). Kept out of the repository: the admin pages show real accounts.
-- **T18 ship:**
-  1. The user approves the preview.
-  2. Merge `platform-redesign` into `main` with `--no-ff`, no pull request.
-  3. Ask before pushing: a push deploys production.
-  4. After the deploy, check production: sign-in redirect, a note, the board, the timeline, the graph, members and the site admin pages, at both widths.
-  5. Rollback: revert the merge commit. Release 2 has no database change.
-- **Ask the user at T18:** whether to bring in `ed3c9c1` from `refs/heads/claude/quizzical-panini-61327f` (the CI branch's production-check notes, `.10x/decisions/devops/ci.md` only). It wasn't merged at T17.
-- **By hand, for the user (the test tools can't):** pointer drags on the board (into an empty column too) and on the timeline; two people typing (cursor labels in the new colours) and an image upload's toast; a real Google sign-in round trip; Waiting for approval with an unapproved account; `error.tsx`; a workspace with no notes; member role change and removal with a second account; site admin focus after a real delete or revoke (live data, only with the user's go-ahead). The graph's folder hues are gone (spec): mention it.
-- **Kit follow-up for `@emilirgi/ui`, the user's call:** a focus ring in `listItemStyles` (MindMap adds it in `globals.css`), and a `relative` scroll box in `DataTable` (MindMap wraps the actions header).
-- **Left for later, outside release 2:** an open linked graph doesn't redraw when this tab adds or removes a link. The inspector's width could be kept in a cookie.
-- Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001. Run `rm -rf .next && npx next build` first, and restart `next start` after a build. Test board: To do (0) with Weekly plan, Doing (1000) with Reading list.
-- In the browser: a background pane tab gets no animation frames, so a reloaded page can stay on its loading fallback; navigate afresh instead. Take each click's element reference from a search in an earlier step.
+- **platform-upgrade is delivered.** Release 2 is merged into `main` as `577a57e` and live on production: CI passed, the Vercel deploy passed, and production was checked signed out and signed in at both widths (`decisions/devops/platform-upgrade.md`). Rollback: `git revert -m 1 577a57e`, no database change.
+- **These notes** were committed on `platform-redesign` after the merge and not pushed, so they cause no docs-only deploy (the user's choice for notes: "With the next merge"). Merge `platform-redesign` into `main` with the next change that ships.
+- **Still for the user to check by hand on production:** pointer drags on the board (into an empty column too) and on the timeline; two people typing (cursor labels in the new colours) and an image upload; a real Google sign-in round trip; Waiting for approval with an unapproved account; `error.tsx`; a workspace with no notes; member role change and removal with a second account; the site admin pages, signed in as production's site admin (the pane's account isn't). The graph's folder hues are gone (spec).
+- **Kit follow-ups for `@emilirgi/ui`, the user's call:** a focus ring in `listItemStyles` (MindMap adds it in `globals.css`), and a `relative` scroll box in `DataTable` (MindMap wraps the actions header).
+- **Left for later:** an open linked graph doesn't redraw when this tab adds or removes a link; the inspector's width could be kept in a cookie; the live database has drifted from the migrations; images of workspaces deleted outside the app stay in storage.
+- **Clean-up, only with the user's OK:** the local branches `platform-redesign` (after the notes merge), `platform-upgrade`, `editor-deps`, `leave-flush-fix`, `private-images`, and the worktrees of the finished side sessions under `.claude/worktrees/`. The test workspace "Test fixtures (delete later)" can be deleted from the site admin page, which also removes its two test images.
+- Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001.
+
+## Earlier: R2-T17 verify (QA, 2026-12-31)
+- No blockers: `.10x/reviews/2026-12-31-platform-upgrade-r2-qa-report.md` and `-security-review.md`. Screenshots at both widths in two contact sheets in the session scratchpad, kept out of the repository (admin pages show real accounts).
 
 ## Earlier: R2-T16 clean-up gates (SDE, 2026-12-31)
 - Every screen is on the kit. The board is `src/components/board/` and `src/components/kanban/`, the timeline `src/components/timeline/TimelineView.tsx`, site admin `src/components/admin/`, members `src/components/members/`. Details: `decisions/sde/platform-upgrade.md`.
