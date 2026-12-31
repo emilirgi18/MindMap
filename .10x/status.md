@@ -36,7 +36,7 @@ See `.10x/reviews/2026-11-24-discovery-review.md`.
 - ~~[MED] Leaving a page right after typing loses the edit if another tab saved in the meantime (yjs-sync, found in R1-T6)~~ fixed (ADR-006, merged 2026-12-31)
 - ~~[MED] Editor libraries carry 3 high advisories (`prosemirror-view` paste XSS, `markdown-it`, `linkify-it`)~~ fixed (merged 2026-12-31)
 - [MED] Live DB has drifted from migrations (see migration 000009 comment)
-- ~~[MED] No CI: the Vitest suite (134 tests) runs only locally (`npm test`); Vercel builds but doesn't test~~ fixed on branch `claude/quizzical-panini-61327f` (`.github/workflows/ci.yml`, `decisions/devops/ci.md`; 2026-12-31): tests, typecheck and build on every push. Not pushed yet; it reports, it does not gate Vercel's deploy
+- ~~[MED] No CI: the Vitest suite (134 tests) runs only locally (`npm test`); Vercel builds but doesn't test~~ fixed on branch `claude/quizzical-panini-61327f` (`.github/workflows/ci.yml`, `decisions/devops/ci.md`; 2026-12-31): tests, typecheck and build on every push. Branch pushed, first run green; not merged into `main`. It reports, it does not gate Vercel's deploy
 
 ## Blockers
 Shipped 2026-11-24: migrations 000010 + 000011 applied via `supabase db push`. `88e078b` deployed to Vercel production (success). Manual checks are in the handoff.
