@@ -1,5 +1,5 @@
 # Security: private-images (2026-12-31)
-ADR-007. No blockers. Finding S-R1-1 stays open until migration 000014 is applied, after the deploy.
+ADR-007. No blockers. **S-R1-1 closed 2026-12-31:** the code is live and migration 000014 is applied; a fresh public storage request gets "Bucket not found". Leftover: the storage CDN serves already-cached public copies until they expire (`max-age=3600`); the two test images were the only ones seen cached, and they are re-checked after the hour (`decisions/devops/private-images.md`).
 
 - **Who gets an image:** signed in (401 otherwise), approved, and a member with a known role in that workspace. The storage read policy applies again when the route signs as the user. Unknown workspaces, bad paths, non-members and unapproved users all get the same 404 with `no-store`, so the route doesn't say which exist.
 - **Paths:** both segments must match a UUID shape (the file with a 1–8 character alphanumeric extension) before anything else runs. The storage path is built from those parts only, so there is no traversal.

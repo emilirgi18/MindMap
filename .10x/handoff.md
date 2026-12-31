@@ -1,22 +1,20 @@
 # Handoff
 
-**From:** DevOps (release 1 and follow-ups merged, 2026-12-31) → **To:** QA (production check), then DevOps (migration 000014, on the user's go-ahead)
+**From:** DevOps (release 1 and follow-ups live, migration 000014 applied, 2026-12-31) → **To:** release 2 (R2-T1)
 
-- Merged into `main` without pull requests, as the user asked ("Dont use PR, just merge"), one merge commit per branch so each can be reverted alone:
-  - `platform-upgrade` (release 1: Next 16.5.3, React 19.3.1, Tailwind 4.3.5, `@supabase/ssr` 0.12.7; the proxy now runs, ADR-005).
-  - `editor-deps` (editor library advisories).
-  - `leave-flush-fix` (ADR-006: stale saves that hold the stored document land; leaving saves merge on the server).
-  - `private-images` (ADR-007: notes link to `/api/images/...`, which checks membership and redirects to a 1-hour signed URL).
+- **Live on production** (merged into `main` without pull requests, as the user asked; one merge commit per branch so each can be reverted alone):
+  - Release 1: Next 16.5.3, React 19.3.1, Tailwind 4.3.5, `@supabase/ssr` 0.12.7; the proxy now runs (ADR-005).
+  - Editor library advisories fixed.
+  - ADR-006: edits made right before leaving a page are kept.
+  - ADR-007: images go through `/api/images/...` and signed URLs.
+- **Migration 000014 applied** (bucket private, no SVG), recorded in the migration history.
 - **Production check:**
-  - Sign out and in: a workspace URL lands on `/login?next=…` and comes back after sign-in.
-  - Sign-in, pending, invite, admin, board, timeline and both graphs look as before.
-  - In a test note, insert an image: its `src` is `/api/images/…` and it loads.
-  - Production keeps its own `ADMIN_USER_ID`.
-- **Then migration 000014** (bucket private, no SVG), with the user's go-ahead, and the checks after it: `decisions/devops/private-images.md`. Until it is applied, image storage URLs still work without a session (S-R1-1 open).
+  - Done: signed-out redirect to `/login?next=…`, image route (401 signed out, signed URL signed in, before and after 000014), Kanban, Timeline and Graph.
+  - Left to the user: sign out and in, and come back to the page asked for.
+- **To re-check after 04:50 UTC (11:50 local):** the two test images' bare public storage URLs, which the storage CDN still served from cache right after 000014. Expect 400. URLs and what to do otherwise: `decisions/devops/private-images.md`.
 - **Rollback:**
   - Revert the merge commit of the branch at fault.
-  - For `private-images` after 000014, make the bucket public again first.
-  - For release 1, see `decisions/devops/` and the R1 security review.
+  - For `private-images`, first `update storage.buckets set public = true where id = 'workspaces';`.
 - Test workspace `c6c70775…` stays for the release 2 comparisons. Two test images stay in storage under it (R1-T6 QA report, and `decisions/qa/private-images.md`); delete them with the workspace, with permission.
 - The local branches `platform-upgrade`, `editor-deps`, `leave-flush-fix` and `private-images` are merged and can be deleted.
 - Next: release 2 (redesign on `@emilirgi/ui`) on branch `platform-redesign`, starting at R2-T1. Plan: `decisions/engineering-manager/platform-upgrade.md`.

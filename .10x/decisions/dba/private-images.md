@@ -1,0 +1,4 @@
+# DBA: private-images (2026-12-31)
+- **Migration 000014** (`20240101000014_private_workspaces_bucket.sql`): `storage.buckets` row `workspaces` set to `public = false`, allowed types JPEG, PNG, GIF and WebP (SVG removed). File size limit unchanged (10 MB). No table or policy changes; the four storage policies from the initial migration stay.
+- **Applied** 2026-12-31, after the code was live and checked on production, with the user's go-ahead ("Yes, apply it"). It ran by itself in one transaction through `DATABASE_URL`: it checked that it updated exactly one row, and recorded `20240101000014 private_workspaces_bucket` in `supabase_migrations.schema_migrations`, so `supabase db push` won't run it again.
+- **Undo:** `update storage.buckets set public = true where id = 'workspaces';` (and add `image/svg+xml` back if ever needed).

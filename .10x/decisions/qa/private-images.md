@@ -13,3 +13,7 @@
 - The note is back to its original text (version 33).
 - **New test object:** `c6c70775-f682-4997-812d-e3d9c6a879ad/images/d5eb335b-0b40-4e1b-b04f-ed6bbfa4838d.png`, now unreferenced. The bucket has 11 objects (10 before). Delete with the test workspace, with permission.
 - Not checked by hand: a signed-in non-member (needs a second account; unit tests cover it). After migration 000014, still to check on production: the public URL is refused, and the route still serves the image.
+- **Production (2026-12-31):**
+  - Before 000014: the old public link pasted into the test note was stored as the route path and loaded through a signed URL, also after a reload. Signed out, the route gave 401. Kanban, Timeline and Graph rendered with no console errors. The note was restored (version 35).
+  - After 000014: the route serves the image (302 to a signed URL, 200 `image/png`). A fresh public storage request is refused (400 "Bucket not found"); cached copies at the storage CDN expire within `max-age=3600`.
+  - Not checked: signing out and in to see the `next` return (the user's own sign-in).
