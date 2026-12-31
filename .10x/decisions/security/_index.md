@@ -3,3 +3,5 @@
 - Realtime broadcast channels that carry content must be private and use `realtime.messages` RLS.
 - Active: [security-hardening](security-hardening.md)
 - Active: [yjs-sync](yjs-sync.md) (no blockers; S1: apply 000013 after the deploy; S2: set `DATABASE_CA_CERT`)
+- Active: [platform-upgrade](platform-upgrade.md) (the proxy had never run; now runs, ADR-005)
+- Approval is checked by the pages that need it (home, workspace layout) and by RLS; the proxy only checks the session and the admin id.

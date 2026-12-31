@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
+import { freshChannelName, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NodeObject, LinkObject } from 'react-force-graph-3d'
 
 const ForceGraph3D = dynamic(() => import('react-force-graph-3d'), {
@@ -64,7 +65,6 @@ export default function GraphView({
 }: Props) {
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
-  const channelRef = useRef<import('@supabase/supabase-js').RealtimeChannel | null>(null)
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
   const [nodes, setNodes] = useState<GraphNode[]>(initialNodes)
   const [links, setLinks] = useState<GraphLink[]>(initialLinks)
@@ -118,16 +118,15 @@ export default function GraphView({
     return () => clearTimeout(timer)
   }, [workspaceId, fetchGraph])
 
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchGraph()), [workspaceId, fetchGraph])
+
   useEffect(() => {
     const supabase = createClient()
 
+    // Database changes on a channel of this view's own. Refresh broadcasts
+    // use the workspace's shared channel (onWorkspaceRefresh above or below).
     const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on('broadcast', { event: 'refresh' }, () => {
-        fetchGraph()
-      })
+      .channel(freshChannelName(`graph-db-${workspaceId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notes', filter: `workspace_id=eq.${workspaceId}` },
@@ -203,9 +202,8 @@ export default function GraphView({
       )
       .subscribe()
 
-    channelRef.current = channel
-    return () => { supabase.removeChannel(channel); channelRef.current = null }
-  }, [workspaceId, fetchGraph])
+    return () => { void supabase.removeChannel(channel) }
+  }, [workspaceId])
 
   const handleNodeClick = useCallback(
     (node: NodeObject) => { router.push(`/workspace/${workspaceId}/note/${node.id as string}`) },

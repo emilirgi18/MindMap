@@ -1,0 +1,17 @@
+# Security: platform-upgrade
+
+## R1-T5 (2026-12-31): the proxy had never run
+- **Finding.** `middleware.ts` (later `proxy.ts`) was at the repo root while the app is in `src/app`. Next only looks next to the `app` folder, so the file never ran, from the initial commit until now. Checked in the build code of Next 14.2.21 and 16.5.3, and in the empty proxy manifest.
+- **Exposure: none found.** Every table's RLS calls `is_approved()`, and the doc route checks approval itself. The home page and the workspace layout redirect signed-out users, and the admin layout and admin actions check `ADMIN_USER_ID`. What an unapproved user could reach was the empty workspace shell.
+- **Fixed** (ADR-005):
+  - The proxy runs from `src/proxy.ts` and verifies the session with `getClaims()`: locally, ES256 key, signature and expiry. It refreshes expired tokens, and the refreshed cookies reach the browser on redirects too.
+  - Responses that set auth cookies carry `Cache-Control: private, no-store` (from `@supabase/ssr` 0.12).
+  - The workspace layout sends unapproved users to `/pending`.
+  - API routes are not redirected; they keep answering 401/403.
+- **Checked:**
+  - Signed out, every page redirects to `/login?next=…`.
+  - A forged ES256 token with a far-future expiry is refused.
+  - `next` can't leave the site: the callback only accepts values starting with `/` and puts the site's origin in front.
+  - Unit tests cover cookies and headers on every redirect, the admin gate and the layout's approval guard.
+- **Accepted:** the proxy trusts a token until it expires (≤1 h) after a sign-out elsewhere. Pages still call `getUser()`, which asks the Auth server.
+- **For R1-T6's review:** sign-out and sign-in done by the user; a real token expiry (the proxy should answer with `Set-Cookie`); a top-level route added later must check approval itself (ADR-005).

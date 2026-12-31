@@ -25,6 +25,9 @@ export async function createClient() {
             // Thrown when called from a Server Component (cookies are read-only).
             // The proxy handles session refresh in that case.
           }
+          // The no-cache headers @supabase/ssr passes as a second argument are
+          // set by the proxy, which runs first on every page request. Server
+          // Actions and Route Handlers here answer POST/PUT, which CDNs don't cache.
         },
       },
     }

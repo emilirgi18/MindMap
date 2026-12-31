@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -21,8 +21,8 @@ import KanbanColumn from './KanbanColumn'
 import { KanbanCardOverlay } from './KanbanCard'
 import { createKanbanColumn, reorderKanbanColumns, reorderKanbanNotes } from '@/lib/actions/kanban'
 import { createClient } from '@/lib/supabase/client'
+import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NoteListItem, KanbanColumnItem } from '@/lib/types'
-import type { RealtimeChannel } from '@supabase/supabase-js'
 
 interface Props {
   initialColumns: KanbanColumnItem[]
@@ -39,7 +39,6 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null)
   const [newColName, setNewColName] = useState('')
   const [addingCol, setAddingCol] = useState(false)
-  const channelRef = useRef<RealtimeChannel | null>(null)
 
   // Fetch fresh notes directly from Supabase (bypasses all Next.js caches)
   const fetchNotes = useCallback(async () => {
@@ -73,10 +72,10 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   useEffect(() => {
     const supabase = createClient()
 
+    // Database changes on a channel of this view's own. Refresh broadcasts
+    // use the workspace's shared channel (onWorkspaceRefresh above or below).
     const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
+      .channel(freshChannelName(`kanban-db-${workspaceId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notes', filter: `workspace_id=eq.${workspaceId}` },
@@ -128,18 +127,15 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
           })
         },
       )
-      .on('broadcast', { event: 'refresh' }, () => { fetchNotes() })
       .subscribe()
 
-    channelRef.current = channel
-    return () => {
-      supabase.removeChannel(channel)
-      channelRef.current = null
-    }
-  }, [workspaceId, fetchNotes])
+    return () => { void supabase.removeChannel(channel) }
+  }, [workspaceId])
+
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchNotes()), [workspaceId, fetchNotes])
 
   function broadcast() {
-    channelRef.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
+    broadcastRefresh(workspaceId)
   }
 
   const sensors = useSensors(

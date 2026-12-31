@@ -18,3 +18,10 @@
 
 ## Release 1 comparisons
 - **R1-T4 Tailwind 4 (2026-12-31):** all 12 baseline screens re-shot on the production build at 1440×900, plus board and admin users at 390×844. No visible difference except data (sidebar order follows last edit). Unavoidable differences: none. Three classes that never rendered in v3 were removed rather than allowed to appear (see `decisions/sde/platform-upgrade.md`).
+- **R1-T5 `@supabase/ssr` 0.12 (2026-12-31):**
+  - Screens are unchanged: the board, timeline, 3D graph, note and admin users all render. Before the realtime fix the board was a blank browser error page.
+  - Signed out, on the production build: pages redirect to `/login?next=…`, which now comes from the proxy. `/pending` and `/login` are open. A doc save gets 401, and a forged token gets `/login`.
+  - Signed in: the approval gate passes, two saves through the proxy returned 200, and the Ideas test note was put back.
+  - Two tabs: adding Ideas to the board in one tab showed the card in the other without a reload, and removing it took it away again.
+  - Not exercised: sign-out and sign-in (the pane holds the user's own session), and a real token expiry. Both are for R1-T6.
+

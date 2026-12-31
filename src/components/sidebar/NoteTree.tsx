@@ -4,8 +4,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTransition, useState, useRef, useEffect } from 'react'
 import { createNote, deleteNote, setNoteFolder } from '@/lib/actions/notes'
 import { createFolder, createSubfolder, deleteFolder, renameFolder, setFolderParent } from '@/lib/actions/folders'
-import { createClient } from '@/lib/supabase/client'
 import { subscribeBoardUpdates, broadcastRefresh } from '@/lib/boardSync'
+import { onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NoteListItem, FolderItem, WorkspaceRole } from '@/lib/types'
 
 export type { NoteListItem }
@@ -323,17 +323,9 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
   }, [editingFolder])
 
   useEffect(() => {
-    const supabase = createClient()
-    const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on('broadcast', { event: 'refresh' }, () => {
-        router.refresh()
-      })
-      .subscribe()
+    const offRefresh = onWorkspaceRefresh(workspaceId, () => router.refresh())
     const unsub = subscribeBoardUpdates(workspaceId, () => router.refresh())
-    return () => { supabase.removeChannel(channel); unsub() }
+    return () => { offRefresh(); unsub() }
   }, [workspaceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tree = buildTree(folders, notes)

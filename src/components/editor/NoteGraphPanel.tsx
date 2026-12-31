@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
+import { onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NodeObject, LinkObject } from 'react-force-graph-2d'
 
 const ForceGraph2D = dynamic(() => import('react-force-graph-2d'), {
@@ -114,14 +115,7 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
     fetchGraph()
   }, [fetchGraph])
 
-  useEffect(() => {
-    const supabase = createClient()
-    const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, { config: { broadcast: { self: false } } })
-      .on('broadcast', { event: 'refresh' }, () => fetchGraph())
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [workspaceId, fetchGraph])
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchGraph()), [workspaceId, fetchGraph])
 
   useEffect(() => {
     function update() {
