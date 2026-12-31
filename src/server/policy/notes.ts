@@ -2,6 +2,7 @@ import 'server-only'
 import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
 import { fromDbBool } from '@/server/db/values'
+import { MEMBER_ROLES } from './workspaces'
 
 /** What the rules need to know about one user and one note. */
 export interface NoteAccessFacts {
@@ -13,7 +14,6 @@ export interface NoteAccessFacts {
   deleted: boolean
 }
 
-const MEMBER_ROLES = new Set(['owner', 'dm', 'player'])
 const RESTRICTED_ROLES = new Set(['owner', 'dm'])
 
 /**

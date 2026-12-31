@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import ImageExt from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
@@ -18,6 +17,8 @@ import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus }
 import { buildSeedUpdate } from '@/lib/collab/seed'
 import { getUserColor } from '@/lib/yjs/utils'
 import { createClient } from '@/lib/supabase/client'
+import { IMAGE_BUCKET, IMAGE_TYPES_LABEL, extensionFor, imagePath, imageSrc } from '@/lib/images'
+import { NoteImage } from './extensions/NoteImage'
 import { WikilinkExtension } from './extensions/WikilinkExtension'
 import Toolbar from './Toolbar'
 import PresenceBar from './PresenceBar'
@@ -27,6 +28,8 @@ import BoardPanel from './BoardPanel'
 import NoteGraphPanel from './NoteGraphPanel'
 import { setNoteDmOnly } from '@/lib/actions/notes'
 import type { KanbanColumnItem } from '@/lib/types'
+
+class UnsupportedImageError extends Error {}
 
 interface NoteData {
   id: string
@@ -178,12 +181,31 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   const titleTimer      = useRef<ReturnType<typeof setTimeout>>(undefined)
   const titleEditingRef = useRef(false)
 
+  /**
+   * Uploads into the workspace's image folder and returns what the note
+   * stores: the image route, which checks access and signs a short-lived
+   * URL (ADR-007). The extension comes from the type, not the file name.
+   */
   async function uploadImage(file: File): Promise<string> {
-    const ext = file.name.split('.').pop() ?? 'png'
-    const path = `${note.workspace_id}/images/${crypto.randomUUID()}.${ext}`
-    const { error: uploadErr } = await supabase.storage.from('workspaces').upload(path, file, { contentType: file.type })
+    const ext = extensionFor(file.type)
+    if (!ext) throw new UnsupportedImageError()
+    const name = `${crypto.randomUUID()}.${ext}`
+    const { error: uploadErr } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .upload(imagePath(note.workspace_id, name), file, { contentType: file.type })
     if (uploadErr) throw uploadErr
-    return supabase.storage.from('workspaces').getPublicUrl(path).data.publicUrl
+    return imageSrc(note.workspace_id, name)
+  }
+
+  function addImage(file: File, pos?: number) {
+    setImageError(null)
+    uploadImage(file)
+      .then((src) => insertImageUrl(src, pos))
+      .catch((err) => {
+        if (err instanceof UnsupportedImageError) return setImageError(`Use a ${IMAGE_TYPES_LABEL} image`)
+        console.error(err)
+        setImageError('Image upload failed')
+      })
   }
 
   async function insertImageUrl(url: string, pos?: number) {
@@ -203,7 +225,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     extensions: [
       StarterKit.configure({ history: false }),
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
-      ImageExt.configure({ inline: false, allowBase64: false }),
+      NoteImage,
       Placeholder.configure({ placeholder: 'Start writing…' }),
       ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({
         provider: collab.provider,
@@ -226,7 +248,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         event.preventDefault()
         const file = img.getAsFile()
         if (!file) return false
-        uploadImage(file).then((url) => insertImageUrl(url)).catch((err) => { console.error(err); setImageError('Image upload failed') })
+        addImage(file)
         return true
       },
       handleDrop(view, event, _slice, moved) {
@@ -236,7 +258,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         if (!img) return false
         event.preventDefault()
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
-        uploadImage(img).then((url) => insertImageUrl(url, pos)).catch((err) => { console.error(err); setImageError('Image upload failed') })
+        addImage(img, pos)
         return true
       },
     },
@@ -329,7 +351,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       {editor && collab && (
         <Toolbar
           editor={editor}
-          onImageFile={canEdit ? (file) => uploadImage(file).then((url) => insertImageUrl(url)).catch((err) => { console.error(err); setImageError('Image upload failed') }) : undefined}
+          onImageFile={canEdit ? (file) => addImage(file) : undefined}
         />
       )}
 

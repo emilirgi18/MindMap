@@ -1,9 +1,9 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import ImageExt from '@tiptap/extension-image'
 import { Markdown } from 'tiptap-markdown'
 import { prosemirrorJSONToYDoc } from 'y-prosemirror'
 import * as Y from 'yjs'
+import { NoteImage } from '@/components/editor/extensions/NoteImage'
 import { WikilinkExtension } from '@/components/editor/extensions/WikilinkExtension'
 
 /**
@@ -18,7 +18,7 @@ export function buildSeedUpdate(markdown: string): Uint8Array {
     extensions: [
       StarterKit.configure({ history: false }),
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
-      ImageExt.configure({ inline: false, allowBase64: false }),
+      NoteImage,
       WikilinkExtension,
     ],
     content: markdown,
