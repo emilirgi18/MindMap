@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { broadcastRefresh } from '@/lib/boardSync'
+import { LinkDot } from '@/components/LinkDot'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -124,7 +125,7 @@ function WikilinkView({ node, updateAttributes }: NodeViewProps) {
         </button>
       ) : (
         <a href={href} onClick={handleClick} className="wikilink" data-wikilink={title}>
-          <span className="note-dot" aria-hidden="true" />
+          <LinkDot />
           {title}
         </a>
       )}
