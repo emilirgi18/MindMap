@@ -4,17 +4,10 @@ import { useContext, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { AppShellContext, SideNav } from '@emilirgi/ui'
 import { NotesTree } from '@/components/notes/NotesTree'
-import { BoardIcon, GraphIcon, MembersIcon, TimelineIcon } from '@/components/icons'
 import type { FolderItem, NoteListItem, WorkspaceWithRole } from '@/lib/types'
-import { workspacePlaces, type PlaceId } from './places'
+import { PLACE_ICONS } from './placeIcons'
+import { workspacePlaces } from './places'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
-
-const PLACE_ICONS: Record<PlaceId, React.ReactNode> = {
-  graph: <GraphIcon />,
-  board: <BoardIcon />,
-  timeline: <TimelineIcon />,
-  members: <MembersIcon />,
-}
 
 /**
  * The sidebar: the workspace switcher, the workspace's places, then its notes. Folded to the

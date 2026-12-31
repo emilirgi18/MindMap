@@ -30,6 +30,7 @@ import {
   Heading3,
   Image,
   Italic,
+  Library,
   Link,
   List,
   ListOrdered,
@@ -55,14 +56,14 @@ import {
   Tag,
   TextQuote,
   Trash2,
+  type LucideIcon,
+  type LucideProps,
   Unlink,
   UserMinus,
   UserPlus,
   Users,
   Waypoints,
   X,
-  type LucideIcon,
-  type LucideProps,
 } from 'lucide-react'
 
 export type IconProps = LucideProps
@@ -94,6 +95,7 @@ export const SignOutIcon = icon(LogOut, 'SignOutIcon')
 export const SearchIcon = icon(Search, 'SearchIcon')
 export const RefreshIcon = icon(RefreshCw, 'RefreshIcon')
 export const SwitchWorkspaceIcon = icon(ChevronsUpDown, 'SwitchWorkspaceIcon')
+export const WorkspaceIcon = icon(Library, 'WorkspaceIcon')
 
 // Notes and folders
 export const NoteIcon = icon(FileText, 'NoteIcon')

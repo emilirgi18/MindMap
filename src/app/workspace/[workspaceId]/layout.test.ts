@@ -44,6 +44,7 @@ vi.mock('next/headers', () => ({
 }))
 vi.mock('@/components/shell/WorkspaceShell', () => ({ WorkspaceShell: () => null }))
 vi.mock('@/components/shell/WorkspaceSidebar', () => ({ WorkspaceSidebar: () => null }))
+vi.mock('@/components/shell/WorkspacePalette', () => ({ WorkspacePalette: () => null }))
 
 const { default: WorkspaceLayout } = await import('./layout')
 

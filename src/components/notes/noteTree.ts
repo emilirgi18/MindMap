@@ -51,17 +51,6 @@ export function buildNoteTree(folders: FolderItem[], notes: NoteListItem[]): Not
   return [...top, ...notesIn(null)]
 }
 
-/** Notes whose title or a tag contains the query (case ignored), with the tags that matched. */
-export function searchNotes(notes: NoteListItem[], query: string): { note: NoteListItem; tags: string[] }[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return []
-  return notes.flatMap((note) => {
-    const tags = note.tags.filter((t) => t.toLowerCase().includes(q))
-    const inTitle = (note.title || 'Untitled').toLowerCase().includes(q)
-    return inTitle || tags.length > 0 ? [{ note, tags }] : []
-  })
-}
-
 /** A folder's name with the names above it, "Research / Books", for menus that list every folder. */
 export function folderPath(folders: FolderItem[], id: string): string {
   const byId = new Map(folders.map((f) => [f.id, f]))

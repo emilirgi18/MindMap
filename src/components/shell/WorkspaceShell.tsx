@@ -19,6 +19,7 @@ export function WorkspaceShell({
   isSiteAdmin,
   sidebarFolded,
   nav,
+  search,
   children,
 }: {
   profile: UserProfile
@@ -26,6 +27,8 @@ export function WorkspaceShell({
   /** From the sidebar cookie, so the server's HTML already has the reader's choice. */
   sidebarFolded: boolean
   nav: React.ReactNode
+  /** The header's search: beside the brand, on its own row under 640px. */
+  search: React.ReactNode
   children: React.ReactNode
 }) {
   const [folded, setFolded] = useState(sidebarFolded)
@@ -51,6 +54,7 @@ export function WorkspaceShell({
         <AppHeader
           brand={{ name: 'MindMap', href: '/' }}
           menuLabel="Open the sidebar"
+          search={search}
           actions={<AccountMenu profile={profile} isSiteAdmin={isSiteAdmin} />}
         />
       }

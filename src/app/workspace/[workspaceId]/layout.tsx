@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { WorkspaceShell } from '@/components/shell/WorkspaceShell'
 import { WorkspaceSidebar } from '@/components/shell/WorkspaceSidebar'
+import { WorkspacePalette } from '@/components/shell/WorkspacePalette'
 import { SIDEBAR_COOKIE } from '@/components/shell/sidebarCookie'
 import type { WorkspaceWithRole, NoteListItem, FolderItem, UserProfile } from '@/lib/types'
 
@@ -44,7 +45,7 @@ export default async function WorkspaceLayout(props: {
   // every workspace page.
   if (!profileRes.data?.approved) redirect('/pending')
 
-  // Fetch tags for all notes in this workspace (used for tag-based search)
+  // Tags for the workspace's notes, which the search palette matches too
   const allNoteIds = (notesRes.data ?? []).map((n) => n.id)
   const tagsRes = allNoteIds.length > 0
     ? await supabase.from('tags').select('note_id, name').in('note_id', allNoteIds)
@@ -109,6 +110,14 @@ export default async function WorkspaceLayout(props: {
       profile={profile}
       isSiteAdmin={isSiteAdmin}
       sidebarFolded={sidebarFolded}
+      search={
+        <WorkspacePalette
+          notes={notes}
+          workspaces={workspaces}
+          currentWorkspaceId={workspaceId}
+          currentRole={current.role}
+        />
+      }
       nav={
         <WorkspaceSidebar
           workspaces={workspaces}

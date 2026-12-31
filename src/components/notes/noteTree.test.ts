@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderItem, NoteListItem } from '@/lib/types'
-import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, searchNotes, type NoteTreeNode } from './noteTree'
+import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, type NoteTreeNode } from './noteTree'
 
 const note = (id: string, folder_id: string | null, title = id, tags: string[] = [], dm_only = false): NoteListItem => ({
   id,
@@ -62,23 +62,6 @@ describe('keys', () => {
     expect(parseKey(folderKey('f1'))).toEqual({ kind: 'folder', id: 'f1' })
     expect(parseKey(noteKey('n1'))).toEqual({ kind: 'note', id: 'n1' })
     expect(parseKey('other')).toBeNull()
-  })
-})
-
-describe('searchNotes', () => {
-  const notes = [note('a', null, 'Reading list', ['books']), note('b', null, 'Weekly plan', ['work', 'Bookings']), note('c', null, '')]
-
-  it('matches titles and tags, case ignored, and says which tags matched', () => {
-    expect(searchNotes(notes, 'BOOK').map((r) => [r.note.id, r.tags])).toEqual([
-      ['a', ['books']],
-      ['b', ['Bookings']],
-    ])
-    expect(searchNotes(notes, 'plan').map((r) => [r.note.id, r.tags])).toEqual([['b', []]])
-  })
-
-  it('finds an untitled note by its shown name, and nothing for blank words', () => {
-    expect(searchNotes(notes, 'untitled').map((r) => r.note.id)).toEqual(['c'])
-    expect(searchNotes(notes, '   ')).toEqual([])
   })
 })
 

@@ -9,7 +9,6 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
-  SearchField,
   SubmenuTrigger,
   Tree,
   TreeItem,
@@ -34,7 +33,7 @@ import { wouldNestInItself } from '@/lib/folderNesting'
 import { broadcastRefresh, subscribeBoardUpdates } from '@/lib/boardSync'
 import { onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { FolderItem, NoteListItem, WorkspaceRole } from '@/lib/types'
-import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, searchNotes, type NoteTreeNode } from './noteTree'
+import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, type NoteTreeNode } from './noteTree'
 import { ConfirmDeleteDialog, RenameFolderDialog } from './TreeDialogs'
 
 type Pending =
@@ -55,7 +54,7 @@ const MORE_BUTTON =
  * The workspace's notes in the sidebar: folders and notes on the kit's Tree, the current note
  * selected. A row opens its note or its folder; its menu holds the rest, moving included. No
  * dragging: the kit's drag adds a grip to every row and offers moves up and down, and no order is
- * stored here (R2-T4 notes). The search goes to the command palette in R2-T5.
+ * stored here (R2-T4 notes). Search is the header's palette (⌘K).
  */
 export function NotesTree({
   notes,
@@ -77,7 +76,6 @@ export function NotesTree({
   const pathname = usePathname()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const [query, setQuery] = useState('')
   const [pending, setPending] = useState<Pending>(null)
   // the drawer on a phone draws a second copy of the sidebar
   const headingId = useId()
@@ -268,7 +266,7 @@ export function NotesTree({
     </MenuTrigger>
   )
 
-  const noteRow = (note: NoteListItem, description?: string) => {
+  const noteRow = (note: NoteListItem) => {
     const name = note.title || 'Untitled'
     const restricted = canSeeRestricted && note.dm_only
     return (
@@ -284,7 +282,6 @@ export function NotesTree({
             {restricted && <span className="sr-only">, restricted</span>}
           </>
         }
-        description={description}
         end={noteMenu({ id: note.id, name, folderId: note.folder_id })}
       />
     )
@@ -314,8 +311,6 @@ export function NotesTree({
     )
   }
 
-  const results = query.trim() ? searchNotes(shown.notes, query) : null
-
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <div className="flex items-center gap-1 pl-3">
@@ -333,10 +328,9 @@ export function NotesTree({
         </IconButton>
       </div>
 
-      <SearchField aria-label="Search notes" placeholder="Search notes" value={query} onChange={setQuery} />
 
       <Tree
-        aria-label={results ? 'Notes found' : 'Notes'}
+        aria-label="Notes"
         selectionMode="single"
         selectedKeys={selectedKeys}
         onSelectionChange={onSelectionChange}
@@ -344,12 +338,10 @@ export function NotesTree({
         onExpandedChange={(keys) => setExpanded(new Set(keys))}
         className="border-0 bg-transparent p-0"
         renderEmptyState={() => (
-          <p className="px-3 py-4 text-small text-muted">{results ? 'No notes match' : 'No notes yet'}</p>
+          <p className="px-3 py-4 text-small text-muted">No notes yet</p>
         )}
       >
-        {results
-          ? results.map(({ note, tags }) => noteRow(note, tags.length > 0 ? `Tags: ${tags.join(', ')}` : undefined))
-          : buildNoteTree(shown.folders, shown.notes).map(renderNode)}
+        {buildNoteTree(shown.folders, shown.notes).map(renderNode)}
       </Tree>
 
       {pending?.kind === 'rename' && (
