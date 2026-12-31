@@ -39,9 +39,11 @@ vi.mock('next/navigation', () => ({
     throw new Error(`redirect:${url}`)
   },
 }))
-vi.mock('@/components/sidebar/Sidebar', () => ({ default: () => null }))
-vi.mock('@/components/sidebar/TopBar', () => ({ default: () => null }))
-vi.mock('@/components/RouterProgress', () => ({ RouterProgress: () => null }))
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => undefined }),
+}))
+vi.mock('@/components/shell/WorkspaceShell', () => ({ WorkspaceShell: () => null }))
+vi.mock('@/components/shell/WorkspaceSidebar', () => ({ WorkspaceSidebar: () => null }))
 
 const { default: WorkspaceLayout } = await import('./layout')
 

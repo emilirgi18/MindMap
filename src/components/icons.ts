@@ -13,6 +13,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   CircleAlert,
   Clock,
   Code,
@@ -92,6 +93,7 @@ export const SidebarCloseIcon = icon(PanelLeftClose, 'SidebarCloseIcon')
 export const SignOutIcon = icon(LogOut, 'SignOutIcon')
 export const SearchIcon = icon(Search, 'SearchIcon')
 export const RefreshIcon = icon(RefreshCw, 'RefreshIcon')
+export const SwitchWorkspaceIcon = icon(ChevronsUpDown, 'SwitchWorkspaceIcon')
 
 // Notes and folders
 export const NoteIcon = icon(FileText, 'NoteIcon')

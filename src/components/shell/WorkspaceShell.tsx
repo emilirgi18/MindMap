@@ -1,0 +1,63 @@
+'use client'
+
+import { useState } from 'react'
+import { AppHeader, AppShell } from '@emilirgi/ui'
+import { RouterProgress } from '@/components/RouterProgress'
+import type { UserProfile } from '@/lib/types'
+import { AccountMenu } from './AccountMenu'
+import { sidebarCookie } from './sidebarCookie'
+
+/**
+ * The frame of every workspace page: the header across the top, the sidebar on the left (from
+ * 768px; a drawer from the header's menu button below that), the page beside it.
+ *
+ * The frame fills the screen and each page scrolls inside it, as the editor, board and graph
+ * expect, rather than the whole document scrolling.
+ */
+export function WorkspaceShell({
+  profile,
+  isSiteAdmin,
+  sidebarFolded,
+  nav,
+  children,
+}: {
+  profile: UserProfile
+  isSiteAdmin: boolean
+  /** From the sidebar cookie, so the server's HTML already has the reader's choice. */
+  sidebarFolded: boolean
+  nav: React.ReactNode
+  children: React.ReactNode
+}) {
+  const [folded, setFolded] = useState(sidebarFolded)
+
+  function onCollapsedChange(next: boolean) {
+    setFolded(next)
+    document.cookie = sidebarCookie(next)
+  }
+
+  return (
+    <AppShell
+      collapsible
+      collapsed={folded}
+      onCollapsedChange={onCollapsedChange}
+      collapseLabel="Fold sidebar"
+      expandLabel="Unfold sidebar"
+      navLabel="Workspace"
+      // overflow-hidden: the kit sizes the sticky sidebar without the header's 1px line, which
+      // would make the document scroll by 1px in a frame of fixed height.
+      className="h-svh overflow-hidden max-md:flex max-md:flex-col"
+      mainClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
+      header={
+        <AppHeader
+          brand={{ name: 'MindMap', href: '/' }}
+          menuLabel="Open the sidebar"
+          actions={<AccountMenu profile={profile} isSiteAdmin={isSiteAdmin} />}
+        />
+      }
+      nav={nav}
+    >
+      <RouterProgress />
+      {children}
+    </AppShell>
+  )
+}
