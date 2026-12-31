@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { AppHeader, AppShell } from '@emilirgi/ui'
+import { useRouter } from 'next/navigation'
+import { AppHeader, AppShell, RouterProvider } from '@emilirgi/ui'
 import { RouterProgress } from '@/components/RouterProgress'
 import type { UserProfile } from '@/lib/types'
 import { AccountMenu } from './AccountMenu'
@@ -35,6 +36,7 @@ export function WorkspaceShell({
   search: React.ReactNode
   children: React.ReactNode
 }) {
+  const router = useRouter()
   const [folded, setFolded] = useState(sidebarFolded)
   const [panel, setPanel] = useState<InspectorPanel | null>(null)
   const [inspectorOpen, setInspectorOpen] = useState(false)
@@ -55,35 +57,38 @@ export function WorkspaceShell({
   }
 
   return (
-    <ShellInspectorContext.Provider value={inspector}>
-      <AppShell
-        collapsible
-        collapsed={folded}
-        onCollapsedChange={onCollapsedChange}
-        collapseLabel="Fold sidebar"
-        expandLabel="Unfold sidebar"
-        navLabel="Workspace"
-        // overflow-hidden: the kit sizes the sticky sidebar without the header's 1px line, which
-        // would make the document scroll by 1px in a frame of fixed height.
-        className="h-svh overflow-hidden max-md:flex max-md:flex-col"
-        mainClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
-        header={
-          <AppHeader
-            brand={{ name: 'MindMap', href: '/' }}
-            menuLabel="Open the sidebar"
-            search={search}
-            actions={<AccountMenu profile={profile} isSiteAdmin={isSiteAdmin} />}
-          />
-        }
-        nav={nav}
-        inspector={panel?.content}
-        inspectorLabel={panel?.label}
-        inspectorOpen={inspectorOpen}
-        onInspectorOpenChange={setInspectorOpen}
-      >
-        <RouterProgress />
-        {children}
-      </AppShell>
-    </ShellInspectorContext.Provider>
+    // React Aria's links (the board's cards) go through Next's router, not a full page load.
+    <RouterProvider navigate={(href) => router.push(href)}>
+      <ShellInspectorContext.Provider value={inspector}>
+        <AppShell
+          collapsible
+          collapsed={folded}
+          onCollapsedChange={onCollapsedChange}
+          collapseLabel="Fold sidebar"
+          expandLabel="Unfold sidebar"
+          navLabel="Workspace"
+          // overflow-hidden: the kit sizes the sticky sidebar without the header's 1px line, which
+          // would make the document scroll by 1px in a frame of fixed height.
+          className="h-svh overflow-hidden max-md:flex max-md:flex-col"
+          mainClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
+          header={
+            <AppHeader
+              brand={{ name: 'MindMap', href: '/' }}
+              menuLabel="Open the sidebar"
+              search={search}
+              actions={<AccountMenu profile={profile} isSiteAdmin={isSiteAdmin} />}
+            />
+          }
+          nav={nav}
+          inspector={panel?.content}
+          inspectorLabel={panel?.label}
+          inspectorOpen={inspectorOpen}
+          onInspectorOpenChange={setInspectorOpen}
+        >
+          <RouterProgress />
+          {children}
+        </AppShell>
+      </ShellInspectorContext.Provider>
+    </RouterProvider>
   )
 }
