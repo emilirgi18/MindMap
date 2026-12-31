@@ -2,7 +2,7 @@
 
 **From:** Architect + Staff Engineer (`data-layer` phase 2, 2026-12-31) → **To:** Engineering Manager + Senior Engineer (phase 3, planning)
 
-- **ADR-008** (`.10x/adrs/008-portable-data-layer-and-better-auth.md`) is **proposed**. The user still has to accept it, and no code is written before they do.
+- **ADR-008** (`.10x/adrs/008-portable-data-layer-and-better-auth.md`) is **accepted** (the user, 2026-12-31: "Accept ADR-008"). Code waits for the phase 3 plan.
 - **Design:**
   - `decisions/architect/data-layer.md`: components, the interfaces (AuthPort, policy actions, `openWorkspace`, `writeWorkspace`, `openSite`, repositories, services, StoragePort, Realtime tokens, revision), data flow and failure modes.
   - `decisions/staff-engineer/data-layer.md`: the standards every task follows.

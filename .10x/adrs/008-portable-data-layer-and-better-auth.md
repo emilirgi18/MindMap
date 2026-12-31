@@ -1,6 +1,6 @@
 # ADR-008: A portable data layer with scoped repositories, Better Auth on `profiles`, and revision polling
 
-**Status:** Proposed (waiting for the user's acceptance)
+**Status:** Accepted (by the user in chat, 2026-12-31: "Accept ADR-008")
 **Date:** 2026-12-31
 **Feature:** data-layer (sub-project 3 of `general-notes`)
 **Author:** 10x-Team (Architect + Staff Engineer)
