@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { removeWorkspaceImages, type ImageCleanup } from '@/server/storage/workspaceImages'
 
 // Guard: all admin actions verify the caller is the admin user
 async function assertAdmin() {
@@ -24,11 +25,26 @@ export async function setUserApproved(userId: string, approved: boolean) {
   revalidatePath('/admin/users')
 }
 
-export async function deleteWorkspace(workspaceId: string) {
+/** What deleting a workspace reports. `images` is set once the row is gone. */
+export type DeleteWorkspaceResult = { error?: string; images?: ImageCleanup }
+
+/** Deletes a workspace: its notes, folders, board and members by cascade, then its stored images. */
+export async function deleteWorkspace(workspaceId: string): Promise<DeleteWorkspaceResult> {
   await assertAdmin()
   const admin = createAdminClient()
-  await admin.from('workspaces').delete().eq('id', workspaceId)
+  const { data, error } = await admin.from('workspaces').delete().eq('id', workspaceId).select('id')
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: 'Not found' }
+
+  // Storage has no cascade. Only now that the row is gone, so a failed delete
+  // keeps its images. A storage failure doesn't bring the workspace back:
+  // the images stay, unreachable, until someone removes them.
+  const images = await removeWorkspaceImages(admin, workspaceId)
+  if (images.error) {
+    console.error('[deleteWorkspace] images left in storage', { workspaceId, removed: images.removed, error: images.error })
+  }
   revalidatePath('/admin/workspaces')
+  return { images }
 }
 
 export async function adminRevokeInvite(inviteId: string) {
