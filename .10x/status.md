@@ -35,6 +35,7 @@ See `.10x/reviews/2026-11-24-discovery-review.md`.
 - ~~[MED] Image URLs work without a session: the live `workspaces` bucket is public (security S-R1-1)~~ fixed (ADR-007; code live and migration 000014 applied 2026-12-31). The storage CDN serves already-cached copies until they expire within an hour
 - ~~[MED] Leaving a page right after typing loses the edit if another tab saved in the meantime (yjs-sync, found in R1-T6)~~ fixed (ADR-006, merged 2026-12-31)
 - ~~[MED] Editor libraries carry 3 high advisories (`prosemirror-view` paste XSS, `markdown-it`, `linkify-it`)~~ fixed (merged 2026-12-31)
+- ~~[MED] `reorderKanbanNotes` and `reorderTimeline` update notes by id with the service-role client after checking membership of the workspace passed, not the note's: a member of one workspace can change board and timeline positions of another workspace's notes whose ids they know (found in R2-T9, live; `decisions/security/platform-upgrade.md`)~~ fixed on branch `claude/hungry-greider-1a0540` (`aba8a57`, 2026-12-31): updates match `workspace_id`, a column of another workspace is refused. Not merged into `main` yet; production still has it
 - [MED] Live DB has drifted from migrations (see migration 000009 comment)
 - ~~[MED] No CI: the Vitest suite (134 tests) runs only locally (`npm test`); Vercel builds but doesn't test~~ fixed (`.github/workflows/ci.yml`, `decisions/devops/ci.md`; branch `claude/quizzical-panini-61327f` merged into `main` as `0f01c7e`, 2026-12-31): tests, typecheck and build on every push. It reports, it does not gate Vercel's deploy
 
