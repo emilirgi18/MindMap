@@ -44,6 +44,7 @@ Branch `claude/upbeat-lovelace-fa0605`, cut from `main` at `5a4cdb1`. Merged int
 - Deleting a note, or an image from a note, still leaves its object. No table links images to notes (ADR-007 decision 3).
 
 ## Merging into `platform-redesign`
+Done by another session as `5a6f2d0`, along these lines: release 2's site-admin check (`{ error: 'Forbidden' }`, no throw) and its shared-workspaces-only filter, then the cleanup; a personal workspace is refused and keeps its images. Shipped to production with release 2 (`577a57e`, 2026-12-31). The plan, as written before:
 - `src/lib/actions/admin.ts` conflicts in `deleteWorkspace`: the redesign rewrote it (`siteAdminId`, `AdminResult`, `.eq('type', 'campaign')`). Take the redesign's version. After its `Not found` check, add the `removeWorkspaceImages` call and the log line, and return `{ images }` typed `AdminResult & { images?: ImageCleanup }`.
 - The redesign's `admin.test.ts` expects `deleteWorkspace('shared')` to give `{}`. A non-UUID id now gives `{ images: { removed: 0, error: 'Not a workspace id' } }` and logs. Update that expectation, or use UUID ids and a `storage` stand-in.
 - This branch's `deleteWorkspace.test.ts` expects `Forbidden` as a throw; on the redesign it is `{ error: 'Forbidden' }`. Update that test, and add a case: a personal workspace gets `Not found` and keeps its images.
