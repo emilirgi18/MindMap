@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation'
+import { Heading, PageHeader, Text } from '@emilirgi/ui'
 import { createClient } from '@/lib/supabase/server'
+import { roleLabel } from '@/lib/labels'
 import MembersView, { type MemberRow } from '@/components/members/MembersView'
 import InvitePanel, { type InviteRow } from '@/components/members/InvitePanel'
 
@@ -57,37 +59,40 @@ export default async function MembersPage(props: { params: Promise<{ workspaceId
   const currentRole = roleData as 'owner' | 'dm' | 'player'
   const canManage = currentRole === 'owner' || currentRole === 'dm'
 
-  const invites: InviteRow[] = (invitesData ?? []).map((inv) => ({
-    id: inv.id,
-    token: inv.token,
-    expiresAt: inv.expires_at,
-    createdAt: inv.created_at,
-  }))
+  const isOwner = currentRole === 'owner'
+  const now = Date.now()
+  const invites: InviteRow[] = canManage
+    ? (invitesData ?? []).map((inv) => ({
+        id: inv.id,
+        token: inv.token,
+        daysLeft: Math.max(0, Math.ceil((new Date(inv.expires_at).getTime() - now) / 86_400_000)),
+      }))
+    : []
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      {/* Header */}
-      <div className="px-6 pt-8 pb-4 shrink-0 border-b border-[#2a3347]">
-        <h1 className="text-2xl font-bold text-white">{workspace.name}</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          {members.length} member{members.length !== 1 ? 's' : ''}
-        </p>
-      </div>
+    <div className="h-full overflow-y-auto">
+      <div className="flex max-w-3xl flex-col gap-10 px-4 py-4 md:px-6 md:py-6">
+        <PageHeader
+          title="Members"
+          description={`${workspace.name} · ${members.length} ${members.length === 1 ? 'member' : 'members'}`}
+        />
 
-      {/* Member list + invite panel */}
-      <div className="flex-1 overflow-y-auto">
-        <MembersView
-          members={members}
-          workspaceId={workspaceId}
-          currentUserId={user.id}
-          currentRole={currentRole}
-          ownerId={workspace.owner_id ?? ''}
-        />
-        <InvitePanel
-          invites={invites}
-          workspaceId={workspaceId}
-          canManage={canManage}
-        />
+        <section aria-labelledby="people" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Heading level={2} size="card" id="people">
+              People
+            </Heading>
+            {isOwner && (
+              <Text size="small" tone="muted">
+                A workspace has one {roleLabel('dm')} at a time: giving someone the role makes the current{' '}
+                {roleLabel('dm')} an {roleLabel('player')}.
+              </Text>
+            )}
+          </div>
+          <MembersView members={members} workspaceId={workspaceId} currentUserId={user.id} isOwner={isOwner} />
+        </section>
+
+        {canManage && <InvitePanel invites={invites} workspaceId={workspaceId} />}
       </div>
     </div>
   )

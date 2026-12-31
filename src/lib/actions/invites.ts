@@ -25,8 +25,16 @@ export async function createInvite(workspaceId: string): Promise<{ error?: strin
   return {}
 }
 
-export async function revokeInvite(workspaceId: string, inviteId: string) {
+export async function revokeInvite(workspaceId: string, inviteId: string): Promise<{ error?: string }> {
   const supabase = await createClient()
-  await supabase.from('invites').delete().eq('id', inviteId)
+  const { data, error } = await supabase
+    .from('invites')
+    .delete()
+    .eq('id', inviteId)
+    .eq('workspace_id', workspaceId)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: 'Not found' }
   revalidatePath(`/workspace/${workspaceId}/members`)
+  return {}
 }

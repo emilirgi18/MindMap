@@ -30,7 +30,7 @@ import {
   type BoardCardMove,
   type BoardColumn,
 } from './boardMoves'
-import { useFocusLater } from './useFocusLater'
+import { useFocusLater } from '@/components/useFocusLater'
 
 export type { BoardCardMove, BoardColumn } from './boardMoves'
 

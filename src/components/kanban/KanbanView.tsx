@@ -5,7 +5,7 @@ import { Button, EmptyState, MenuItem, PageHeader, reorderItems, toast, type Reo
 import { Board, type BoardCardMove, type BoardColumn } from '@/components/board/Board'
 import { applyCardMove } from '@/components/board/boardMoves'
 import { createDragHold } from '@/components/board/dragHold'
-import { useFocusLater, WATCH_DIALOG_MS } from '@/components/board/useFocusLater'
+import { useFocusLater, WATCH_DIALOG_MS } from '@/components/useFocusLater'
 import { AddIcon, RestrictedIcon } from '@/components/icons'
 import {
   createKanbanColumn,

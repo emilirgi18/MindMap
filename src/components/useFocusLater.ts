@@ -8,7 +8,8 @@ export const WATCH_MENU_MS = 600
 export const WATCH_DIALOG_MS = 1500
 
 /**
- * Puts focus on the moved card's or column's control once it has landed, watching for a moment:
+ * Puts focus on a control once the change that took focus away has landed (a moved card or column,
+ * a deleted column, a revoked invite), watching for a moment:
  * while focus is nowhere (the closed menu's button or the dropped row went away with the move), or
  * on the moved card's own row, where React Aria puts it once the menu has faded out. Never from
  * anywhere else.
