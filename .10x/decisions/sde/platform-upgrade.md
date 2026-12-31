@@ -57,3 +57,9 @@
   - With live updates now on, every note save sends the full row to board, timeline and graph viewers, `yjs_state` included. A publication column list (`alter publication … add table notes (id, title, …)`) would keep those messages small. Release 2 or `data-layer`.
   - The editor's `collab:<noteId>` channel has the same leave timing on a quick A → B → A switch: the old channel can be handed back while it is still leaving. Unchanged from `main`; check in R1-T6.
 
+
+### R1-T6 verify (2026-12-31)
+- No source change. Results are in `.10x/reviews/2026-12-31-platform-upgrade-r1-qa-report.md`.
+- `next-env.d.ts` and `tsconfig.tsbuildinfo` are no longer tracked (`.gitignore`), as Next's docs advise: `next dev`, `next build` and `next typegen` rewrite them, so the committed copies kept showing up as changed. New script `npm run typecheck` (`next typegen && tsc --noEmit`) generates the route types a clean checkout needs before `tsc` can run.
+- T5's follow-up on the editor channel: a quick note switch (A → B → A in about 1 s) kept the relay working. A switch faster than the channel's leave round trip wasn't reproduced.
+- Found, not fixed in release 1: an edit made right before leaving a page is lost when another tab saved in the meantime (QA finding 1). It's in the yjs-sync save loop, which release 1 doesn't touch.

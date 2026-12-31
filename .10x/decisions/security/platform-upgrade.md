@@ -15,3 +15,9 @@
   - Unit tests cover cookies and headers on every redirect, the admin gate and the layout's approval guard.
 - **Accepted:** the proxy trusts a token until it expires (≤1 h) after a sign-out elsewhere. Pages still call `getUser()`, which asks the Auth server.
 - **For R1-T6's review:** sign-out and sign-in done by the user; a real token expiry (the proxy should answer with `Set-Cookie`); a top-level route added later must check approval itself (ADR-005).
+
+## R1-T6 (2026-12-31): review
+- Report: `.10x/reviews/2026-12-31-platform-upgrade-r1-security-review.md`. No blockers.
+- Audit: 4 production findings (1 moderate, 3 high) against 6 on `main` (1 critical, 5 high). All four were already on `main`. The three highs (`prosemirror-view`, `markdown-it`, `linkify-it`) run only in the browser editor, and compatible fixes exist. Recommended as their own small change with an editor re-check.
+- S-R1-1 (pre-existing, medium): the live `workspaces` bucket is public, so an image URL works without a session (discovery item 7 confirmed). Needs a private bucket and signed URLs; its own task.
+- S-R1-2 (pre-existing, low): the refresh broadcast channel is public. It carries no content.

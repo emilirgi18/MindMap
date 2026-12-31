@@ -1,6 +1,6 @@
 # ADR-005: The proxy runs from `src/` and checks sessions locally; pages check approval
 
-**Status:** Proposed (R1-T5, 2026-12-31; awaiting the user's review)
+**Status:** Accepted (user, 2026-12-31: "Yes, start R1-T6", in reply to "Accept ADR-005 and start R1-T6?")
 **Date:** 2026-12-31
 **Feature:** platform-upgrade (release 1, R1-T5)
 **Author:** 10x-Team (Architect + Security + SDE)

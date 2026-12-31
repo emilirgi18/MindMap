@@ -25,3 +25,9 @@
   - Two tabs: adding Ideas to the board in one tab showed the card in the other without a reload, and removing it took it away again.
   - Not exercised: sign-out and sign-in (the pane holds the user's own session), and a real token expiry. Both are for R1-T6.
 
+- **R1-T6 verify (2026-12-31):** report in `.10x/reviews/2026-12-31-platform-upgrade-r1-qa-report.md`.
+  - Every baseline screen re-shot on the production build at both widths and diffed pixel by pixel: content areas identical; only the sidebar order differs (data).
+  - Two-tab sync: relay, late joiner, presence, saves, conflict merge, reload, quick note switch and leave-page flush pass.
+  - **Fails, pre-existing (yjs-sync):** leaving a page right after typing loses the edit if the other tab saved after this tab's last save. The keepalive save gets a 409, and the retry can't run while the page unloads. Needs its own fix.
+  - Image upload works. One test object stays in storage under the test workspace (path in the report).
+  - Session refresh with a real expiry: one request 43 s past expiry got a fresh one-hour token from the proxy, with no-store headers.

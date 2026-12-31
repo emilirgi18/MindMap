@@ -1,13 +1,19 @@
 # Handoff
 
-**From:** EM + Senior Engineer (`platform-upgrade` planning, 2026-12-31) → **To:** SDE (release 1, starting at R1-T1)
+**From:** QA + Security (`platform-upgrade` R1-T6 verify, 2026-12-31) → **To:** DevOps (R1-T7 ship, on the user's go-ahead)
 
-- Spec: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Decisions: the redesign is folded in; two releases; one version step per commit; a pilot (shell and note screen) before the other screens.
-- Facts checked: every kit part the spec names exists in `@emilirgi/ui` 1.0.0; TipTap 2, the graphs, zustand and dnd-kit accept React 19; the server `createClient()` has 49 calls in 21 files that need `await`; Next 16 refuses the current `webpack()` block.
-- Strategy: `decisions/cto/platform-upgrade.md` (verdict, options, added and removed packages), `decisions/product-manager/platform-upgrade.md` (stories, success criteria).
-- Design: ADR-004 (`.10x/adrs/004-platform-upgrade-and-kit-ui.md`, proposed), `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`.
-- ADR-004 accepted (2026-12-31). Plan: `decisions/engineering-manager/platform-upgrade.md`. Approach and tricky parts per task: `decisions/senior-engineer/platform-upgrade.md`.
-- R1-T1 done: baseline and test workspace in `decisions/qa/platform-upgrade.md`. R1-T2 done (Next 15.5.31, React 19.3.1; `decisions/sde/platform-upgrade.md`). R1-T3 done (Next 16.5.3, `proxy.ts`, Turbopack; `yjs` is a server external). R1-T4 done (Tailwind 4.3.5, CSS-first config, v3 palette pinned until release 2; screens match the baseline). R1-T5 done (`@supabase/ssr` 0.12.7, supabase-js 2.121). Found and fixed: the proxy had never run, because it was at the root instead of `src/`. It now runs, verifies sessions with `getClaims()`, and leaves the approval check to the pages (ADR-005, proposed). The board, timeline and graph crashed on the new realtime client and now share one refresh channel (`src/lib/workspaceSync.ts`). Next: R1-T6 verify, which adds sign-out/sign-in (by the user), a real token expiry, and a quick note switch with two tabs. Release 1 must look identical; dev is prod, so test only with throwaway notes.
+- Release 1 is verified and ready to ship: Next 16.5.3, React 19.3.1, Tailwind 4.3.5, `@supabase/ssr` 0.12.7 and supabase-js 2.121, with no visible change. Commits `6b5fd72`..`490870a` plus R1-T6, on local branch `platform-upgrade` (not pushed).
+- Reports: `.10x/reviews/2026-12-31-platform-upgrade-r1-qa-report.md` and `…-r1-security-review.md`. No blockers.
+- R1-T7 needs the user's go-ahead for each outward step: push, open the PR, add the Vercel preview URL to the Supabase redirect list (approval first), and merge.
+  - On the preview, the user signs out and in: a workspace URL should land on `/login?next=…` and come back after sign-in. Also look at sign-in, pending, invite, admin, board, timeline and both graphs.
+  - After the merge: check production the same way. Production keeps its own `ADMIN_USER_ID`; the one in `.env.local` is the pane's test account.
+- Found in R1-T6, not part of release 1, each needs its own decision:
+  - An edit made right before leaving a page is lost if another tab saved in the meantime (yjs-sync save loop; QA finding 1 has the cause and two fixes).
+  - Compatible fixes exist for the editor's three high advisories (`npm audit fix --omit=dev`, browser only); do it as its own change with an editor re-check.
+  - The live image bucket is public (S-R1-1).
+- Test workspace `c6c70775…` stays for the release 2 comparisons. One test image stays in storage under it (path in the QA report); delete it with the workspace.
+- What each step changed (T1 to T6): `decisions/sde/platform-upgrade.md`.
+- After release 1: release 2 (redesign on `@emilirgi/ui`) on branch `platform-redesign`, starting at R2-T1. Plan: `decisions/engineering-manager/platform-upgrade.md`.
 
 ## Earlier: `yjs-sync` delivered (2026-12-30)
 
