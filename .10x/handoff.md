@@ -1,15 +1,17 @@
 # Handoff
 
-**From:** SDE/DevOps (`data-layer` DL-T7, 2026-12-31) → **To:** the user (push go-ahead), then SDE, DL-T8 (policy)
+**From:** SDE/DevOps (`data-layer` DL-T7, 2026-12-31) → **To:** SDE, DL-T8 (policy)
 
-- **DL-T7 done locally** (`decisions/sde/data-layer.md`, `decisions/devops/ci.md`):
+- **DL-T7 done** (`decisions/sde/data-layer.md`, `decisions/devops/ci.md`):
   - **CI services:** CI starts Postgres 17 and MySQL 8.4 and runs every contract test on them too.
   - **`npm run check:boundaries`:** enforces seven import rules against `scripts/boundary-allowlist.json`, which may only shrink.
   - **`vercel.json`:** turns off Vercel deployments for this branch.
-- **Next, with a go-ahead:**
-  - **Push** `claude/awesome-shtern-af3bba`, the branch's first push.
-  - **Check the first CI run.** It is the first time the tests meet real Postgres 17 and MySQL 8.4, so MySQL failures are possible.
-  - **Check Vercel.** It should build no preview for the branch.
+- **Pushed** (user: "Push and check CI"):
+  - `cb7c37f` is on `origin/claude/awesome-shtern-af3bba`.
+  - Run [52987004856](https://github.com/emilirgi18/MindMap/actions/runs/52987004856) passed, with 436 tests on four engines. MySQL needed no fixes.
+  - Vercel built nothing for the branch.
+  - This record's commit is local only.
+- **Every push of this branch runs CI.** None deploys anything; a merge into `main` still needs a go-ahead.
 - **Then DL-T8:**
   - `src/lib/data/roles.ts`.
   - `src/server/policy/can.ts`.

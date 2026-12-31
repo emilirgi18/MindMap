@@ -383,7 +383,11 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - Four deliberate breaks of the checker (type-only imports, the copy words, the `//` note, the Supabase wrapper) each failed the tests.
   - From the command line: a new offender exits 1 with the file and line, and so does a clean file left on the list.
   - Overall: 364 tests pass in 38 files, typecheck is clean, `next build` passes, and `git diff --check` is clean.
-- **Not verified yet: the first run on GitHub.** There is no local Postgres or MySQL, so the contract tests have never run on real Postgres 17 or MySQL 8.4; until now MySQL was checked only as compiled SQL. That first run, and whether Vercel honours `deploymentEnabled`, both need the branch pushed [go-ahead].
+- **First run on GitHub** (user: "Push and check CI"): the branch's first push, `cb7c37f`, started run [52987004856](https://github.com/emilirgi18/MindMap/actions/runs/52987004856). **Success in 1 min 35 s.**
+  - Every step passed, the boundary check included.
+  - **436 tests passed, against 364 locally.** The 72 extra are the contract tests on real Postgres 17 and MySQL 8.4. For example, the seed's six engine tests ran four times: 36 tests in CI against 24 locally.
+  - This is the first time the migrations, helpers, policy, DocStore and seed ran on real MySQL 8.4 and Postgres 17. All passed, with no change needed.
+  - **Vercel made nothing for the branch:** no deployment, status or check run, more than two minutes after the push. Earlier branch pushes each got a Preview, such as `557530e` at 04:06. So `deploymentEnabled` works.
 - **Clarified in the staff file:**
   - The Supabase wrapper (`src/lib/supabase/`) counts as `@supabase/*`.
   - Test code is exempt.

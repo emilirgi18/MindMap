@@ -72,7 +72,7 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
 - Delete `.github/workflows/ci.yml`, or disable the workflow in the repository's Actions tab.
 - CI only reads the repository. It touches neither production nor the database.
 
-## data-layer DL-T7 (2026-12-31, on `claude/awesome-shtern-af3bba`, not pushed yet)
+## data-layer DL-T7 (2026-12-31, on `claude/awesome-shtern-af3bba`)
 - **Services:** `postgres:17` and `mysql:8.4`, with health checks.
   - The test step gets `TEST_POSTGRES_URL` and `TEST_MYSQL_URL`, at `127.0.0.1`, so the database harness runs every contract test on them too.
   - Their passwords are fixed, public values. The containers exist only for the job, and nothing in them is real.
@@ -82,3 +82,8 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
   - Check on the first push that Vercel builds nothing for it.
   - Merged into `main`, the setting is harmless, because it names only this branch.
 - **The 15-minute timeout is kept.** The first run shows how long four engines take.
+- **First run** (user: "Push and check CI"): `cb7c37f`, the branch's first push, started run [52987004856](https://github.com/emilirgi18/MindMap/actions/runs/52987004856). **Success in 1 min 35 s.**
+  - Containers started healthy, and every step passed.
+  - **436 tests:** the contract tests ran on SQLite, PGlite, Postgres 17 and MySQL 8.4, against 364 locally on two engines.
+  - **The Postgres log** shows one `duplicate key … profiles_email_key` error. That is a test checking the unique email index, not a failure.
+  - **Vercel:** no deployment, commit status or check run for the branch. Earlier branch pushes each got a Preview.
