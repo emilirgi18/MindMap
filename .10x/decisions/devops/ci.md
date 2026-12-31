@@ -54,6 +54,20 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
   - It didn't save the cache again, since the lockfile hadn't changed.
 - **Not seen yet:** a newer push cancelling an older run on a branch. That shows when two pushes land within a minute.
 
+## Shipped (2026-12-31)
+- `0f01c7e` (merge) and `86d8d14` (state) were pushed to `main` together (`7f544f8..86d8d14`), so production redeployed once. Before the push, the four checks passed on `86d8d14` in a clean clone.
+- CI on `main`: run [52899557781](https://github.com/emilirgi18/MindMap/actions/runs/52899557781) passed in 48 s, with 134 tests.
+  - The npm cache was not found, then saved.
+  - GitHub doesn't share a branch's cache with `main`, but every branch can use `main`'s.
+- Vercel: a Production deployment for `86d8d14` completed 21 s after the push. Vercel creates the GitHub deployment only when the build is done, so it shows a single "success" status.
+- Production checked signed out:
+  - `/login` gives 200. In the browser it renders "Continue with Google" with no console errors. Its prerendered HTML holds only the title, as in a local build.
+  - `/` and `/workspace/…` give 307 to `/login?next=…`.
+  - The image route gives 401 on a well-formed path and 404 on a malformed one.
+  - Script chunks give 200.
+- No app code changed, so there was nothing new to see on production.
+- This section was written on 2026-12-31 and went into `main` with the next merge, so no docs-only deploy was needed (user: "With the next merge").
+
 ## Rollback
 - Delete `.github/workflows/ci.yml`, or disable the workflow in the repository's Actions tab.
 - CI only reads the repository. It touches neither production nor the database.
