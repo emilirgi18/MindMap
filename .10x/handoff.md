@@ -1,24 +1,26 @@
 # Handoff
 
-**From:** SDE (R2-T16 clean-up gates, 2026-12-31) → **To:** QA, for R2-T17 verify
+**From:** QA (R2-T17 verify, 2026-12-31) → **To:** DevOps, for R2-T18 ship
 
-- Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview at T18.
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels, R2-T8 pilot review (approved as it is), R2-T9 and R2-T10 board, R2-T11 timeline, R2-T12 graph, R2-T13 members and invites, R2-T14 site admin, R2-T15 sign-in pages, dialogs and loading, R2-T16 clean-up gates. Details: `decisions/sde/platform-upgrade.md`.
-- **The board is done:** `src/components/board/` (the generic `Board`, its moves, `dragHold`, `useFocusLater`) and `src/components/kanban/` (`KanbanView`, `ColumnDialogs`). Column colours are dropped (the user's choice); `kanban_columns.color` is left as stored.
-- **The timeline is done:** `src/components/timeline/TimelineView.tsx` on the kit's `ListView`. dnd-kit is gone from the project.
-- **For T17:** by hand, a pointer drag on the board (into an empty column too) and on the timeline: the browser tool's mouse can't drive native drag and drop. Also the empty board. Focus after deleting a column is checked (R2-T11).
-- **S-R2-1 is fixed and live** (merged into `main` as `a117767`, 2026-12-31) and merged into this branch (`c0baa3b`), with CI.
-- **State between tasks:** every screen is on the kit: the shell, notes tree, search palette, note screen, board, timeline, graph, members, site admin, sign-in, waiting for approval, invite, not found and error pages. The v3 palette block stays until T16.
-- **Next:** T17 verify: tests, `tsc`, build, the board test pass, two-tab checks, and screenshots of every screen at 1440 and 375 for the user on the preview. Bring in `ed3c9c1` from `claude/quizzical-panini-61327f` first. The gates are clean (T16): see the sde notes for what each grep skips. A kit follow-up for `@emilirgi/ui`: a focus ring in `listItemStyles` (MindMap adds it in `globals.css` for now).
-- **Site admin is done:** `src/components/admin/` (kit `DataTable` in client components, `AdminHeader` tabs, `AdminShell`). In a kit table, focus a control through its cell (`focusAfterRemoving`), and anchor any `sr-only` text inside a cell (`actionsHeader`). Known and not new: a deleted workspace's images stay in storage.
-- **Members are done:** `src/components/members/` (kit `MemberList` through `changeMember`; invite links on kit parts). `useFocusLater` now lives in `src/components/`. For T17: check a role change, a removal and the Admin and Editor views with a second person.
-- **Left for later, outside release 2:** an open linked graph doesn't redraw when this tab adds or removes a link (the refresh signal only reaches other tabs). Keeping the inspector's width in a cookie is a possible later change.
-- **Still to check at T17:** a real Google sign-in round trip; the Waiting for approval page with an unapproved account; a workspace with no notes; member role changes and removal with a second account; on the site admin, focus after a real delete or revoke (only with the user's go-ahead, since it changes live data); two people typing at once (cursor labels in the new colours) and an image upload's toast.
-- **The graph is done:** `src/components/graph/` reads the theme's colours through `src/lib/roleColors.ts`; folders filter through kit checkboxes. Folder hues are gone (spec), so mention it at the T17 preview in case the user misses them.
-- Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`. In the browser, take each click's element reference from a search in an earlier step, never the same message. Before focusing something in the page from a script, press a key in the page first: a page without focus doesn't fire focus events, and React Aria then moves focus on the next key. With the Browser pane hidden, pages run in the background: dialogs and menus don't finish fading out, so check them only with the pane showing.
-- Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001, next to `mindmap-prod` on 3000. Run `rm -rf .next && npx next build` first, and restart any running `next start` after a build.
-- Test board, as it started and as it is now: columns To do (0) and Doing (1000); Weekly plan in To do at 0, Reading list in Doing at 0. Put it back after a test.
-- CI: `.github/workflows/ci.yml` is on `main` and in this branch since `c0baa3b`; it runs tests, typecheck and build on every push. The CI branch `claude/quizzical-panini-61327f` still has `ed3c9c1` (its production-check notes, `.10x` only); bring it along before T17.
+- Branch `platform-redesign` (not pushed), at the commit after `5a6f2d0`, the merge of `main` (workspace image cleanup). Release 2 ships in one merge into `main` once the user approves the screenshots.
+- **Verify passed, no blockers:** `.10x/reviews/2026-12-31-platform-upgrade-r2-qa-report.md` and `-security-review.md`. 228 tests, typecheck, clean build, contrast and `npm audit --omit=dev` (0) pass. The board's six keyboard moves showed live in a second tab, and the board is back as it started.
+- **Screenshots for the user:** two before/after contact sheets in the session scratchpad (`shots-r2/sheet-desktop.png`, `shots-r2/sheet-phone.png`). Kept out of the repository: the admin pages show real accounts.
+- **T18 ship:**
+  1. The user approves the preview.
+  2. Merge `platform-redesign` into `main` with `--no-ff`, no pull request.
+  3. Ask before pushing: a push deploys production.
+  4. After the deploy, check production: sign-in redirect, a note, the board, the timeline, the graph, members and the site admin pages, at both widths.
+  5. Rollback: revert the merge commit. Release 2 has no database change.
+- **Ask the user at T18:** whether to bring in `ed3c9c1` from `refs/heads/claude/quizzical-panini-61327f` (the CI branch's production-check notes, `.10x/decisions/devops/ci.md` only). It wasn't merged at T17.
+- **By hand, for the user (the test tools can't):** pointer drags on the board (into an empty column too) and on the timeline; two people typing (cursor labels in the new colours) and an image upload's toast; a real Google sign-in round trip; Waiting for approval with an unapproved account; `error.tsx`; a workspace with no notes; member role change and removal with a second account; site admin focus after a real delete or revoke (live data, only with the user's go-ahead). The graph's folder hues are gone (spec): mention it.
+- **Kit follow-up for `@emilirgi/ui`, the user's call:** a focus ring in `listItemStyles` (MindMap adds it in `globals.css`), and a `relative` scroll box in `DataTable` (MindMap wraps the actions header).
+- **Left for later, outside release 2:** an open linked graph doesn't redraw when this tab adds or removes a link. The inspector's width could be kept in a cookie.
+- Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001. Run `rm -rf .next && npx next build` first, and restart `next start` after a build. Test board: To do (0) with Weekly plan, Doing (1000) with Reading list.
+- In the browser: a background pane tab gets no animation frames, so a reloaded page can stay on its loading fallback; navigate afresh instead. Take each click's element reference from a search in an earlier step.
+
+## Earlier: R2-T16 clean-up gates (SDE, 2026-12-31)
+- Every screen is on the kit. The board is `src/components/board/` and `src/components/kanban/`, the timeline `src/components/timeline/TimelineView.tsx`, site admin `src/components/admin/`, members `src/components/members/`. Details: `decisions/sde/platform-upgrade.md`.
+- Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
 
 ## Earlier: release 1 and follow-ups live (2026-12-31)
 
