@@ -139,3 +139,21 @@
   - With drag off: no grips, full names.
   - A new folder moved into Research by its menu with the keyboard. Research's own "Move to" offered only Top level, disabled. Weekly plan's menu listed "Research / New folder".
   - Afterwards I moved Weekly plan back to the top level (the database shows `folder_id` null) and deleted the test folder (a soft-deleted row, like every deleted folder). No console errors.
+
+### R2-T5 search palette (2026-12-31)
+- **New, in `src/components/shell/`:**
+  - `WorkspacePalette` (client): the kit's `CommandPalette` with a `CommandPaletteTrigger` labelled "Search", in `AppHeader`'s search slot. The layout passes it to `WorkspaceShell` as a new `search` prop.
+    - It opens with ⌘K on Apple and Ctrl+K elsewhere, from anywhere in a workspace, the editor included (no TipTap extension here binds that key). Its dialog is named "Search" and its field "Search notes and pages".
+    - Under 640px the trigger fills the header's search row, which was empty since R2-T2: 44px tall, without the shortcut hint. The phone header is 121px in all.
+  - `palette.ts` (6 tests): `paletteGroups(query, …)` builds the groups and `searchNotes`, moved here from `noteTree.ts`. Matching ignores accents as well as case ("wörk" finds the tag "work"; before, only case was ignored).
+  - `placeIcons.tsx`: the place icons, now shared by the sidebar and the palette. `icons.ts` gains `WorkspaceIcon` (lucide `Library`).
+- **What it lists.** Empty: "Recent notes" (the 8 latest edited, as the layout sorts them), "Pages" (Graph, Board, Timeline, Members), "Workspaces" (the others) and "Actions" (New note). With a query, every group narrows: notes by title or tag (up to 50, as "Notes"), pages by name ("kanban" finds Board), workspaces by name, and New note by "new", "create" or "add". Empty groups are left out. The palette gets `filter={null}` and the narrowed groups.
+- **Deviations from the spec**, which said titles and tags only:
+  - Pages, workspaces and New note are in the palette too; they cost nothing and make ⌘K a way to go anywhere.
+  - A note found by a tag doesn't say which tag matched. The kit's `CommandItem` has no second line; the old sidebar search showed "Tags: …".
+- **Removed:** the tree's search field and its flat results list. `NotesTree` is the tree alone.
+- Checks: 160 tests (was 156), type check, clean build, contrast passes, one `react-aria-components`, no palette classes, hex, uppercase, italic or `transition-all` in the changed files. Production build in the pane, test workspace only:
+  - 1440×900: Ctrl+K opens it with focus in the field; "kanban" → Board; "wörk" → Weekly plan by its tag; Enter on "weekly" opened Weekly plan, closed the palette, and the tree selected the note.
+  - Escape clears the text, then closes, and focus returns to the trigger or the editor. Ctrl+K from inside the editor left the note's text unchanged.
+  - 390×844: the search row is filled, a tap opens the palette (364px wide, 44px rows), and there's no document scroll. No console errors.
+  - Not pressed: New note, which would create a note. It calls the same action as the tree's New note button.

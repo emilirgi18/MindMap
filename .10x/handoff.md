@@ -1,12 +1,13 @@
 # Handoff
 
-**From:** SDE (R2-T4 tree moves, 2026-12-31) → **To:** SDE (R2-T5 command palette)
+**From:** SDE (R2-T5 search palette, 2026-12-31) → **To:** SDE (R2-T6 note screen)
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree. Details: `decisions/sde/platform-upgrade.md`.
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette. Details: `decisions/sde/platform-upgrade.md`.
 - **To raise at the pilot (T8):** the places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
-- **State between tasks:** the shell and the notes tree are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why, and what the kit would need to bring drag back). The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. The v3 palette block stays until T16.
-- **Next, R2-T5 command palette:** the kit's CommandPalette, opened with ⌘K/Ctrl+K and from the header's search row on phones (empty 12px row under 640px today). Data from what the layout already loads (titles and tags); `router.push` to open. Then the tree's search field (`NotesTree`) goes away. `searchNotes` in `src/components/notes/noteTree.ts` can serve it. Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- **State between tasks:** the shell, the notes tree and the search palette are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why, and what the kit would need to bring drag back). The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. The v3 palette block stays until T16.
+- **Next, R2-T6 note screen:** `NoteView`'s markup and styling only; all its sync logic stays (ADR-006). The title in Newsreader, the kit's `Toolbar` and `ToggleButton` for formatting (today a dark bar), a `Switch` labelled Restricted with `RESTRICTED_HELP` (today "DM only"), `AvatarGroup` for presence, prose and collaboration cursor styles for Parchment (`getUserColor` needs a palette that reads on the light ground). The panels (tags, links, board, timeline, graph) are R2-T7. Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- **To raise at the pilot (T8), too:** a note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
 - CI: the CI session pushed `.github/workflows/ci.yml` to `main` (`86d8d14`), after this branch's base. CI passed on `main` (run 52899557781). The CI branch `claude/quizzical-panini-61327f` has one more commit, `ed3c9c1` (its production check in `decisions/devops/ci.md`), not pushed: bring it along at the next merge into `main`. Merge `main` into this branch before T17; its `.10x/status.md` change may conflict with this branch's, keep both.
 
