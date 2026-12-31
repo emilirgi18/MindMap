@@ -5,15 +5,14 @@ import TopBar from '@/components/sidebar/TopBar'
 import { RouterProgress } from '@/components/RouterProgress'
 import type { WorkspaceWithRole, NoteListItem, FolderItem, UserProfile } from '@/lib/types'
 
-export default async function WorkspaceLayout({
-  children,
-  params,
-}: {
+export default async function WorkspaceLayout(props: {
   children: React.ReactNode
-  params: { workspaceId: string }
+  params: Promise<{ workspaceId: string }>
 }) {
+  const { children } = props
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
@@ -37,8 +36,12 @@ export default async function WorkspaceLayout({
       .select('id, name, parent_id')
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: true }),
-    supabase.from('profiles').select('id, full_name, email').eq('id', user.id).single(),
+    supabase.from('profiles').select('id, full_name, email, approved').eq('id', user.id).single(),
   ])
+
+  // The proxy doesn't check approval (see src/proxy.ts); this layout covers
+  // every workspace page.
+  if (!profileRes.data?.approved) redirect('/pending')
 
   // Fetch tags for all notes in this workspace (used for tag-based search)
   const allNoteIds = (notesRes.data ?? []).map((n) => n.id)

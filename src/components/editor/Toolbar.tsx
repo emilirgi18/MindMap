@@ -11,7 +11,7 @@ interface Props {
 export default function Toolbar({ editor, onImageFile }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   return (
-    <div className="flex items-center gap-px px-4 py-1.5 border-b border-[#334155] flex-wrap flex-shrink-0 bg-[#1e293b]/80">
+    <div className="flex items-center gap-px px-4 py-1.5 border-b border-[#334155] flex-wrap shrink-0 bg-[#1e293b]/80">
       <Btn onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} active={editor.isActive('heading', { level: 1 })} title="Heading 1">H1</Btn>
       <Btn onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive('heading', { level: 2 })} title="Heading 2">H2</Btn>
       <Btn onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })} title="Heading 3">H3</Btn>
@@ -109,5 +109,5 @@ function Btn({ onClick, active, title, children }: {
 }
 
 function Sep() {
-  return <div className="w-px h-4 bg-[#334155] mx-1 flex-shrink-0" />
+  return <div className="w-px h-4 bg-[#334155] mx-1 shrink-0" />
 }

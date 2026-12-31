@@ -4,8 +4,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTransition, useState, useRef, useEffect } from 'react'
 import { createNote, deleteNote, setNoteFolder } from '@/lib/actions/notes'
 import { createFolder, createSubfolder, deleteFolder, renameFolder, setFolderParent } from '@/lib/actions/folders'
-import { createClient } from '@/lib/supabase/client'
 import { subscribeBoardUpdates, broadcastRefresh } from '@/lib/boardSync'
+import { onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NoteListItem, FolderItem, WorkspaceRole } from '@/lib/types'
 
 export type { NoteListItem }
@@ -86,7 +86,7 @@ function NoteRow({
       onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.effectAllowed = 'move'; onDragStart({ type: 'note', id: note.id }) }}
       onDragEnd={onDragEnd}
     >
-      <div className={`flex items-center rounded-md transition-colors ${isActive ? 'bg-orange-500/12' : 'hover:bg-slate-700/40'}`}>
+      <div className={`flex items-center rounded-md transition-colors ${isActive ? '' : 'hover:bg-slate-700/40'}`}>
         <button
           onClick={() => startNavTransition(() => router.push(href))}
           draggable={false}
@@ -94,12 +94,12 @@ function NoteRow({
         >
           <span className="flex items-center gap-1.5">
             {navPending ? (
-              <svg className="h-3 w-3 flex-shrink-0 animate-spin text-orange-400" viewBox="0 0 24 24" fill="none">
+              <svg className="h-3 w-3 shrink-0 animate-spin text-orange-400" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
             ) : canSeeLock && note.dm_only ? (
-              <svg className="h-3 w-3 flex-shrink-0 text-orange-400" viewBox="0 0 20 20" fill="currentColor">
+              <svg className="h-3 w-3 shrink-0 text-orange-400" viewBox="0 0 20 20" fill="currentColor">
                 <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
               </svg>
             ) : null}
@@ -115,19 +115,19 @@ function NoteRow({
         </button>
 
         {isConfirming ? (
-          <div className="flex items-center gap-1 pr-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center gap-1 pr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
             <span className="text-[10px] text-slate-500">Delete?</span>
-            <button onClick={() => onDeleteNote(note.id)} className="text-[10px] px-1 rounded bg-red-600/80 hover:bg-red-600 text-white">Yes</button>
-            <button onClick={() => onConfirm(null)} className="text-[10px] px-1 rounded bg-[#293548] hover:bg-slate-600/50 text-slate-400">No</button>
+            <button onClick={() => onDeleteNote(note.id)} className="text-[10px] px-1 rounded-sm bg-red-600/80 hover:bg-red-600 text-white">Yes</button>
+            <button onClick={() => onConfirm(null)} className="text-[10px] px-1 rounded-sm bg-[#293548] hover:bg-slate-600/50 text-slate-400">No</button>
           </div>
         ) : (
-          <div className="flex items-center pr-1 opacity-0 group-hover/note:opacity-100 transition-opacity flex-shrink-0">
+          <div className="flex items-center pr-1 opacity-0 group-hover/note:opacity-100 transition-opacity shrink-0">
             {folders.length > 0 && (
               <div className="relative">
                 <button
                   onClick={(e) => { e.stopPropagation(); onSetMoving(isMoving ? null : note.id) }}
                   title="Move to folder"
-                  className="p-0.5 rounded text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"
+                  className="p-0.5 rounded-sm text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"
                 >
                   <FolderMoveIcon />
                 </button>
@@ -150,7 +150,7 @@ function NoteRow({
             <button
               onClick={(e) => { e.stopPropagation(); onConfirm({ type: 'note', id: note.id }) }}
               title="Delete note"
-              className="p-0.5 rounded text-slate-600 hover:text-red-400 hover:bg-slate-700/40"
+              className="p-0.5 rounded-sm text-slate-600 hover:text-red-400 hover:bg-slate-700/40"
             >
               <XSmallIcon />
             </button>
@@ -176,7 +176,7 @@ interface FolderRowProps {
   confirming: { type: 'note' | 'folder'; id: string } | null
   editingFolder: string | null
   folderName: string
-  editInputRef: React.RefObject<HTMLInputElement>
+  editInputRef: React.RefObject<HTMLInputElement | null>
   dragItem: DragItem | null
   dropTarget: DropTarget | null
   onToggle: (id: string) => void
@@ -225,7 +225,7 @@ function FolderRow({
         style={{ paddingLeft: indent }}
         className={`flex items-center gap-1 group/folder rounded-md pr-1 py-1 pl-1 transition-colors ${
           isDropTarget
-            ? 'bg-orange-500/12 ring-1 ring-inset ring-orange-500/40'
+            ? 'ring-1 ring-inset ring-orange-500/40'
             : 'hover:bg-slate-700/40'
         }`}
         draggable
@@ -234,7 +234,7 @@ function FolderRow({
         onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); onDragOverFolder(node.id) }}
         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDropOnFolder(node.id) }}
       >
-        <button onClick={() => onToggle(node.id)} className="text-slate-600 hover:text-orange-400 flex-shrink-0 p-0.5">
+        <button onClick={() => onToggle(node.id)} className="text-slate-600 hover:text-orange-400 shrink-0 p-0.5">
           <ChevronIcon open={isOpen} />
         </button>
 
@@ -249,7 +249,7 @@ function FolderRow({
               if (e.key === 'Escape') onCommitRename('')
             }}
             onClick={(e) => e.stopPropagation()}
-            className="flex-1 min-w-0 bg-[#293548] text-xs text-slate-200 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="flex-1 min-w-0 bg-[#293548] text-xs text-slate-200 rounded-sm px-1 py-0.5 focus:outline-hidden focus:ring-1 focus:ring-orange-500"
           />
         ) : (
           <button onDoubleClick={() => onStartRename(node)} className="flex-1 min-w-0 text-left text-xs font-medium text-slate-400 truncate">
@@ -258,17 +258,17 @@ function FolderRow({
         )}
 
         {isConfirming ? (
-          <div className="flex items-center gap-1 flex-shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <span className="text-[10px] text-slate-600">Delete?</span>
-            <button onClick={() => onDeleteFolder(node.id)} className="text-[10px] px-1 rounded bg-red-600/80 hover:bg-red-600 text-white">Yes</button>
-            <button onClick={() => onConfirm(null)} className="text-[10px] px-1 rounded bg-[#293548] hover:bg-slate-600/50 text-slate-400">No</button>
+            <button onClick={() => onDeleteFolder(node.id)} className="text-[10px] px-1 rounded-sm bg-red-600/80 hover:bg-red-600 text-white">Yes</button>
+            <button onClick={() => onConfirm(null)} className="text-[10px] px-1 rounded-sm bg-[#293548] hover:bg-slate-600/50 text-slate-400">No</button>
           </div>
         ) : (
           canManage && (
-            <div className="flex items-center gap-0.5 opacity-0 group-hover/folder:opacity-100 transition-opacity flex-shrink-0">
-              <button onClick={(e) => { e.stopPropagation(); onNewNote(node.id) }} title="New note" className="p-0.5 rounded text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"><PlusIcon /></button>
-              <button onClick={(e) => { e.stopPropagation(); onNewSubfolder(node.id) }} title="New subfolder" className="p-0.5 rounded text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"><FolderPlusIcon /></button>
-              <button onClick={(e) => { e.stopPropagation(); onConfirm({ type: 'folder', id: node.id }) }} title="Delete folder" className="p-0.5 rounded text-slate-600 hover:text-red-400 hover:bg-slate-700/40"><XSmallIcon /></button>
+            <div className="flex items-center gap-0.5 opacity-0 group-hover/folder:opacity-100 transition-opacity shrink-0">
+              <button onClick={(e) => { e.stopPropagation(); onNewNote(node.id) }} title="New note" className="p-0.5 rounded-sm text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"><PlusIcon /></button>
+              <button onClick={(e) => { e.stopPropagation(); onNewSubfolder(node.id) }} title="New subfolder" className="p-0.5 rounded-sm text-slate-600 hover:text-orange-400 hover:bg-slate-700/40"><FolderPlusIcon /></button>
+              <button onClick={(e) => { e.stopPropagation(); onConfirm({ type: 'folder', id: node.id }) }} title="Delete folder" className="p-0.5 rounded-sm text-slate-600 hover:text-red-400 hover:bg-slate-700/40"><XSmallIcon /></button>
             </div>
           )
         )}
@@ -323,17 +323,9 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
   }, [editingFolder])
 
   useEffect(() => {
-    const supabase = createClient()
-    const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
-      .on('broadcast', { event: 'refresh' }, () => {
-        router.refresh()
-      })
-      .subscribe()
+    const offRefresh = onWorkspaceRefresh(workspaceId, () => router.refresh())
     const unsub = subscribeBoardUpdates(workspaceId, () => router.refresh())
-    return () => { supabase.removeChannel(channel); unsub() }
+    return () => { offRefresh(); unsub() }
   }, [workspaceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tree = buildTree(folders, notes)
@@ -497,7 +489,7 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
           <button
             onClick={(e) => { e.stopPropagation(); router.refresh() }}
             title="Refresh"
-            className="p-0.5 rounded hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors"
+            className="p-0.5 rounded-sm hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors"
           >
             <RefreshIcon spin={isPending} />
           </button>
@@ -506,7 +498,7 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
               onClick={(e) => { e.stopPropagation(); handleNewFolder() }}
               disabled={isPending}
               title="New folder"
-              className="p-0.5 rounded hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors disabled:opacity-40"
+              className="p-0.5 rounded-sm hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors disabled:opacity-40"
             >
               <FolderPlusIcon />
             </button>
@@ -516,7 +508,7 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
             onClick={(e) => { e.stopPropagation(); handleNewNote() }}
             disabled={isPending}
             title="New note"
-            className="p-0.5 rounded hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors disabled:opacity-40"
+            className="p-0.5 rounded-sm hover:bg-slate-700/40 text-slate-600 hover:text-orange-400 transition-colors disabled:opacity-40"
           >
             <PlusIcon />
           </button>
@@ -525,9 +517,9 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
 
       {/* Delete error */}
       {deleteError && (
-        <div className="mx-2 mb-1 px-2 py-1 rounded bg-red-900/40 border border-red-700/50 text-[10px] text-red-400 flex items-center justify-between gap-1">
+        <div className="mx-2 mb-1 px-2 py-1 rounded-sm bg-red-900/40 border border-red-700/50 text-[10px] text-red-400 flex items-center justify-between gap-1">
           <span className="truncate">{deleteError}</span>
-          <button onClick={() => setDeleteError(null)} className="flex-shrink-0 text-red-500 hover:text-red-300"><XSmallIcon /></button>
+          <button onClick={() => setDeleteError(null)} className="shrink-0 text-red-500 hover:text-red-300"><XSmallIcon /></button>
         </div>
       )}
 
@@ -542,7 +534,7 @@ export default function NoteTree({ notes, folders, workspaceId, currentRole }: P
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search notes…"
-            className="w-full bg-[#293548] rounded-md pl-6 pr-2 py-1 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="w-full bg-[#293548] rounded-md pl-6 pr-2 py-1 text-xs text-slate-200 placeholder-slate-600 focus:outline-hidden focus:ring-1 focus:ring-orange-500"
           />
           {query && (
             <button onClick={() => setQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-orange-400">

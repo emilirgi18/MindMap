@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -22,6 +22,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { reorderTimeline } from '@/lib/actions/kanban'
 import { createClient } from '@/lib/supabase/client'
+import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import { excerpt } from '@/lib/utils'
 import type { NoteListItem } from '@/lib/types'
 
@@ -37,7 +38,6 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
       .sort((a, b) => (a.timeline_position ?? 0) - (b.timeline_position ?? 0)),
   )
   const [activeNote, setActiveNote] = useState<NoteListItem | null>(null)
-  const channelRef = useRef<import('@supabase/supabase-js').RealtimeChannel | null>(null)
   const router = useRouter()
 
   const fetchNotes = useCallback(async () => {
@@ -71,10 +71,10 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
   useEffect(() => {
     const supabase = createClient()
 
+    // Database changes on a channel of this view's own. Refresh broadcasts
+    // use the workspace's shared channel (onWorkspaceRefresh above or below).
     const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
+      .channel(freshChannelName(`timeline-db-${workspaceId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notes', filter: `workspace_id=eq.${workspaceId}` },
@@ -130,15 +130,15 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
           })
         },
       )
-      .on('broadcast', { event: 'refresh' }, () => { fetchNotes() })
       .subscribe()
 
-    channelRef.current = channel
-    return () => { supabase.removeChannel(channel); channelRef.current = null }
-  }, [workspaceId, fetchNotes])
+    return () => { void supabase.removeChannel(channel) }
+  }, [workspaceId])
+
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchNotes()), [workspaceId, fetchNotes])
 
   function broadcast() {
-    channelRef.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
+    broadcastRefresh(workspaceId)
   }
 
   const sensors = useSensors(
@@ -188,7 +188,7 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
           <button
             onClick={() => router.refresh()}
             title="Refresh"
-            className="p-1 rounded hover:bg-slate-700/40 text-slate-500 hover:text-orange-400 transition-colors"
+            className="p-1 rounded-sm hover:bg-slate-700/40 text-slate-500 hover:text-orange-400 transition-colors"
           >
             <RefreshIcon />
           </button>
@@ -248,7 +248,7 @@ function TimelineItem({
       {/* Connector notch */}
       <div
         className={`absolute top-[18px] w-5 h-px bg-[#334155] ${
-          isLeft ? '-right-[21px]' : '-left-[21px]'
+          isLeft ? 'right-[-21px]' : 'left-[-21px]'
         }`}
       />
 
@@ -257,7 +257,7 @@ function TimelineItem({
         <button
           {...attributes}
           {...listeners}
-          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing flex-shrink-0 mt-0.5"
+          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing shrink-0 mt-0.5"
           title="Drag to reorder"
         >
           <GripIcon />
@@ -271,7 +271,7 @@ function TimelineItem({
           </Link>
         </div>
         {note.dm_only && (
-          <span className="text-[10px] text-orange-400 font-medium flex-shrink-0 mt-0.5">DM</span>
+          <span className="text-[10px] text-orange-400 font-medium shrink-0 mt-0.5">DM</span>
         )}
       </div>
 
@@ -286,7 +286,7 @@ function TimelineItem({
       {note.tags.length > 0 && (
         <div className="px-3 pb-3 pl-8 flex flex-wrap gap-1">
           {note.tags.slice(0, 4).map((tag) => (
-            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400">
+            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-sm bg-orange-500/15 text-orange-400">
               {tag}
             </span>
           ))}
@@ -306,7 +306,7 @@ function TimelineItem({
       </div>
 
       {/* Center dot */}
-      <div className="flex-shrink-0 w-10 flex justify-center pt-[14px]">
+      <div className="shrink-0 w-10 flex justify-center pt-[14px]">
         <div className="w-3 h-3 rounded-full bg-orange-500 border-2 border-[#0f172a] z-10" />
       </div>
 

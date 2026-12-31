@@ -8,7 +8,7 @@ export async function updateMemberRole(
   userId: string,
   role: 'dm' | 'player'
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
   await supabase
     .from('workspace_members')
     .update({ role })
@@ -18,7 +18,7 @@ export async function updateMemberRole(
 }
 
 export async function kickMember(workspaceId: string, userId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   await supabase
     .from('workspace_members')
     .delete()

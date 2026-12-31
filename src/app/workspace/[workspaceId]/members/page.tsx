@@ -3,13 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import MembersView, { type MemberRow } from '@/components/members/MembersView'
 import InvitePanel, { type InviteRow } from '@/components/members/InvitePanel'
 
-export default async function MembersPage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function MembersPage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
@@ -70,7 +67,7 @@ export default async function MembersPage({
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="px-6 pt-8 pb-4 flex-shrink-0 border-b border-[#2a3347]">
+      <div className="px-6 pt-8 pb-4 shrink-0 border-b border-[#2a3347]">
         <h1 className="text-2xl font-bold text-white">{workspace.name}</h1>
         <p className="text-sm text-gray-500 mt-0.5">
           {members.length} member{members.length !== 1 ? 's' : ''}

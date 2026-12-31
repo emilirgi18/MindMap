@@ -9,8 +9,8 @@ export function RouterProgress() {
   const [opacity, setOpacity] = useState(0)
   const isNavigating = useRef(false)
   const startedAt = useRef(0)
-  const intervalRef = useRef<ReturnType<typeof setInterval>>()
-  const hideRef = useRef<ReturnType<typeof setTimeout>>()
+  const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined)
+  const hideRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   function start() {
     clearInterval(intervalRef.current)
@@ -67,7 +67,7 @@ export function RouterProgress() {
   return (
     <div
       aria-hidden
-      className="fixed top-0 left-0 right-0 z-[9999] h-[2px] pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-9999 h-[2px] pointer-events-none"
       style={{ opacity, transition: 'opacity 0.3s' }}
     >
       <div

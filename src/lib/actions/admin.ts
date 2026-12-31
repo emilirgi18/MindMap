@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 // Guard: all admin actions verify the caller is the admin user
 async function assertAdmin() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()

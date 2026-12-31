@@ -1,0 +1,65 @@
+# SDE: platform-upgrade
+
+## Release 1 (branch `platform-upgrade`)
+
+### R1-T2 Next 15 and React 19 (2026-12-31)
+- Versions: next 15.5.31, react and react-dom 19.3.1, @types/react 19.3.4, @types/react-dom 19.3.0. One React copy in the tree, no unmet peers.
+- Removed `eslint`, `eslint-config-next` and the `lint` script (`next lint` is gone in 16; ADR-004).
+- Ran `@next/codemod@15.5.31 next-async-request-api` on `src` (10 files). Kept its approach (`props.params` awaited) and tidied the output to the repo's style.
+- `createClient()` in `src/lib/supabase/server.ts` is now `async` and awaits `cookies()`, replacing the codemod's `UnsafeUnwrappedCookies` cast. All 31 server call sites await it (21 files). The browser client is unchanged.
+- React 19 types: `useRef()` needs an initial value (`RouterProgress`, `NoteView`), and `RefObject` now includes `null` (`NoteTree` `FolderRowProps.editInputRef`).
+- `next.config.mjs`: `experimental.serverComponentsExternalPackages` became top-level `serverExternalPackages`. The `webpack()` block stays until R1-T3.
+- `tsconfig.json`: Next added `target: ES2017`. `next-env.d.ts` now references the generated route types.
+- Checks: 53/53 tests, `tsc` clean, `next build` clean. In the browser (test workspace), editing the Ideas note saved through the doc route (PUT 200, "Saved"). The test sentence was then removed. Board, timeline, graph, members, admin and invalid-invite pages render the same as the baseline. No new console or server errors.
+
+### R1-T3 Next 16 (2026-12-31)
+- next 16.5.3 (Turbopack is the default for dev and build).
+- `@next/codemod@16.5.3 middleware-to-proxy`: `middleware.ts` became `proxy.ts`, and the function `middleware` became `proxy`. Matcher and logic are unchanged. Code comments now say "proxy".
+- `webpack()` block removed. **Deviation from the plan:** `three` and `react-force-graph-3d` are *not* in `serverExternalPackages`. Listing the ESM-only `react-force-graph-3d` makes the Turbopack build fail ("ModuleId not found for ident [externals]/react-force-graph-3d"). Both graphs load through `next/dynamic` with `ssr: false`, so they never run on the server and need no entry.
+- **Added `yjs` to `serverExternalPackages`.** Without it, Turbopack bundles one Yjs copy into the route-handler layer (doc-route validation) and another into the SSR layer (note page). Both run in one Node process, which logs "Yjs was already imported". The copies never exchanged objects, so nothing broke, but the warning would mislead anyone reading the Vercel logs. With the entry, both layers require the same `node_modules/yjs`, and the warning is gone.
+- `tsconfig.json`: Next set `jsx: react-jsx` (mandatory) and added `.next/dev/types/**/*.ts` to `include`.
+- Checks: 53/53 tests, `tsc` clean, `next build` clean.
+  - Production server (`next start`): signed out, `/` and workspace pages redirect to `/login` (307) and the doc route returns 401. Signed in, the note editor is editable, the 2D linked graph and 3D graph draw (canvas and WebGL), the board and timeline show their cards, and a save on the Ideas test note returned PUT 200 / "Saved" (reverted afterwards).
+  - Turbopack dev server: both graphs and the editor work, and the browser console has no errors.
+- Not exercised: uploading an image into a note (the browser pane has no file-upload tool). Images are TipTap `<img>` nodes with Supabase public URLs, so the bundler isn't in that path. Cover it in R1-T6.
+- Found, not caused by the upgrade: two Three.js versions ship to the browser (top-level `three@0.170.0`, used by `three-forcegraph`, and `three@0.184.0` nested under `3d-force-graph`). Next 16 dev forwards the browser's "Multiple instances of Three.js" warning to the terminal. `src` never imports `three` directly. Fix later (release 2, R2-T12 graph): bump or drop the top-level `three` so one copy remains.
+- Next 16 dev writes `AGENTS.md` (agent rules and upgrade reminders) to the repo root on start. Committed at the user's request (2026-12-31), so `next dev` no longer leaves an untracked file. `agentRules: false` in `next.config.mjs` would turn it off.
+
+### R1-T4 Tailwind 4 (2026-12-31)
+- tailwindcss 4.3.5 with `@tailwindcss/postcss` 4.3.5; autoprefixer removed (v4 does prefixing). @tailwindcss/typography 0.5.20, @tailwindcss/forms 0.5.11.
+- `@tailwindcss/upgrade@4.3.5` renamed classes in 29 files: `flex-shrink-0`→`shrink-0` (78), `rounded`→`rounded-sm` (51; same 4px), `focus:outline-none`/`outline-none`→`outline-hidden` (12), `shadow`→`shadow-sm`, `backdrop-blur-sm`→`backdrop-blur-xs`, `break-words`→`wrap-break-word`, `z-[9999]`→`z-9999`, `-left-[21px]`→`left-[-21px]`. It also added the border-colour compatibility block.
+- The tool kept `@config` pointing at `tailwind.config.ts`. Finished the move by hand and deleted that file: `@plugin` for typography and forms, fonts in `@theme inline`, and `.prose { max-width: none }`. Dropped the unused `surface.*` colours and `darkMode: 'class'` (no `dark:` classes).
+  - The old `--tw-prose-*` colour overrides were dead in v3, because `prose-invert` comes after `.prose` and overrides the same variables. So only `max-width` carried over, and the editor's colours are unchanged.
+- next/font's mono variable was renamed from `--font-mono` to `--font-jetbrains-mono` (`layout.tsx`). In v4 `--font-mono` is the theme variable behind `font-mono`, so the old name would point at itself.
+- **Same-look fixes** (spec: no visible difference in release 1):
+  - **v3 palette pinned.** v4's OKLCH palette shifts saturated hues; orange-500, the accent, went redder. A temporary `@theme` block pins the 35 shades the app uses (9 families, plus gray-200/500 and blue-600 for the border default and the forms plugin) to their Tailwind 3.4.17 hex values, read from the published package. Release 2 deletes it.
+  - **Button cursor.** v4's preflight sets `cursor: default` on buttons, and only 6 of 71 buttons set a pointer themselves, so the v3 rule is back in `@layer base`.
+  - **Three classes v3 never generated,** now removed: `bg-orange-500/12` (sidebar active note row and folder drop target) and `w-18` (note loading skeleton). v3 only had opacity steps of 5 and no `w-18`, so these produced no CSS. v4 accepts any value and would have made them appear. Intent for release 2: a tinted active row and drop target (the kit Tree's own states cover this).
+- Checked and needing nothing: every `ring` has an explicit width; no opacity utilities, `container` or `dark:` classes; the deprecated `placeholder-{colour}` classes still build in v4.
+- Checks: 53/53 tests, `tsc` clean, `next build` clean. Compared every R1-T1 screen on the production build at 1440×900, and spot-checked board and admin users at 390×844. All match apart from data changes (sidebar order follows edit time). Computed styles confirm the v3 values: body `#0f172a`, slate-100 text, orange-400 `#fb923c`, Inter and JetBrains Mono, pointer cursor on buttons, prose `max-width: none`.
+- `next-env.d.ts` flips between `.next/dev/types` and `.next/types` depending on whether `next dev` or `next build` ran last, so it keeps showing as modified. Left out of the commits for now; settle it in R1-T6 (Next's own template git-ignores the file).
+
+### R1-T5 `@supabase/ssr` 0.12 (2026-12-31)
+- `@supabase/ssr` 0.5.2 → 0.12.7, `@supabase/supabase-js` 2.78 → 2.121 (ssr 0.12.7 needs ≥2.114). The changelog from 0.5 to 0.12 has no break for this code: the cookie API was already `getAll`/`setAll`, and the cookie format is unchanged (`base64-` prefix).
+- **Types.** supabase-js 2.121 resolves every query to `never` unless each table type has `Relationships`. Added the foreign keys from the migrations to `database.types.ts` (plus `CompositeTypes`), so embedded selects such as `workspace_members → workspaces` are typed again.
+- **Cache headers.** `setAll` now gets `Cache-Control: private, no-store…`, `Expires` and `Pragma` as a second argument. The proxy sets them on the response; the server client's Route Handlers and Server Actions answer POST/PUT, which CDNs don't cache (comment in `server.ts`).
+- **The proxy had never run** (ADR-005). Next looks for it next to `app/`, which is `src/`; it sat at the root since the initial commit. Moved to `src/proxy.ts`. Changed with the move:
+  - `getClaims()` in place of `getUser()`, and no profile read in the proxy. As written it added about 370 ms per request (board median 616 ms against 246 ms); now 223 ms.
+  - Approval check added to the workspace layout, from the profile row it already loads.
+  - Redirects carry refreshed cookies and the no-cache headers (they were dropped before).
+  - API routes are refreshed but never redirected; the doc route still answers 401 itself.
+- **Realtime crash on the board, timeline and graph (from supabase-js 2.121).** realtime-js hands back the open channel when a name is reused. The sidebar's `NoteTree`, both graphs, the board, the timeline and `broadcastRefresh` all opened `workspace-sync-<id>`, so they were sharing one channel. 2.78 silently ignored `postgres_changes` listeners added after it joined; 2.121 throws, which crashed those pages.
+  - The bug already existed on `main`. With the sidebar open, the board's, timeline's and 3D graph's database listeners never received anything. Unmounting any view, or `broadcastRefresh` 1.5 s after sending, removed the shared channel and stopped the sidebar's refresh. With the sidebar closed (`NoteTree` unmounted), the live updates did work.
+  - Fix: `src/lib/workspaceSync.ts` holds one reference-counted `workspace-sync-<id>` channel per workspace for the refresh broadcast (`onWorkspaceRefresh`, `broadcastRefresh`). An unused channel lingers 3 s for quick remounts, and a new one waits for the old one's leave to finish (removeChannel unregisters only after the server confirms, in 2.78 too). Database listeners moved to per-mount channels (`freshChannelName('kanban-db-<id>')` and so on). `boardSync.ts` re-exports `broadcastRefresh`.
+  - Result: the board, timeline and 3D graph now get live database updates with the sidebar open too, as the code intended.
+- Tests: 71 (was 53). `src/proxy.test.ts` (8): cookies and cache headers on pass-through and every redirect, removals on the way to `/login`, API routes left alone, admin gate, no database access. `src/lib/workspaceSync.test.ts` (6). `layout.test.ts` (5): approval, profile and membership guards. The proxy and layout tests were each run once against the old code, and fail there.
+- Follow-ups:
+  - With live updates now on, every note save sends the full row to board, timeline and graph viewers, `yjs_state` included. A publication column list (`alter publication … add table notes (id, title, …)`) would keep those messages small. Release 2 or `data-layer`.
+  - The editor's `collab:<noteId>` channel has the same leave timing on a quick A → B → A switch: the old channel can be handed back while it is still leaving. Unchanged from `main`; check in R1-T6.
+
+
+### R1-T6 verify (2026-12-31)
+- No source change. Results are in `.10x/reviews/2026-12-31-platform-upgrade-r1-qa-report.md`.
+- `next-env.d.ts` and `tsconfig.tsbuildinfo` are no longer tracked (`.gitignore`), as Next's docs advise: `next dev`, `next build` and `next typegen` rewrite them, so the committed copies kept showing up as changed. New script `npm run typecheck` (`next typegen && tsc --noEmit`) generates the route types a clean checkout needs before `tsc` can run.
+- T5's follow-up on the editor channel: a quick note switch (A → B → A in about 1 s) kept the relay working. A switch faster than the channel's leave round trip wasn't reproduced.
+- Found, not fixed in release 1: an edit made right before leaving a page is lost when another tab saved in the meantime (QA finding 1). It's in the yjs-sync save loop, which release 1 doesn't touch.

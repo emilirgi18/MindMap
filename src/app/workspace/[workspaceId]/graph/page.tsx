@@ -64,13 +64,10 @@ function buildLegend(
     ])
 }
 
-export default async function GraphPage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function GraphPage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },

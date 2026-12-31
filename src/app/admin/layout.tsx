@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import AdminNav from './AdminNav'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   const adminId = process.env.ADMIN_USER_ID
   if (!user || !adminId || user.id !== adminId) redirect('/')

@@ -11,15 +11,15 @@ export default function TimelineLoading() {
             <div className="flex-1 flex justify-end pr-5">
               {isLeft && (
                 <div className="w-56 rounded-lg bg-[#1e293b] border border-[#334155] p-3 space-y-2">
-                  <div className="h-3.5 w-4/5 rounded bg-slate-700" />
-                  <div className="h-3 w-full rounded bg-slate-800" />
-                  <div className="h-3 w-2/3 rounded bg-slate-800" />
+                  <div className="h-3.5 w-4/5 rounded-sm bg-slate-700" />
+                  <div className="h-3 w-full rounded-sm bg-slate-800" />
+                  <div className="h-3 w-2/3 rounded-sm bg-slate-800" />
                 </div>
               )}
             </div>
 
             {/* Center dot */}
-            <div className="flex-shrink-0 w-10 flex justify-center pt-3">
+            <div className="shrink-0 w-10 flex justify-center pt-3">
               <div className="w-3 h-3 rounded-full bg-slate-700 border-2 border-[#0f172a]" />
             </div>
 
@@ -27,9 +27,9 @@ export default function TimelineLoading() {
             <div className="flex-1 pl-5">
               {!isLeft && (
                 <div className="w-56 rounded-lg bg-[#1e293b] border border-[#334155] p-3 space-y-2">
-                  <div className="h-3.5 w-4/5 rounded bg-slate-700" />
-                  <div className="h-3 w-full rounded bg-slate-800" />
-                  <div className="h-3 w-2/3 rounded bg-slate-800" />
+                  <div className="h-3.5 w-4/5 rounded-sm bg-slate-700" />
+                  <div className="h-3 w-full rounded-sm bg-slate-800" />
+                  <div className="h-3 w-2/3 rounded-sm bg-slate-800" />
                 </div>
               )}
             </div>

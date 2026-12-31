@@ -5,13 +5,10 @@ import type { KanbanColumnItem, NoteListItem } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
-export default async function KanbanPage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function KanbanPage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: role } = await supabase.rpc('workspace_role', {
     p_workspace_id: workspaceId,
@@ -61,7 +58,7 @@ export default async function KanbanPage({
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="px-6 py-4 border-b border-[#334155] flex-shrink-0">
+      <div className="px-6 py-4 border-b border-[#334155] shrink-0">
         <h1 className="text-lg font-semibold text-white">Kanban Board</h1>
         <p className="text-xs text-slate-500 mt-0.5">
           {columns.length} column{columns.length !== 1 ? 's' : ''} · {notes.length} card{notes.length !== 1 ? 's' : ''}

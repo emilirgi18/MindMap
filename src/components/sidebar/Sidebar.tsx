@@ -16,7 +16,7 @@ export default function Sidebar({ notes, folders, workspaceId, currentRole }: Pr
 
   if (!sidebarOpen) {
     return (
-      <aside className="flex flex-col items-center gap-1 py-3 w-10 flex-shrink-0 bg-[#1e293b] border-r border-[#334155]">
+      <aside className="flex flex-col items-center gap-1 py-3 w-10 shrink-0 bg-[#1e293b] border-r border-[#334155]">
         <button
           onClick={toggleSidebar}
           title="Open sidebar"
@@ -29,8 +29,8 @@ export default function Sidebar({ notes, folders, workspaceId, currentRole }: Pr
   }
 
   return (
-    <aside className="flex flex-col w-72 flex-shrink-0 bg-[#1e293b] border-r border-[#334155] overflow-hidden">
-      <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] flex-shrink-0">
+    <aside className="flex flex-col w-72 shrink-0 bg-[#1e293b] border-r border-[#334155] overflow-hidden">
+      <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] shrink-0">
         <span className="text-xs font-semibold text-slate-500 uppercase tracking-widest">Notes</span>
         <button
           onClick={toggleSidebar}

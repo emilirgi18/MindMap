@@ -1,20 +1,8 @@
 'use client'
 
-import { createClient } from './supabase/client'
-
-// Send a Supabase Broadcast to every view subscribed to this workspace channel.
-// Works across browser tabs without any database publication requirement.
-export function broadcastRefresh(workspaceId: string) {
-  const supabase = createClient()
-  const ch = supabase.channel(`workspace-sync-${workspaceId}`, {
-    config: { broadcast: { self: false } },
-  })
-  ch.subscribe((status) => {
-    if (status !== 'SUBSCRIBED') return
-    ch.send({ type: 'broadcast', event: 'refresh', payload: {} })
-    setTimeout(() => supabase.removeChannel(ch), 1500)
-  })
-}
+// Cross-tab refresh broadcasts live in workspaceSync; re-exported here for the
+// components that already import them from this module.
+export { broadcastRefresh } from './workspaceSync'
 
 // In-process pub/sub for board updates.
 // Works within a single browser tab — bridges the gap between when a server

@@ -93,7 +93,7 @@ export default function TagsPanel({ noteId, workspaceId, canEdit }: Props) {
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => { if (e.key === 'Enter' && trimmed) { e.preventDefault(); addTag(input) } if (e.key === 'Escape') setOpen(false) }}
             placeholder="Add a tag…"
-            className="w-full max-w-[200px] bg-[#293548] border border-[#334155] rounded-md px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+            className="w-full max-w-[200px] bg-[#293548] border border-[#334155] rounded-md px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
           />
           {open && (isNew || suggestions.length > 0) && (
             <div ref={dropdownRef} className="absolute z-10 mt-1 w-full max-w-[200px] bg-[#1e293b] border border-[#334155] rounded-lg shadow-lg overflow-hidden">

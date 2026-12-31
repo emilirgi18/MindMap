@@ -3,13 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 
 // Redirect to the most-recently-updated note, or show an empty state.
 // The sidebar layout already verifies workspace membership.
-export default async function WorkspacePage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function WorkspacePage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: note } = await supabase
     .from('notes')
@@ -26,7 +23,7 @@ export default async function WorkspacePage({
       <div className="space-y-2">
         <p className="text-slate-500 text-sm">No notes yet.</p>
         <p className="text-xs text-gray-600">
-          Press <kbd className="px-1.5 py-0.5 rounded bg-[#1c2333] text-gray-400 font-mono text-xs">+</kbd> in the sidebar to create your first note.
+          Press <kbd className="px-1.5 py-0.5 rounded-sm bg-[#1c2333] text-gray-400 font-mono text-xs">+</kbd> in the sidebar to create your first note.
         </p>
       </div>
     </div>

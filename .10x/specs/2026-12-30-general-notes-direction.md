@@ -94,6 +94,8 @@ A page, not a pop-up window. Its address can be shared and bookmarked, Back work
 - **Proposed, settled in its own spec:** a List/Grid `SegmentedControl` (grid shows folder and note cards), and dragging rows onto a folder row.
 
 ## 8. Sub-projects, in order
+> **Updated 2026-12-31 (user decision):** `kit-screens` is folded into `platform-upgrade`, which now ships in two releases (the upgrade, then the redesign). The order is `yjs-sync` (done) → `platform-upgrade` → `data-layer` → `files-page`. Design: `.10x/specs/2026-12-31-platform-upgrade-design.md`.
+
 Each one goes through design approval, an ADR, a plan, the build, QA and security, and delivery.
 
 | # | Slug | What | Why this order |

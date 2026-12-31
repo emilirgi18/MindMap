@@ -174,7 +174,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     await setNoteDmOnly(note.id, note.workspace_id, next)
   }
 
-  const titleTimer      = useRef<ReturnType<typeof setTimeout>>()
+  const titleTimer      = useRef<ReturnType<typeof setTimeout>>(undefined)
   const titleEditingRef = useRef(false)
 
   async function uploadImage(file: File): Promise<string> {
@@ -214,7 +214,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     ],
     editorProps: {
       attributes: {
-        class: 'prose prose-invert max-w-none focus:outline-none min-h-[60vh] py-1',
+        class: 'prose prose-invert max-w-none focus:outline-hidden min-h-[60vh] py-1',
         'data-workspace-id': note.workspace_id,
         'data-note-id': note.id,
       },
@@ -273,7 +273,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Title + meta bar */}
-      <div className="px-10 pt-8 pb-3 flex-shrink-0">
+      <div className="px-10 pt-8 pb-3 shrink-0">
         <div className="flex items-start gap-3">
           <input
             type="text"
@@ -284,23 +284,23 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             onBlur={handleTitleBlur}
             disabled={!canEdit}
             placeholder="Untitled"
-            className="flex-1 min-w-0 bg-transparent text-3xl font-bold text-white placeholder-slate-700 focus:outline-none disabled:cursor-default"
+            className="flex-1 min-w-0 bg-transparent text-3xl font-bold text-white placeholder-slate-700 focus:outline-hidden disabled:cursor-default"
           />
-          <div className="flex items-center gap-3 pt-2.5 flex-shrink-0">
+          <div className="flex items-center gap-3 pt-2.5 shrink-0">
             {(canToggleDm || dmOnly) && (
               <div className="flex items-center gap-1.5" title={canToggleDm ? (dmOnly ? 'DM only — click to make visible to all' : 'Click to make DM-only') : 'DM only'}>
-                <LockIcon className={`h-3 w-3 flex-shrink-0 ${dmOnly ? 'text-orange-400' : 'text-slate-600'}`} />
+                <LockIcon className={`h-3 w-3 shrink-0 ${dmOnly ? 'text-orange-400' : 'text-slate-600'}`} />
                 <span className={`text-xs ${dmOnly ? 'text-orange-400' : 'text-slate-600'}`}>DM only</span>
                 {canToggleDm && (
                   <button
                     role="switch"
                     aria-checked={dmOnly}
                     onClick={handleDmToggle}
-                    className={`relative inline-flex h-4 w-7 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-none ${
+                    className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-hidden ${
                       dmOnly ? 'bg-orange-500' : 'bg-slate-700'
                     }`}
                   >
-                    <span className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform duration-150 ${dmOnly ? 'translate-x-3' : 'translate-x-0'}`} />
+                    <span className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-150 ${dmOnly ? 'translate-x-3' : 'translate-x-0'}`} />
                   </button>
                 )}
               </div>
@@ -333,7 +333,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       )}
 
       {imageError && (
-        <div className="mx-10 mb-2 px-3 py-2 rounded-md bg-red-900/40 text-red-300 text-xs flex items-center justify-between flex-shrink-0">
+        <div className="mx-10 mb-2 px-3 py-2 rounded-md bg-red-900/40 text-red-300 text-xs flex items-center justify-between shrink-0">
           {imageError}
           <button onClick={() => setImageError(null)} className="ml-2 hover:text-red-100">✕</button>
         </div>
@@ -358,7 +358,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             <div className="flex-1 min-w-0">
               <NoteLinksPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
             </div>
-            <div className="w-56 flex-shrink-0 flex flex-col gap-6">
+            <div className="w-56 shrink-0 flex flex-col gap-6">
               <TagsPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
               <BoardPanel
                 noteId={note.id}

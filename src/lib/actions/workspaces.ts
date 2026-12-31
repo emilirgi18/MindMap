@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 export async function createCampaignWorkspace(name: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: workspaceId, error } = await supabase.rpc(
     'create_campaign_workspace',
@@ -18,7 +18,7 @@ export async function createCampaignWorkspace(name: string) {
 }
 
 export async function renameWorkspace(workspaceId: string, name: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('workspaces')

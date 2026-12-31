@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -21,8 +21,8 @@ import KanbanColumn from './KanbanColumn'
 import { KanbanCardOverlay } from './KanbanCard'
 import { createKanbanColumn, reorderKanbanColumns, reorderKanbanNotes } from '@/lib/actions/kanban'
 import { createClient } from '@/lib/supabase/client'
+import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NoteListItem, KanbanColumnItem } from '@/lib/types'
-import type { RealtimeChannel } from '@supabase/supabase-js'
 
 interface Props {
   initialColumns: KanbanColumnItem[]
@@ -39,7 +39,6 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null)
   const [newColName, setNewColName] = useState('')
   const [addingCol, setAddingCol] = useState(false)
-  const channelRef = useRef<RealtimeChannel | null>(null)
 
   // Fetch fresh notes directly from Supabase (bypasses all Next.js caches)
   const fetchNotes = useCallback(async () => {
@@ -73,10 +72,10 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   useEffect(() => {
     const supabase = createClient()
 
+    // Database changes on a channel of this view's own. Refresh broadcasts
+    // use the workspace's shared channel (onWorkspaceRefresh above or below).
     const channel = supabase
-      .channel(`workspace-sync-${workspaceId}`, {
-        config: { broadcast: { self: false } },
-      })
+      .channel(freshChannelName(`kanban-db-${workspaceId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notes', filter: `workspace_id=eq.${workspaceId}` },
@@ -128,18 +127,15 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
           })
         },
       )
-      .on('broadcast', { event: 'refresh' }, () => { fetchNotes() })
       .subscribe()
 
-    channelRef.current = channel
-    return () => {
-      supabase.removeChannel(channel)
-      channelRef.current = null
-    }
-  }, [workspaceId, fetchNotes])
+    return () => { void supabase.removeChannel(channel) }
+  }, [workspaceId])
+
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchNotes()), [workspaceId, fetchNotes])
 
   function broadcast() {
-    channelRef.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
+    broadcastRefresh(workspaceId)
   }
 
   const sensors = useSensors(
@@ -283,7 +279,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
         </SortableContext>
 
         {/* Add column */}
-        <div className="flex-shrink-0 w-64">
+        <div className="shrink-0 w-64">
           {addingCol ? (
             <div className="bg-[#1e293b] border border-[#334155] rounded-lg p-3 flex flex-col gap-2">
               <input
@@ -294,19 +290,19 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
                   if (e.key === 'Escape') { setAddingCol(false); setNewColName('') }
                 }}
                 placeholder="Column name…"
-                className="bg-[#0f172a] border border-[#334155] rounded px-2 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-orange-500"
+                className="bg-[#0f172a] border border-[#334155] rounded-sm px-2 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-hidden focus:border-orange-500"
                 autoFocus
               />
               <div className="flex gap-2">
                 <button
                   onClick={handleAddColumn}
-                  className="flex-1 px-2 py-1 rounded bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors"
+                  className="flex-1 px-2 py-1 rounded-sm bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors"
                 >
                   Add
                 </button>
                 <button
                   onClick={() => { setAddingCol(false); setNewColName('') }}
-                  className="px-2 py-1 rounded text-slate-500 hover:text-slate-200 text-xs transition-colors"
+                  className="px-2 py-1 rounded-sm text-slate-500 hover:text-slate-200 text-xs transition-colors"
                 >
                   Cancel
                 </button>

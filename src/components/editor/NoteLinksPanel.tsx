@@ -110,7 +110,7 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
               onChange={(e) => { setQuery(e.target.value); setOpen(true) }}
               onFocus={() => setOpen(true)}
               placeholder="Link a note…"
-              className="w-full max-w-xs bg-[#293548] border border-[#334155] rounded-md px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
+              className="w-full max-w-xs bg-[#293548] border border-[#334155] rounded-md px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
             />
             {open && results.length > 0 && (
               <div ref={dropdownRef} className="absolute z-10 mt-1 w-full max-w-xs bg-[#1e293b] border border-[#334155] rounded-lg shadow-lg overflow-hidden">

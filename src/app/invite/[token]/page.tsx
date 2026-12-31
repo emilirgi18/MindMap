@@ -2,15 +2,16 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 interface Props {
-  params: { token: string }
+  params: Promise<{ token: string }>
 }
 
 // Validates and redeems a workspace invite token, then redirects to the workspace.
-// Unauthenticated users are redirected to /login?next=/invite/<token> by middleware
+// Unauthenticated users are redirected to /login?next=/invite/<token> by the proxy
 // and land here again after auth. New (unapproved) users are approved by redeem_invite.
-export default async function InvitePage({ params }: Props) {
+export default async function InvitePage(props: Props) {
+  const params = await props.params
   const { token } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
