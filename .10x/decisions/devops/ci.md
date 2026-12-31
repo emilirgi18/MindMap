@@ -1,6 +1,6 @@
 # DevOps: ci (2026-12-31)
 
-GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-panini-61327f`. Pushed and green on GitHub (2026-12-31). Not merged into `main` yet; the user decides when.
+GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-panini-61327f`. Pushed and green on GitHub, then merged into `main` without a pull request as `0f01c7e` (2026-12-31, user: "Merge into main").
 
 ## What runs
 - One job on `ubuntu-latest`, Node 22, with setup-node's npm cache (`~/.npm`, keyed on `package-lock.json`). Timeout: 15 minutes.
