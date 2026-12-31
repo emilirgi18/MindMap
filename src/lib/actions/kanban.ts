@@ -26,6 +26,23 @@ function revalidate(workspaceId: string) {
   revalidatePath(`/workspace/${workspaceId}`, 'layout')
 }
 
+// Returns an error unless every column id is a kanban column of workspaceId.
+// A note may only be placed in a column of its own workspace.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function checkColumnsInWorkspace(client: any, workspaceId: string, columnIds: string[]): Promise<string | null> {
+  const ids = [...new Set(columnIds)]
+  if (ids.length === 0) return null
+  if (ids.some((id) => typeof id !== 'string')) return 'Invalid column'
+  const { data, error } = await client
+    .from('kanban_columns')
+    .select('id')
+    .eq('workspace_id', workspaceId)
+    .in('id', ids)
+  if (error) return error.message
+  const found = new Set((data ?? []).map((c: { id: string }) => c.id))
+  return ids.every((id) => found.has(id)) ? null : 'Column not in this workspace'
+}
+
 // ---------------------------------------------------------------------------
 // Columns
 // ---------------------------------------------------------------------------
@@ -93,6 +110,7 @@ export async function deleteKanbanColumn(
       .from('notes')
       .update({ kanban_column_id: null, kanban_position: null })
       .eq('kanban_column_id', columnId)
+      .eq('workspace_id', workspaceId)
 
     const { error } = await supabase
       .from('kanban_columns')
@@ -152,6 +170,9 @@ export async function moveNoteToColumn(
         .eq('workspace_id', workspaceId)
       if (error) return { error: error.message }
     } else {
+      const columnError = await checkColumnsInWorkspace(supabase, workspaceId, [columnId])
+      if (columnError) return { error: columnError }
+
       // Determine position: end of target column unless full reorder provided
       let position: number
       if (orderedColumnNoteIds) {
@@ -161,6 +182,7 @@ export async function moveNoteToColumn(
           .from('notes')
           .select('kanban_position')
           .eq('kanban_column_id', columnId)
+          .eq('workspace_id', workspaceId)
           .order('kanban_position', { ascending: false })
           .limit(1)
         position = existing && existing.length > 0
@@ -183,7 +205,8 @@ export async function moveNoteToColumn(
           supabase
             .from('notes')
             .update({ kanban_position: i * 1000 })
-            .eq('id', id),
+            .eq('id', id)
+            .eq('workspace_id', workspaceId),
         ),
       )
     }
@@ -204,12 +227,22 @@ export async function reorderKanbanNotes(
     await assertMember(workspaceId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const admin = createAdminClient() as any
+    // The service role skips RLS, so the workspace is checked here: every
+    // column must belong to it (checked before any write), and each update
+    // only matches notes of it (S-R2-1).
+    const columnError = await checkColumnsInWorkspace(
+      admin,
+      workspaceId,
+      updates.map((u) => u.columnId).filter((id) => id != null),
+    )
+    if (columnError) return { error: columnError }
     await Promise.all(
       updates.map(({ noteId, columnId, position }) =>
         admin
           .from('notes')
           .update({ kanban_column_id: columnId, kanban_position: position })
-          .eq('id', noteId),
+          .eq('id', noteId)
+          .eq('workspace_id', workspaceId),
       ),
     )
     revalidate(workspaceId)
@@ -281,12 +314,14 @@ export async function reorderTimeline(
     await assertMember(workspaceId)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const admin = createAdminClient() as any
+    // Service role: only notes of this workspace may match (S-R2-1).
     await Promise.all(
       orderedNoteIds.map((id, i) =>
         admin
           .from('notes')
           .update({ timeline_position: i * 1000 })
-          .eq('id', id),
+          .eq('id', id)
+          .eq('workspace_id', workspaceId),
       ),
     )
     revalidate(workspaceId)
