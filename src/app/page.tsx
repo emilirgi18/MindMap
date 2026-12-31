@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 // Root route: redirect authenticated users to their personal workspace.
-// The middleware guarantees the user is authenticated and approved by this point.
+// The proxy guarantees the user is authenticated and approved by this point.
 export default async function HomePage() {
   const supabase = await createClient()
   const {

@@ -7,7 +7,7 @@
 - Strategy: `decisions/cto/platform-upgrade.md` (verdict, options, added and removed packages), `decisions/product-manager/platform-upgrade.md` (stories, success criteria).
 - Design: ADR-004 (`.10x/adrs/004-platform-upgrade-and-kit-ui.md`, proposed), `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`.
 - ADR-004 accepted (2026-12-31). Plan: `decisions/engineering-manager/platform-upgrade.md`. Approach and tricky parts per task: `decisions/senior-engineer/platform-upgrade.md`.
-- R1-T1 done: baseline and test workspace in `decisions/qa/platform-upgrade.md`. R1-T2 done (Next 15.5.31, React 19.3.1; `decisions/sde/platform-upgrade.md`). Next: R1-T3 (Next 16, `proxy.ts`, Turbopack config). Release 1 must look identical; dev is prod, so test only with throwaway notes.
+- R1-T1 done: baseline and test workspace in `decisions/qa/platform-upgrade.md`. R1-T2 done (Next 15.5.31, React 19.3.1; `decisions/sde/platform-upgrade.md`). R1-T3 done (Next 16.5.3, `proxy.ts`, Turbopack; `yjs` is a server external). Next: R1-T4 (Tailwind 4), compared against the R1-T1 baseline. Release 1 must look identical; dev is prod, so test only with throwaway notes.
 
 ## Earlier: `yjs-sync` delivered (2026-12-30)
 

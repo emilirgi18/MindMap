@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import type { Database } from '@/lib/database.types'
 
 // For use in Server Components, Server Actions, and Route Handlers.
-// Reads/writes session cookies; the middleware keeps the session fresh.
+// Reads/writes session cookies; the proxy (proxy.ts) keeps the session fresh.
 // Async since Next 15, where cookies() returns a promise.
 export async function createClient() {
   const cookieStore = await cookies()
@@ -23,7 +23,7 @@ export async function createClient() {
             )
           } catch {
             // Thrown when called from a Server Component (cookies are read-only).
-            // The middleware handles session refresh in that case.
+            // The proxy handles session refresh in that case.
           }
         },
       },
