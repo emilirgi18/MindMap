@@ -4,3 +4,4 @@
 - Active: [yjs-sync](yjs-sync.md) (built, phase 4)
 - Active: [platform-upgrade](platform-upgrade.md) (release 1 in progress)
 - Active: [editor-deps](editor-deps.md) (in-range editor library updates for the audit findings; branch `editor-deps`)
+- Active: [leave-flush-fix](leave-flush-fix.md) (ADR-006: stale saves that cover the stored document land; leaving saves merge on the server; branch `leave-flush-fix`)

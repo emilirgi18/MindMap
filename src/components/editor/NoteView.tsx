@@ -128,8 +128,9 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
       })
       const stopTracking = onLocalEdits(ydoc, () => saver.markDirty())
 
-      // Closing or hiding the tab: send what is unsaved straight away.
-      const flushNow = () => void saver.flush({ keepalive: true })
+      // Closing or hiding the tab: send what is unsaved straight away, as a
+      // leaving save the server merges rather than refuses (ADR-006).
+      const flushNow = () => void saver.flush({ leaving: true })
       const onVisibility = () => {
         if (document.visibilityState === 'hidden') flushNow()
       }

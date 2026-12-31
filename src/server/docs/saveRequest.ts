@@ -11,6 +11,8 @@ export interface DocSaveRequest {
   body: string
   expectedVersion: number
   seed: boolean
+  /** The page is closing or hiding and can't retry (ADR-006). Never set on a seed. */
+  leaving: boolean
 }
 
 export type ParseResult =
@@ -31,7 +33,7 @@ export function parseDocSaveRequest(raw: string): ParseResult {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return { ok: false, status: 400, error: 'The request must be a JSON object' }
   }
-  const { state, body, expectedVersion, seed } = data as Record<string, unknown>
+  const { state, body, expectedVersion, seed, leaving } = data as Record<string, unknown>
 
   if (typeof state !== 'string' || state.length === 0 || state.length % 4 !== 0 || !BASE64.test(state)) {
     return { ok: false, status: 400, error: 'state must be base64 text' }
@@ -41,6 +43,7 @@ export function parseDocSaveRequest(raw: string): ParseResult {
     return { ok: false, status: 413, error: 'This note is too large to save' }
   }
   if (seed !== undefined && typeof seed !== 'boolean') return { ok: false, status: 400, error: 'seed must be true or false' }
+  if (leaving !== undefined && typeof leaving !== 'boolean') return { ok: false, status: 400, error: 'leaving must be true or false' }
   const isSeed = seed === true
   if (!isSeed && (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0)) {
     return { ok: false, status: 400, error: 'expectedVersion must be a whole number of 0 or more' }
@@ -48,6 +51,6 @@ export function parseDocSaveRequest(raw: string): ParseResult {
 
   return {
     ok: true,
-    value: { state, body, expectedVersion: isSeed ? 0 : (expectedVersion as number), seed: isSeed },
+    value: { state, body, expectedVersion: isSeed ? 0 : (expectedVersion as number), seed: isSeed, leaving: !isSeed && leaving === true },
   }
 }

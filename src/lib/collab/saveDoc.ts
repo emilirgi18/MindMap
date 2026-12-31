@@ -23,8 +23,13 @@ interface SaverOptions {
 export interface DocSaver {
   /** A local edit happened: save after a short pause. */
   markDirty(): void
-  /** Save now if there is anything unsaved. Resolves when done. */
-  flush(options?: { keepalive?: boolean }): Promise<void>
+  /**
+   * Save now if there is anything unsaved. Resolves when done. `leaving`:
+   * the page is closing or hiding, so the save goes out as a keepalive
+   * request the server merges rather than refuses, even while another save
+   * is still running (ADR-006).
+   */
+  flush(options?: { leaving?: boolean }): Promise<void>
   /** Stop the timer. A save already running finishes. */
   destroy(): void
   readonly version: number
@@ -87,7 +92,9 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 /**
  * The save loop (ADR-003 §5). Saves are version-checked on the server: a
  * conflict returns the stored document, which is merged here (merging is
- * lossless), and the save is tried again on the new version.
+ * lossless), and the save is tried again on the new version. The server
+ * accepts a stale save that already holds the stored document, and merges a
+ * leaving save itself (ADR-006).
  */
 export function createDocSaver({
   noteId,
@@ -104,6 +111,8 @@ export function createDocSaver({
   let dirty = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let running: Promise<void> | null = null
+  /** The running loop started as a leaving save. */
+  let runningLeaving = false
   let destroyed = false
 
   const report = (status: SaveStatus) => {
@@ -113,16 +122,38 @@ export function createDocSaver({
   /** Offline, rate-limited or a server error: worth trying again by itself. */
   let retriable = false
 
-  async function saveOnce(keepalive: boolean): Promise<boolean> {
+  /**
+   * Takes a document the server merged from a leaving save. The page may
+   * still be open (hidden, not closed): then it saves again soon, so the
+   * stored body catches up with the merged document.
+   */
+  function takeMerged(state: string) {
+    Y.applyUpdate(doc, fromBase64(state), STORE)
+    if (destroyed) return
+    dirty = true
+    clearTimeout(timer)
+    timer = setTimeout(() => void flush(), delayMs)
+  }
+
+  async function saveOnce(leaving: boolean): Promise<boolean> {
     retriable = false
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       report('saving')
+      // Only the first attempt can be the leaving one: by the time a retry
+      // runs, the page is evidently still open.
+      const leavingNow = leaving && attempt === 1
       const result = await putDoc(
         noteId,
-        { state: toBase64(Y.encodeStateAsUpdate(doc)), body: getBody(), expectedVersion: version },
-        { fetchImpl, keepalive: keepalive && attempt === 1 },
+        {
+          state: toBase64(Y.encodeStateAsUpdate(doc)),
+          body: getBody(),
+          expectedVersion: version,
+          ...(leavingNow ? { leaving: true } : {}),
+        },
+        { fetchImpl, keepalive: leavingNow },
       )
       if (result.kind === 'saved') {
+        if (result.state) takeMerged(result.state)
         version = result.version
         return true
       }
@@ -140,11 +171,11 @@ export function createDocSaver({
     return false
   }
 
-  async function run(keepalive: boolean) {
+  async function run(leaving: boolean) {
     while (dirty) {
       dirty = false
-      const saved = await saveOnce(keepalive)
-      keepalive = false
+      const saved = await saveOnce(leaving)
+      leaving = false
       if (!saved) {
         // Stays unsaved. The next edit or flush tries again, and so does a
         // timer when the failure may pass by itself.
@@ -160,12 +191,35 @@ export function createDocSaver({
     report('saved')
   }
 
-  function flush({ keepalive = false }: { keepalive?: boolean } = {}): Promise<void> {
+  /**
+   * Leaving while a save is running: that request may not survive the page,
+   * and edits made since it started aren't in it. Send the whole document
+   * once more as a keepalive leaving save. The server keeps everything in
+   * either order; the running loop keeps track of the version.
+   */
+  function sendLeavingBeside() {
+    void putDoc(
+      noteId,
+      { state: toBase64(Y.encodeStateAsUpdate(doc)), body: getBody(), expectedVersion: version, leaving: true },
+      { fetchImpl, keepalive: true },
+    ).then((result) => {
+      if (result.kind === 'saved' && result.state) takeMerged(result.state)
+    })
+  }
+
+  function flush({ leaving = false }: { leaving?: boolean } = {}): Promise<void> {
     clearTimeout(timer)
-    if (running) return running
+    if (running) {
+      // Leaving fires twice (visibilitychange, then pagehide). A leaving save
+      // already on its way with nothing typed since needs no second one.
+      if (leaving && (dirty || !runningLeaving)) sendLeavingBeside()
+      return running
+    }
     if (!dirty) return Promise.resolve()
-    running = run(keepalive).finally(() => {
+    runningLeaving = leaving
+    running = run(leaving).finally(() => {
       running = null
+      runningLeaving = false
     })
     return running
   }

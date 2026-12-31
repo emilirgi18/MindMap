@@ -4,10 +4,13 @@ import { getDb } from '@/server/db'
 import { createKyselyDocStore } from '@/server/docs/docStore'
 import { MAX_REQUEST_CHARS, parseDocSaveRequest } from '@/server/docs/saveRequest'
 import { isLoadableYjsUpdate } from '@/server/docs/validateState'
+import { saveWithMerge } from '@/server/docs/saveWithMerge'
 import { canEditNote, loadNoteAccess } from '@/server/policy/notes'
 
 // The only writer of a note's collaborative document (ADR-003). Saves are
-// version-checked; a stale save gets 409 with the stored document to merge.
+// version-checked. A stale save that already holds the stored document lands,
+// a stale leaving save is merged here, and any other stale save gets 409 with
+// the stored document to merge (ADR-006).
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -39,7 +42,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ noteI
 
   const parsed = parseDocSaveRequest(await request.text())
   if (!parsed.ok) return reply({ error: parsed.error }, parsed.status)
-  const { state, body, expectedVersion, seed } = parsed.value
+  const { state, body, expectedVersion, seed, leaving } = parsed.value
 
   try {
     const db = getDb()
@@ -52,9 +55,12 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ noteI
     const store = createKyselyDocStore(db)
     const result = seed
       ? await store.seed({ noteId, state, body })
-      : await store.save({ noteId, expectedVersion, state, body })
+      : await saveWithMerge(store, { noteId, expectedVersion, state, body, leaving })
 
-    if (result.ok) return reply({ version: result.version })
+    if (result.ok) {
+      // After a leaving merge, the page gets the merged document, in case it stays open.
+      return reply('state' in result && result.state ? { version: result.version, state: result.state } : { version: result.version })
+    }
     if (result.reason === 'not-found') return reply({ error: 'Note not found' }, 404)
     return reply({ state: result.current.state, version: result.current.version }, 409)
   } catch (error) {

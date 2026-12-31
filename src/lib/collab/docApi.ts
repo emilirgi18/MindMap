@@ -1,7 +1,8 @@
 // The browser side of PUT /api/notes/[noteId]/doc (ADR-003 §4).
 
 export type PutDocResult =
-  | { kind: 'saved'; version: number }
+  /** `state` comes back only when the server merged a leaving save (ADR-006). */
+  | { kind: 'saved'; version: number; state?: string }
   | { kind: 'conflict'; state: string | null; version: number }
   | { kind: 'failed'; status: number; error?: string }
 
@@ -10,6 +11,8 @@ export interface PutDocPayload {
   body: string
   expectedVersion: number
   seed?: boolean
+  /** The page is closing or hiding and can't retry: the server merges instead of refusing. */
+  leaving?: boolean
 }
 
 /** Browsers cap the total size of keepalive requests in flight at 64 KB. */
@@ -40,7 +43,11 @@ export async function putDoc(
     // An empty or non-JSON answer is treated as a failure below.
   }
 
-  if (response.ok && typeof data.version === 'number') return { kind: 'saved', version: data.version }
+  if (response.ok && typeof data.version === 'number') {
+    return typeof data.state === 'string'
+      ? { kind: 'saved', version: data.version, state: data.state }
+      : { kind: 'saved', version: data.version }
+  }
   if (response.status === 409 && typeof data.version === 'number') {
     return { kind: 'conflict', state: typeof data.state === 'string' ? data.state : null, version: data.version }
   }
