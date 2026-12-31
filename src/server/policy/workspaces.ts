@@ -3,8 +3,8 @@ import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
 import { fromDbBool } from '@/server/db/values'
 
-/** Roles the app knows. Anything else is denied. */
-export const MEMBER_ROLES: ReadonlySet<string> = new Set(['owner', 'dm', 'player'])
+/** Roles the app knows, as 0003_switch names them. Anything else is denied. */
+export const MEMBER_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'editor', 'viewer'])
 
 /** What the rules need to know about one user and one workspace. */
 export interface WorkspaceAccessFacts {
@@ -14,8 +14,8 @@ export interface WorkspaceAccessFacts {
 }
 
 /**
- * Can this user open the workspace's files (note images)? Mirrors the storage
- * member-read policy: approved and a member. Denies unknown roles.
+ * Can this user open the workspace's files (note images)? Approved and a
+ * member, viewers included (spec §7). Denies unknown roles.
  */
 export function canViewWorkspaceFiles(facts: WorkspaceAccessFacts): boolean {
   return facts.approved && facts.role !== null && MEMBER_ROLES.has(facts.role)

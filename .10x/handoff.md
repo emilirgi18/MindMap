@@ -1,6 +1,26 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T4, 2026-12-31) → **To:** SDE, DL-T5 (expand, switch and clean-up migrations)
+**From:** SDE (`data-layer` DL-T5, 2026-12-31) → **To:** SDE, DL-T6 (local SQLite seed)
+
+- **DL-T5 done** (`decisions/sde/data-layer.md`, `decisions/dba/data-layer.md`):
+  - Kysely `0002_expand`, `0003_switch` and `0004_cleanup`.
+  - Supabase `000015`–`000017`, which run inside them (`--with-supabase`).
+  - `supabase/rollback/data_layer_reverse_switch.sql`.
+  - A PGlite replay of the old Supabase migrations proves expand → switch → refused reverse → reverse → switch → clean-up. The catalog after the reverse equals the expanded state.
+  - Test databases now get the switched schema: roles `owner`, `admin`, `editor` and `viewer`; types `personal` and `shared`; `restricted`, and no `dm_only`. The two Kysely policy modules use those names.
+- **Live commands, each with a go-ahead at that moment** (DL-T32, T35, T36):
+  - `npm run db:migrate -- --apply --to 0002_expand --mark-applied 0001_baseline --with-supabase`
+  - `npm run db:migrate -- --apply --to 0003_switch --with-supabase`
+  - `npm run db:migrate -- --apply --with-supabase`
+  - To roll back: `npm run db:migrate -- --reverse-switch`
+- **For DL-T6:**
+  - Seed through `migrateToLatest` and the new names.
+  - Profiles need `updated_at`.
+  - Invites have a `role`.
+- **Drift for DL-T29:** live's `supabase_realtime` publication holds no tables; `000008` adds three.
+- **Nothing live changed.** Live was read only, for catalog names and definitions.
+
+## Earlier: DL-T4 (2026-12-31)
 
 - **DL-T4 done** (`decisions/sde/data-layer.md`):
   - `0001_baseline` matches live column for column and index for index; only the `auth.users` foreign key is left out, on purpose.

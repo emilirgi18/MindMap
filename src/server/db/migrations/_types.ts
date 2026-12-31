@@ -11,8 +11,9 @@ import {
 
 // What migrations share: the column types and defaults per engine. Migrations
 // import only `kysely` and this file, never app code, so a migration that has
-// shipped never changes. Engines: Postgres (and PGlite), MySQL 8.0.13 or
-// later (expression defaults on TEXT), and SQLite.
+// shipped never changes. Engines: Postgres (and PGlite), MySQL 8.0.19 or
+// later (expression defaults on TEXT, and DROP CONSTRAINT for a CHECK), and
+// SQLite.
 
 export type Engine = 'postgres' | 'mysql' | 'sqlite'
 
@@ -71,6 +72,22 @@ export function kit(engine: Engine) {
      * validates the values on every engine.
      */
     checkIn: (name: string, column: string, values: readonly string[]) => (t: Table) =>
-      engine === 'sqlite' ? t : t.addCheckConstraint(name, sql`${sql.ref(column)} in (${sql.join(values.map((v) => sql.lit(v)))})`),
+      engine === 'sqlite' ? t : t.addCheckConstraint(name, checkValues(column, values)),
   }
+}
+
+const checkValues = (column: string, values: readonly string[]) =>
+  sql`${sql.ref(column)} in (${sql.join(values.map((v) => sql.lit(v)))})`
+
+/** Adds a CHECK like checkIn's to an existing table. None on SQLite (see checkIn). */
+export async function addCheckIn(db: MigrationDb, table: string, name: string, column: string, values: readonly string[]): Promise<void> {
+  if (engineOf(db) === 'sqlite') return
+  await db.schema.alterTable(table).addCheckConstraint(name, checkValues(column, values)).execute()
+}
+
+/** Swaps a CHECK made by checkIn or addCheckIn for one with other values. None on SQLite. */
+export async function replaceCheckIn(db: MigrationDb, table: string, name: string, column: string, values: readonly string[]): Promise<void> {
+  if (engineOf(db) === 'sqlite') return
+  await db.schema.alterTable(table).dropConstraint(name).execute()
+  await addCheckIn(db, table, name, column, values)
 }

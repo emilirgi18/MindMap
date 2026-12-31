@@ -57,8 +57,8 @@ beforeAll(async () => {
   await db
     .insertInto('workspace_members')
     .values([
-      testMember(WS, U.member, 'player'),
-      testMember(WS, U.unapproved, 'player'),
+      testMember(WS, U.member, 'editor'),
+      testMember(WS, U.unapproved, 'editor'),
       testMember(OTHER_WS, U.outsider, 'owner'),
     ])
     .execute()

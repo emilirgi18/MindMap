@@ -15,10 +15,11 @@ export function testId(label: string): string {
 type Row<T extends keyof Database> = Insertable<Database[T]>
 
 export function testProfile(id: string, approved: boolean): Row<'profiles'> {
-  return { id, email: `${id}@example.test`, approved: toDbBool(approved), created_at: toDbTime() }
+  const at = toDbTime()
+  return { id, email: `${id}@example.test`, approved: toDbBool(approved), created_at: at, updated_at: at }
 }
 
-export function testWorkspace(id: string, ownerId: string | null, type: 'personal' | 'campaign' = 'campaign'): Row<'workspaces'> {
+export function testWorkspace(id: string, ownerId: string | null, type: 'personal' | 'shared' = 'shared'): Row<'workspaces'> {
   return { id, owner_id: ownerId, type, name: 'Test workspace', created_at: toDbTime() }
 }
 

@@ -3,16 +3,18 @@ import { testEngines, testId, testMember, testNote, testProfile, testWorkspace, 
 import { toDbBool, toDbTime } from '@/server/db/values'
 import { canEditNote, loadNoteAccess, type NoteAccessFacts } from './notes'
 
-const base: NoteAccessFacts = { approved: true, role: 'player', restricted: false, deleted: false }
+const base: NoteAccessFacts = { approved: true, role: 'editor', restricted: false, deleted: false }
 
 describe('canEditNote', () => {
   it.each([
     ['owner', false, true],
-    ['dm', false, true],
-    ['player', false, true],
+    ['admin', false, true],
+    ['editor', false, true],
+    ['viewer', false, false],
     ['owner', true, true],
-    ['dm', true, true],
-    ['player', true, false],
+    ['admin', true, true],
+    ['editor', true, false],
+    ['viewer', true, false],
   ] as const)('role %s, restricted %s → %s', (role, restricted, expected) => {
     expect(canEditNote({ ...base, role, restricted })).toBe(expected)
   })
@@ -23,9 +25,14 @@ describe('canEditNote', () => {
     expect(canEditNote({ ...base, role: 'owner', deleted: true })).toBe(false)
     expect(canEditNote({ ...base, role: 'superuser' })).toBe(false)
   })
+
+  it('denies the names the switch retired', () => {
+    expect(canEditNote({ ...base, role: 'dm' })).toBe(false)
+    expect(canEditNote({ ...base, role: 'player' })).toBe(false)
+  })
 })
 
-const U = { owner: testId('u-owner'), player: testId('u-player'), fresh: testId('u-new'), nobody: testId('nobody') }
+const U = { owner: testId('u-owner'), editor: testId('u-editor'), fresh: testId('u-new'), nobody: testId('nobody') }
 const W1 = testId('w1')
 const W2 = testId('w2')
 const N = { open: testId('open'), secret: testId('secret'), trashed: testId('trashed'), elsewhere: testId('elsewhere') }
@@ -38,20 +45,20 @@ for (const engine of testEngines()) {
       t = await engine.open()
       await t.db
         .insertInto('profiles')
-        .values([testProfile(U.owner, true), testProfile(U.player, true), testProfile(U.fresh, false)])
+        .values([testProfile(U.owner, true), testProfile(U.editor, true), testProfile(U.fresh, false)])
         .execute()
       await t.db.insertInto('workspaces').values([testWorkspace(W1, U.owner), testWorkspace(W2, null)]).execute()
       await t.db
         .insertInto('workspace_members')
-        .values([testMember(W1, U.owner, 'owner'), testMember(W1, U.player, 'player')])
+        .values([testMember(W1, U.owner, 'owner'), testMember(W1, U.editor, 'editor')])
         .execute()
       await t.db
         .insertInto('notes')
         .values([
-          testNote({ id: N.open, workspace_id: W1, dm_only: toDbBool(false) }),
-          testNote({ id: N.secret, workspace_id: W1, dm_only: toDbBool(true) }),
-          testNote({ id: N.trashed, workspace_id: W1, dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
-          testNote({ id: N.elsewhere, workspace_id: W2, dm_only: toDbBool(false) }),
+          testNote({ id: N.open, workspace_id: W1, restricted: toDbBool(false) }),
+          testNote({ id: N.secret, workspace_id: W1, restricted: toDbBool(true) }),
+          testNote({ id: N.trashed, workspace_id: W1, restricted: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
+          testNote({ id: N.elsewhere, workspace_id: W2, restricted: toDbBool(false) }),
         ])
         .execute()
     }, 60_000)
@@ -65,9 +72,9 @@ for (const engine of testEngines()) {
     })
 
     it('reads role, approval, restriction and deletion', async () => {
-      expect(await loadNoteAccess(t.db, U.player, N.secret)).toEqual({
+      expect(await loadNoteAccess(t.db, U.editor, N.secret)).toEqual({
         approved: true,
-        role: 'player',
+        role: 'editor',
         restricted: true,
         deleted: false,
       })
@@ -79,13 +86,13 @@ for (const engine of testEngines()) {
       expect(await loadNoteAccess(t.db, U.nobody, N.open)).toMatchObject({ approved: false, role: null })
     })
 
-    it('combines with the rule as the RLS policies would', async () => {
+    it('combines the facts with the rule', async () => {
       const decide = async (user: string, note: string) => {
         const facts = await loadNoteAccess(t.db, user, note)
         return facts !== null && canEditNote(facts)
       }
-      expect(await decide(U.player, N.open)).toBe(true)
-      expect(await decide(U.player, N.secret)).toBe(false)
+      expect(await decide(U.editor, N.open)).toBe(true)
+      expect(await decide(U.editor, N.secret)).toBe(false)
       expect(await decide(U.owner, N.secret)).toBe(true)
       expect(await decide(U.owner, N.trashed)).toBe(false)
       expect(await decide(U.owner, N.elsewhere)).toBe(false)

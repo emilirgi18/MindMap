@@ -9,22 +9,22 @@ export interface NoteAccessFacts {
   approved: boolean
   /** The user's role in the note's workspace, or null when not a member. */
   role: string | null
-  /** `dm_only` today; becomes `restricted` in the data-layer migration. */
   restricted: boolean
   deleted: boolean
 }
 
-const RESTRICTED_ROLES = new Set(['owner', 'dm'])
+/** Roles that may see and change restricted notes. */
+const RESTRICTED_ROLES = new Set(['owner', 'admin'])
 
 /**
- * Can this user change the note's document? Mirrors the notes RLS policies
- * (approved, a member, and not dm_only unless owner or dm), plus "not
- * deleted", which the select policy enforces. Denies anything it doesn't
- * recognise, including unknown roles.
+ * Can this user change the note's document? Approved, a member who may
+ * write (not a viewer), the note not deleted, and not restricted unless
+ * owner or admin (spec §7). Denies anything it doesn't recognise, including
+ * unknown roles. DL-T8's can() takes this over.
  */
 export function canEditNote(facts: NoteAccessFacts): boolean {
   if (!facts.approved || facts.deleted) return false
-  if (facts.role === null || !MEMBER_ROLES.has(facts.role)) return false
+  if (facts.role === null || !MEMBER_ROLES.has(facts.role) || facts.role === 'viewer') return false
   return !facts.restricted || RESTRICTED_ROLES.has(facts.role)
 }
 
@@ -40,14 +40,14 @@ export async function loadNoteAccess(
       join.onRef('m.workspace_id', '=', 'n.workspace_id').on('m.user_id', '=', userId),
     )
     .leftJoin('profiles as p', (join) => join.on('p.id', '=', userId))
-    .select(['n.dm_only', 'n.deleted_at', 'm.role', 'p.approved'])
+    .select(['n.restricted', 'n.deleted_at', 'm.role', 'p.approved'])
     .where('n.id', '=', noteId)
     .executeTakeFirst()
   if (!row) return null
   return {
     approved: fromDbBool(row.approved),
     role: row.role ?? null,
-    restricted: fromDbBool(row.dm_only),
+    restricted: fromDbBool(row.restricted),
     deleted: row.deleted_at !== null,
   }
 }

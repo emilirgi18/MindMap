@@ -165,3 +165,145 @@ create policy "spike: claim send" on realtime.messages for insert to authenticat
 - **DL-T5 and DL-T11, search index.** `idx_notes_title_trgm` serves `title ILIKE`, not `lower(title) LIKE`, so `containsText` won't use it on Postgres. At today's size that doesn't matter. DL-T5 can replace it with `gin (lower(title) gin_trgm_ops)` on Postgres, or drop it.
 - **DL-T29 and DL-T31, PGlite's version.** PGlite 0.6.4 runs Postgres 19, and live runs 17.12. CI's `postgres:17` matches live. For the drift check and the rehearsal, filter `NOT NULL` constraint rows, and pin a PGlite build on Postgres 17 if replaying the Supabase migrations shows other differences.
 - **DL-T7:** the Postgres and MySQL engines have only been typechecked. Their first real run is in CI.
+
+## DL-T5 Expand, switch and clean-up migrations: done (2026-12-31)
+Nothing live was changed. The checks of live were read-only and schema-only: catalog names, definitions and counts, no rows.
+
+- **Kysely migrations** (`src/server/db/migrations/`), registered in `index.ts`:
+  - **`0002_expand`:**
+    - `profiles` gains `email_verified` (default false), `image` and `updated_at`. Existing rows take `created_at`. On Postgres the default is `now()`, so the old sign-up trigger still inserts. MySQL gets a default only for the add and drops it afterwards. SQLite keeps a constant epoch default, because it can't add a NOT NULL column without one or drop a default later.
+    - A unique index, `profiles_email_key`.
+    - Better Auth's `session`, `account` and `verification` tables with DL-T2's types:
+      - unique `token`
+      - unique `(provider_id, account_id)`
+      - `user_id` foreign keys with cascade, and indexes on `user_id` and `identifier`
+      - no defaults: the app writes every id and time.
+    - `workspaces.revision` (default 0) and `invites.role` (`varchar(16)` on MySQL, default `editor`, CHECK editor or viewer).
+    - `notes.restricted` (default false).
+    - The role and type CHECKs are widened to allow both the old and the new values.
+    - On Postgres, `idx_notes_title_lower_trgm gin (lower(title) gin_trgm_ops)`, for `containsText`.
+  - **`0003_switch`:**
+    - Renames the values: `dm` → `admin`, `player` → `editor`, `campaign` → `shared`.
+    - Sets `restricted = dm_only` where they differ.
+    - Replaces the CHECKs with the new values only.
+  - **`0004_cleanup`:** drops `idx_notes_dm_only`, then `notes.dm_only` (SQLite won't drop an indexed column), and on Postgres the old `idx_notes_title_trgm`.
+  - **`_types.ts`:** gains `addCheckIn` and `replaceCheckIn`. Neither does anything on SQLite.
+- **Supabase steps** (`supabase/migrations/`). None has BEGIN or COMMIT, because each runs inside its Kysely migration's transaction:
+  - **`20240101000015_data_layer_expand.sql`,** after `0002`:
+    - RLS on, and every grant to `anon` and `authenticated` revoked, on the three Better Auth tables.
+    - `alter default privileges … revoke` on tables and sequences.
+    - Drops `profiles_id_fkey`, live's name, checked.
+    - Adds the policies `collab: claim receive` and `collab: claim send` on `realtime.messages`, with the spike's expressions.
+    - Fills `email_verified` from `email_confirmed_at`, and `image` from `avatar_url` or `picture`. All 9 live users have both keys (key names and counts only).
+  - **`20240101000016_data_layer_switch.sql`,** before `0003`:
+    - First fills the same profile fields again, for anyone who signs up between expand and switch.
+    - Then drops, by live's names and with IF EXISTS:
+      - the 33 app-table policies
+      - the 4 Storage policies
+      - the old collab pair
+      - the 6 triggers, including `on_auth_user_created` on `auth.users`
+      - the 13 functions.
+    - Then `revoke all on all tables / sequences in schema public from anon, authenticated`, which takes the column grants with it.
+  - **`20240101000017_data_layer_cleanup.sql`,** after `0004`: `tags` and `note_links` go back to `replica identity default`. `000008` set FULL for the old app's `postgres_changes`, and live's publication holds no tables.
+- **`supabase/rollback/data_layer_reverse_switch.sql`:**
+  - **Refuses first, changing nothing,** when the old rules can't hold the data:
+    - a viewer
+    - a workspace with more than one admin
+    - a pending viewer invite
+    - no `dm_only` column (the clean-up ran).
+
+    The refusal lists them by id only.
+  - **Otherwise it restores the expanded state:**
+    - It widens the CHECKs, maps the values back, and sets `dm_only` from `restricted`.
+    - It recreates the 13 functions, the 6 triggers and the 39 policies from live's own definitions (`pg_get_functiondef`, `pg_get_triggerdef`, `pg_policies`, generated read-only).
+    - It restores each function's EXECUTE grants: `get_invite` and `can_access_collab_topic` stay closed to `anon`.
+    - It restores live's table and column grants.
+    - It deletes the `0003_switch` and `20240101000016` history rows, so the switch can run again.
+  - Every statement is idempotent: a second run changes nothing.
+- **`src/server/db/migrateOps.ts`,** used by the script and the tests, never by the app:
+  - `SUPABASE_STEPS` maps each Kysely migration to its Supabase file, to run before or after it.
+  - `withSupabaseSteps` folds each Supabase step into its migration's `up()`. On Postgres, Kysely runs all pending migrations in one transaction, so a step shares it.
+  - `splitSqlStatements` and `runSqlScript` run a file one statement at a time, because PGlite's query takes one statement at a time and errors then name the statement. The splitter knows quotes, `$tag$` bodies and comments.
+  - Each step is recorded in `supabase_migrations.schema_migrations` (version, name and statements), so `supabase db push` won't run it.
+  - `withBaselineMarked` turns the baseline into a no-op, and refuses unless the nine tables exist in `public`.
+  - `planRun` decides what a run does. `reverseSwitch` runs the reverse file as one transaction.
+- **`npm run db:migrate`** gains:
+  - `--to <name>`, `--mark-applied 0001_baseline`, `--with-supabase` and `--reverse-switch`.
+  - **It refuses:**
+    - a migration with a Supabase step on a Supabase database without `--with-supabase`
+    - `--with-supabase` or `--reverse-switch` on any other database
+    - a baseline mark that isn't first in the run
+    - an unknown or finished `--to`.
+  - **Output:** the list shows each migration's Supabase step. The reverse file's own refusal is printed in full, since it holds ids only; other errors still print only the name and code.
+  - Tried on a scratch SQLite file: list, apply to 0002, refusals, apply the rest.
+- **The migrator's tables on Postgres live in the schema `app_migrations`** (`migrationTableSchema`). On Supabase the browser roles have no USAGE on it, so `kysely_migration` never reaches the REST API, not even while a run's transaction is still open. This settles DL-T4's first follow-up without revokes.
+- **Harness:**
+  - `open({ to })` stops after a named migration.
+  - `clearTables` covers the Better Auth tables.
+  - `src/server/db/testing/supabase.ts` is a Supabase stand-in on PGlite: Supabase's roles and default privileges; stubs of `auth`, `storage` and `realtime`; the publication; and the history table. It replays `000000`–`000014`, and DL-T31 can reuse it.
+- **Tests:** 324 pass in 36 files, `npm run typecheck` is clean, and `next build` passes.
+  - **`supabaseSwitch.contract.test.ts`** (PGlite, on the replay) runs these steps in order:
+    1. **Before:** 39 policies, 13 functions, 6 triggers and open grants.
+    2. **Expand:**
+       - It is additive: every old policy, function and trigger is unchanged.
+       - It adds the claim policies.
+       - Better Auth's tables have RLS on and no grants.
+       - There is no USAGE on `app_migrations`, and a new table gets no `anon` grant.
+       - The profile fill works, and the old sign-up trigger still works.
+    3. **Switch:**
+       - Only the two claim policies remain, with no functions, triggers or table or column grants.
+       - The values are renamed and `restricted` is copied.
+       - `notes.updated_at` is untouched.
+       - The CHECKs refuse `dm` and `campaign`.
+    4. **Reverse refused:** a viewer plus two admins are listed, and nothing changes.
+    5. **Reverse:**
+       - Policies, functions with their EXECUTE grants, triggers, grants, constraints and RLS equal the expanded state exactly.
+       - The values and `dm_only` are mapped back, and the history rows are gone.
+       - A second run changes nothing.
+    6. **Switch again, then clean-up:**
+       - `dm_only` is gone, replica identity is the default, and only the new trigram index is left.
+       - The reverse now refuses.
+
+    A deliberately broken reverse file (a dropped column grant and a changed policy) fails it.
+  - **`migrations.contract.test.ts`, on every engine:**
+    - The old data is carried from 0001 to 0004: `updated_at` comes from `created_at`, and the roles, type and `restricted` are mapped.
+    - The latest schema has the right defaults.
+    - Email, Google identity and session token are each unique, and sessions and accounts cascade with their profile.
+    - On Postgres and MySQL the CHECKs allow only the new names; SQLite leaves the names to the app.
+    - The full MySQL DDL for 0002–0004 is checked in compiled form.
+  - **`migrateOps.test.ts`:**
+    - The splitter.
+    - The step files exist, and none has BEGIN or COMMIT.
+    - `planRun`'s refusals.
+    - `withBaselineMarked`.
+    - `isSupabase`.
+
+**Deviations from the plan:**
+1. **`restricted` is copied in `0003_switch` only, not in `0002_expand`.** On live, live's `notes_set_updated_at` trigger would stamp every copied note as edited at the expand, and nothing reads `restricted` before the switch. At the switch the trigger is already gone, so the copy leaves `updated_at` alone, which the test checks. The spec §9 line is annotated.
+2. **The migrator's tables are in `app_migrations` on Postgres,** not in `public` with revokes (above).
+3. **MySQL 8.0.19 or later** (was 8.0.13), for `ALTER TABLE … DROP CONSTRAINT` on the CHECKs. The staff-engineer file is updated.
+4. **`000017` resets the replica identity.** The plan had it dropping `dm_only`, which `0004_cleanup` already does on every engine.
+5. **The two Kysely policy modules moved to the new names now, not in DL-T8,** because test databases now get the switched schema:
+   - `policy/notes.ts` reads `restricted`. Restricted notes are for the owner and admins. `canEditNote` refuses viewers.
+   - `policy/workspaces.ts` knows owner, admin, editor and viewer.
+   - Both refuse `dm` and `player`.
+   - DL-T8's `can()` still replaces them.
+   - `schema.ts` has the new columns and tables, and no `dm_only`.
+6. **The reverse refuses on a pending viewer invite too,** because the old `redeem_invite` would make that person a player.
+7. **`000016` fills the profile fields again** for anyone who signs up between the expand and the switch.
+
+**Found on live (read-only), for later tasks:**
+- **DL-T29, drift:** `20240101000008` adds `notes`, `tags` and `note_links` to the `supabase_realtime` publication, but live's publication holds no tables. The replay has them, so the drift check will report this. It is harmless: the new app uses no `postgres_changes`.
+- **DL-T32, the command:**
+
+  ```
+  npm run db:migrate -- --apply --to 0002_expand --mark-applied 0001_baseline --with-supabase
+  ```
+
+  This is one transaction (the baseline recorded, `0002`, `000015`), plus Kysely creating `app_migrations` just before it.
+  - **The switch (DL-T35):** `--apply --to 0003_switch --with-supabase`.
+  - **The clean-up (DL-T36):** `--apply --with-supabase`.
+  - **A rollback:** `--reverse-switch`.
+- **DL-T32 and DL-T35, Supabase's permissions.** `postgres` on live is not a superuser and owns no Supabase table. `supautils` (4.0.1) lets it manage policies on `storage.objects` and `realtime.messages`, and drop triggers on `auth.users` (`policy_grants`, `drop_trigger_grants`). It holds TRIGGER on `auth.users`, so the reverse can recreate `on_auth_user_created`. The rehearsal can't check this on PGlite, which runs as superuser. If live refuses a statement, the whole transaction rolls back.
+- **The reverse switch's known limit:** someone who first signs in after the cut-over has a profile but no Supabase Auth user, so the old app can't sign them in after a rollback.
+- **DL-T7:** the MySQL DDL has been checked in compiled form only. Its first real run is in CI.

@@ -57,7 +57,7 @@ describe('helpers compiled for postgres', () => {
     await db.selectFrom('tags').select('id').where(containsText('tags.name', 'x')).execute()
     expect(statements).toEqual([
       'insert into "tags" ("id", "note_id", "name") values ($1, $2, $3) on conflict ("note_id", "name") do nothing',
-      'insert into "profiles" ("id", "email", "approved", "created_at") values ($1, $2, $3, $4) on conflict ("id") do update set "email" = $5, "approved" = $6',
+      'insert into "profiles" ("id", "email", "approved", "created_at", "updated_at") values ($1, $2, $3, $4, $5) on conflict ("id") do update set "email" = $6, "approved" = $7',
       'select "id" from "notes" for update',
       `select "id" from "tags" where lower("tags"."name") like $1 escape '!'`,
     ])
@@ -73,7 +73,7 @@ describe('helpers compiled for mysql', () => {
     await db.selectFrom('tags').select('id').where(containsText('tags.name', 'x')).execute()
     expect(statements).toEqual([
       'insert into `tags` (`id`, `note_id`, `name`) values (?, ?, ?) on duplicate key update `note_id` = `note_id`',
-      'insert into `profiles` (`id`, `email`, `approved`, `created_at`) values (?, ?, ?, ?) on duplicate key update `email` = ?',
+      'insert into `profiles` (`id`, `email`, `approved`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?) on duplicate key update `email` = ?',
       'select `id` from `notes` for update',
       "select `id` from `tags` where lower(`tags`.`name`) like ? escape '!'",
     ])

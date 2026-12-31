@@ -34,7 +34,7 @@ describe('saveWithMerge (ADR-006) on sqlite', () => {
     await db.insertInto('workspaces').values(testWorkspace('w1', null)).execute()
     await db
       .insertInto('notes')
-      .values(testNote({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, dm_only: toDbBool(false) }))
+      .values(testNote({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, restricted: toDbBool(false) }))
       .execute()
     store = createKyselyDocStore(db)
   })

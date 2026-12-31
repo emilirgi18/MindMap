@@ -231,13 +231,13 @@ The portable SQL rules from parent spec §11 apply:
 
 **Steps:**
 1. **`0001_baseline`:** today's 9 tables, built with the schema builder using the mapping above.
-   - On the live database it isn't run. A read-only comparison of the live catalog with the baseline built on PGlite must match, then a row in `kysely_migration` records it as applied.
+   - On the live database it isn't run. A read-only comparison of the live catalog with the baseline built on PGlite must match, then a row in `kysely_migration` records it as applied (`npm run db:migrate -- --mark-applied 0001_baseline`, in the expand's transaction; DL-T5).
 2. **`0002_expand` (Kysely) and `000015_data_layer_expand` (Supabase).** Additive only: the old code keeps working. They add:
    - `profiles.email_verified` (default `false`), `image` (nullable) and `updated_at` (default now), plus a unique index on `profiles.email`. The defaults keep the old sign-up trigger working until the switch
    - the tables `session`, `account` and `verification`
    - `workspaces.revision integer not null default 0`
    - `invites.role text not null default 'editor'`
-   - `notes.restricted boolean not null default false`, copied from `dm_only`
+   - `notes.restricted boolean not null default false`, copied from `dm_only`. Changed in DL-T5: the copy happens at the switch only. On live the old `notes_set_updated_at` trigger would otherwise stamp every copied note as edited, and nothing reads `restricted` before the switch
    - the claim-based `realtime.messages` policies (permissive, so they add to the old ones)
    - and they drop the foreign key `profiles.id → auth.users`.
    - Added in planning (2026-12-31): in the same transaction, `000015` revokes the browser roles' grants on the new tables, turns RLS on for them, and changes the default privileges. Supabase grants every new `public` table to `anon` and `authenticated` by default, which would expose the `session` table through the REST API.

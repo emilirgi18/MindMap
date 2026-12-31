@@ -71,6 +71,13 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - The drift check's names have to match `000016` exactly.
   - `drop policy if exists` keeps the switch safe to run again.
 
+- **Done in DL-T5 (2026-12-31).** Deviations and the live commands for DL-T32, DL-T35 and DL-T36 are in `decisions/sde/data-layer.md`. In short:
+  - `restricted` is copied at the switch only.
+  - The migrator's tables are in `app_migrations` on Postgres.
+  - MySQL 8.0.19 or later.
+  - `000017` resets the replica identity.
+  - The two Kysely policy modules use the new names.
+
 **DL-T6 Seed.**
 - `scripts/seed-local.ts` refuses unless `DATABASE_DIALECT=sqlite` and the file path is under `.local/`. `.local/` is added to `.gitignore`.
 - It runs the migrations (through `0003`), then inserts fixtures with `newId()`. The site admin's id is taken from `ADMIN_USER_ID`, so the admin pages work locally.

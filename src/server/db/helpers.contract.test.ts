@@ -40,7 +40,7 @@ for (const engine of testEngines()) {
 
     it('fills the constant defaults', async () => {
       const row = await note()
-      expect([row.title, row.body, fromDbBool(row.dm_only), Number(row.yjs_version)]).toEqual(['Untitled', '', false, 0])
+      expect([row.title, row.body, fromDbBool(row.restricted), Number(row.yjs_version)]).toEqual(['Untitled', '', false, 0])
     })
 
     it('keeps times in UTC to the millisecond, and compares them', async () => {
@@ -54,8 +54,8 @@ for (const engine of testEngines()) {
     })
 
     it('keeps booleans', async () => {
-      await t.db.updateTable('notes').set({ dm_only: toDbBool(true) }).where('id', '=', NOTE).execute()
-      expect(fromDbBool((await note()).dm_only)).toBe(true)
+      await t.db.updateTable('notes').set({ restricted: toDbBool(true) }).where('id', '=', NOTE).execute()
+      expect(fromDbBool((await note()).restricted)).toBe(true)
     })
 
     it('counts an update to the same values as one matched row', async () => {

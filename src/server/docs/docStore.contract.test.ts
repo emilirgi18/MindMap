@@ -29,9 +29,9 @@ for (const engine of testEngines()) {
       await t.db
         .insertInto('notes')
         .values([
-          testNote({ id: N1, workspace_id: WS, body: 'hello', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false) }),
-          testNote({ id: LEGACY, workspace_id: WS, body: '# Old note', yjs_state: null, yjs_version: 0, dm_only: toDbBool(false) }),
-          testNote({ id: GONE, workspace_id: WS, body: '', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
+          testNote({ id: N1, workspace_id: WS, body: 'hello', yjs_state: 'AAA=', yjs_version: 0, restricted: toDbBool(false) }),
+          testNote({ id: LEGACY, workspace_id: WS, body: '# Old note', yjs_state: null, yjs_version: 0, restricted: toDbBool(false) }),
+          testNote({ id: GONE, workspace_id: WS, body: '', yjs_state: 'AAA=', yjs_version: 0, restricted: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
         ])
         .execute()
       store = createKyselyDocStore(t.db)

@@ -3,7 +3,7 @@ import { testEngines, testId, testMember, testProfile, testWorkspace, type TestD
 import { canViewWorkspaceFiles, loadWorkspaceAccess } from './workspaces'
 
 describe('canViewWorkspaceFiles', () => {
-  it.each(['owner', 'dm', 'player'])('lets an approved %s in', (role) => {
+  it.each(['owner', 'admin', 'editor', 'viewer'])('lets an approved %s in', (role) => {
     expect(canViewWorkspaceFiles({ approved: true, role })).toBe(true)
   })
 
@@ -12,10 +12,11 @@ describe('canViewWorkspaceFiles', () => {
     expect(canViewWorkspaceFiles({ approved: true, role: null })).toBe(false)
     expect(canViewWorkspaceFiles({ approved: true, role: 'superuser' })).toBe(false)
     expect(canViewWorkspaceFiles({ approved: true, role: '' })).toBe(false)
+    expect(canViewWorkspaceFiles({ approved: true, role: 'dm' })).toBe(false)
   })
 })
 
-const PLAYER = testId('u-player')
+const EDITOR = testId('u-editor')
 const NEW = testId('u-new')
 const OTHER = testId('u-other')
 const W1 = testId('w1')
@@ -27,11 +28,11 @@ for (const engine of testEngines()) {
 
     beforeAll(async () => {
       t = await engine.open()
-      await t.db.insertInto('profiles').values([testProfile(PLAYER, true), testProfile(NEW, false), testProfile(OTHER, true)]).execute()
+      await t.db.insertInto('profiles').values([testProfile(EDITOR, true), testProfile(NEW, false), testProfile(OTHER, true)]).execute()
       await t.db.insertInto('workspaces').values([testWorkspace(W1, OTHER), testWorkspace(W2, OTHER)]).execute()
       await t.db
         .insertInto('workspace_members')
-        .values([testMember(W1, PLAYER, 'player'), testMember(W1, NEW, 'player'), testMember(W2, OTHER, 'owner')])
+        .values([testMember(W1, EDITOR, 'editor'), testMember(W1, NEW, 'viewer'), testMember(W2, OTHER, 'owner')])
         .execute()
     }, 60_000)
 
@@ -40,9 +41,9 @@ for (const engine of testEngines()) {
     })
 
     it('reads approval and the role in that workspace only', async () => {
-      expect(await loadWorkspaceAccess(t.db, PLAYER, W1)).toEqual({ approved: true, role: 'player' })
-      expect(await loadWorkspaceAccess(t.db, PLAYER, W2)).toEqual({ approved: true, role: null })
-      expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual({ approved: false, role: 'player' })
+      expect(await loadWorkspaceAccess(t.db, EDITOR, W1)).toEqual({ approved: true, role: 'editor' })
+      expect(await loadWorkspaceAccess(t.db, EDITOR, W2)).toEqual({ approved: true, role: null })
+      expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual({ approved: false, role: 'viewer' })
     })
 
     // A membership can't outlive its profile: the foreign key cascades. So
