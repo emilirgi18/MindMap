@@ -15,3 +15,6 @@
 - At phone width every workspace screen is squeezed beside a fixed sidebar (the editor shows one letter per line), and the pending page's message is crushed the same way.
 - Admin tables are cut off on the right at phone width.
 - The 3D graph's legend and hint overlap the canvas edge at phone width.
+
+## Release 1 comparisons
+- **R1-T4 Tailwind 4 (2026-12-31):** all 12 baseline screens re-shot on the production build at 1440×900, plus board and admin users at 390×844. No visible difference except data (sidebar order follows last edit). Unavoidable differences: none. Three classes that never rendered in v3 were removed rather than allowed to appear (see `decisions/sde/platform-upgrade.md`).

@@ -41,7 +41,7 @@ export default function KanbanCard({ noteId, title, body, workspaceId, isDmOnly 
       <div className="flex items-start gap-2">
         <button
           {...listeners}
-          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing flex-shrink-0 mt-0.5"
+          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing shrink-0 mt-0.5"
           title="Drag to reorder"
           tabIndex={-1}
         >
@@ -50,7 +50,7 @@ export default function KanbanCard({ noteId, title, body, workspaceId, isDmOnly 
         <div className="flex-1 min-w-0">
           <Link
             href={`/workspace/${workspaceId}/note/${noteId}`}
-            className="text-sm text-slate-200 hover:text-white leading-snug break-words line-clamp-2"
+            className="text-sm text-slate-200 hover:text-white leading-snug wrap-break-word line-clamp-2"
           >
             {title || 'Untitled'}
           </Link>
@@ -59,7 +59,7 @@ export default function KanbanCard({ noteId, title, body, workspaceId, isDmOnly 
           )}
         </div>
         {isDmOnly && (
-          <span className="text-[10px] text-orange-400 font-medium flex-shrink-0 mt-0.5">DM</span>
+          <span className="text-[10px] text-orange-400 font-medium shrink-0 mt-0.5">DM</span>
         )}
       </div>
     </div>
@@ -74,7 +74,7 @@ export function KanbanCardOverlay({ title, isDmOnly }: { title: string; isDmOnly
         <GripIcon />
         <span className="text-sm text-slate-200 leading-snug flex-1 min-w-0">{title || 'Untitled'}</span>
         {isDmOnly && (
-          <span className="text-[10px] text-orange-400 font-medium flex-shrink-0 mt-0.5">DM</span>
+          <span className="text-[10px] text-orange-400 font-medium shrink-0 mt-0.5">DM</span>
         )}
       </div>
     </div>
@@ -83,7 +83,7 @@ export function KanbanCardOverlay({ title, isDmOnly }: { title: string; isDmOnly
 
 function GripIcon() {
   return (
-    <svg className="h-3.5 w-3.5 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+    <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
       <circle cx="7" cy="5" r="1.2" /><circle cx="13" cy="5" r="1.2" />
       <circle cx="7" cy="10" r="1.2" /><circle cx="13" cy="10" r="1.2" />
       <circle cx="7" cy="15" r="1.2" /><circle cx="13" cy="15" r="1.2" />

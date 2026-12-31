@@ -32,7 +32,7 @@ export default function WorkspaceSwitcher({ workspaces, currentWorkspaceId, onNe
         onClick={onNewCampaign}
         className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-sm text-slate-500 hover:text-slate-100 hover:bg-slate-700/40 transition-colors"
       >
-        <PlusIcon className="h-3.5 w-3.5 flex-shrink-0" />
+        <PlusIcon className="h-3.5 w-3.5 shrink-0" />
         New campaign
       </button>
     </div>
@@ -48,9 +48,9 @@ function WorkspaceRow({ workspace, isActive }: { workspace: WorkspaceWithRole; i
       }`}
     >
       {workspace.type === 'personal' ? (
-        <HomeIcon className="h-3.5 w-3.5 flex-shrink-0 text-orange-400" />
+        <HomeIcon className="h-3.5 w-3.5 shrink-0 text-orange-400" />
       ) : (
-        <BookIcon className="h-3.5 w-3.5 flex-shrink-0 text-orange-400" />
+        <BookIcon className="h-3.5 w-3.5 shrink-0 text-orange-400" />
       )}
       <span className="truncate flex-1">{workspace.name}</span>
       {workspace.role === 'dm' && (

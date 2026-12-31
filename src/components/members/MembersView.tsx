@@ -93,7 +93,7 @@ function MemberRow({
     >
       {/* Avatar */}
       <div
-        className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold text-white flex-shrink-0 select-none"
+        className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold text-white shrink-0 select-none"
         style={{ backgroundColor: avatarColor }}
       >
         {avatarChar}
@@ -118,7 +118,7 @@ function MemberRow({
           value={member.role}
           onChange={handleRoleChange}
           disabled={pending}
-          className="text-xs bg-[#293548] border border-[#334155] rounded-md px-2 py-1 text-slate-200 focus:outline-none focus:ring-1 focus:ring-orange-500 cursor-pointer"
+          className="text-xs bg-[#293548] border border-[#334155] rounded-md px-2 py-1 text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-orange-500 cursor-pointer"
         >
           <option value="dm">DM</option>
           <option value="player">Player</option>

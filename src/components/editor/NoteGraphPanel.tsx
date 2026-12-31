@@ -151,8 +151,8 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
   const nodeLabel = useCallback((node: NodeObject) => node.name as string, [])
 
   return (
-    <aside className="w-72 flex-shrink-0 flex flex-col bg-[#1a2332] border border-[#334155] rounded-lg overflow-hidden">
-      <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] flex-shrink-0">
+    <aside className="w-72 shrink-0 flex flex-col bg-[#1a2332] border border-[#334155] rounded-lg overflow-hidden">
+      <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] shrink-0">
         <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Linked graph</span>
         <div className="flex items-center gap-0.5">
           {DEPTH_OPTIONS.map((d) => (

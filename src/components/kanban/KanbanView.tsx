@@ -283,7 +283,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
         </SortableContext>
 
         {/* Add column */}
-        <div className="flex-shrink-0 w-64">
+        <div className="shrink-0 w-64">
           {addingCol ? (
             <div className="bg-[#1e293b] border border-[#334155] rounded-lg p-3 flex flex-col gap-2">
               <input
@@ -294,19 +294,19 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
                   if (e.key === 'Escape') { setAddingCol(false); setNewColName('') }
                 }}
                 placeholder="Column name…"
-                className="bg-[#0f172a] border border-[#334155] rounded px-2 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-orange-500"
+                className="bg-[#0f172a] border border-[#334155] rounded-sm px-2 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-hidden focus:border-orange-500"
                 autoFocus
               />
               <div className="flex gap-2">
                 <button
                   onClick={handleAddColumn}
-                  className="flex-1 px-2 py-1 rounded bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors"
+                  className="flex-1 px-2 py-1 rounded-sm bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors"
                 >
                   Add
                 </button>
                 <button
                   onClick={() => { setAddingCol(false); setNewColName('') }}
-                  className="px-2 py-1 rounded text-slate-500 hover:text-slate-200 text-xs transition-colors"
+                  className="px-2 py-1 rounded-sm text-slate-500 hover:text-slate-200 text-xs transition-colors"
                 >
                   Cancel
                 </button>

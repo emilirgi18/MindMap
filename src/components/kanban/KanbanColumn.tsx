@@ -70,7 +70,7 @@ export default function KanbanColumn({ column, notes, workspaceId }: Props) {
     <div
       ref={setColRef}
       style={colStyle}
-      className="flex flex-col w-64 flex-shrink-0"
+      className="flex flex-col w-64 shrink-0"
     >
       {/* Column header */}
       <div
@@ -81,7 +81,7 @@ export default function KanbanColumn({ column, notes, workspaceId }: Props) {
         <button
           {...colAttrs}
           {...colListeners}
-          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing flex-shrink-0"
+          className="text-slate-600 hover:text-orange-400 cursor-grab active:cursor-grabbing shrink-0"
           title="Drag to reorder column"
         >
           <GripIcon />
@@ -94,7 +94,7 @@ export default function KanbanColumn({ column, notes, workspaceId }: Props) {
             onChange={(e) => setName(e.target.value)}
             onBlur={saveName}
             onKeyDown={(e) => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') { setName(column.name); setEditing(false) } }}
-            className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-200 focus:outline-none border-b border-orange-500"
+            className="flex-1 min-w-0 bg-transparent text-sm font-medium text-slate-200 focus:outline-hidden border-b border-orange-500"
             disabled={saving}
             autoFocus
           />
@@ -108,12 +108,12 @@ export default function KanbanColumn({ column, notes, workspaceId }: Props) {
           </button>
         )}
 
-        <span className="text-xs text-slate-500 flex-shrink-0">{notes.length}</span>
+        <span className="text-xs text-slate-500 shrink-0">{notes.length}</span>
 
-        <div className="relative flex-shrink-0">
+        <div className="relative shrink-0">
           <button
             onClick={() => setShowColorPicker((v) => !v)}
-            className="w-3 h-3 rounded-full border border-[#334155] flex-shrink-0"
+            className="w-3 h-3 rounded-full border border-[#334155] shrink-0"
             style={{ backgroundColor: accentColor }}
             title="Change color"
           />
@@ -133,7 +133,7 @@ export default function KanbanColumn({ column, notes, workspaceId }: Props) {
 
         <button
           onClick={handleDelete}
-          className="text-slate-600 hover:text-red-400 transition-colors flex-shrink-0"
+          className="text-slate-600 hover:text-red-400 transition-colors shrink-0"
           title="Delete column"
         >
           <TrashIcon />

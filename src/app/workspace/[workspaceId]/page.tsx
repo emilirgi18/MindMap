@@ -23,7 +23,7 @@ export default async function WorkspacePage(props: { params: Promise<{ workspace
       <div className="space-y-2">
         <p className="text-slate-500 text-sm">No notes yet.</p>
         <p className="text-xs text-gray-600">
-          Press <kbd className="px-1.5 py-0.5 rounded bg-[#1c2333] text-gray-400 font-mono text-xs">+</kbd> in the sidebar to create your first note.
+          Press <kbd className="px-1.5 py-0.5 rounded-sm bg-[#1c2333] text-gray-400 font-mono text-xs">+</kbd> in the sidebar to create your first note.
         </p>
       </div>
     </div>

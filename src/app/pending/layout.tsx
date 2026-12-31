@@ -33,13 +33,13 @@ export default async function PendingLayout({ children }: { children: React.Reac
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[#0f1117]">
       {/* Header */}
-      <header className="h-12 flex items-center gap-3 px-4 border-b border-[#334155] bg-[#1e293b] flex-shrink-0">
-        <div className="flex items-center gap-2 select-none flex-shrink-0">
+      <header className="h-12 flex items-center gap-3 px-4 border-b border-[#334155] bg-[#1e293b] shrink-0">
+        <div className="flex items-center gap-2 select-none shrink-0">
           <MindMapLogo />
           <span className="text-base font-bold text-white tracking-tight">MindMap</span>
         </div>
 
-        <div className="w-px h-5 bg-[#334155] flex-shrink-0" />
+        <div className="w-px h-5 bg-[#334155] shrink-0" />
 
         {/* Greyed-out workspace placeholder */}
         <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm font-medium text-slate-600 cursor-not-allowed select-none">
@@ -52,7 +52,7 @@ export default async function PendingLayout({ children }: { children: React.Reac
         <div className="flex-1" />
 
         {/* User info + sign out */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="h-7 w-7 rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-sm font-semibold text-orange-400 select-none">
             {avatarChar}
           </div>
@@ -76,8 +76,8 @@ export default async function PendingLayout({ children }: { children: React.Reac
 
       <div className="flex-1 min-w-0 flex overflow-hidden">
         {/* Sidebar shell — locked/empty for unapproved users */}
-        <aside className="flex flex-col w-72 flex-shrink-0 bg-[#1e293b] border-r border-[#334155] overflow-hidden">
-          <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] flex-shrink-0">
+        <aside className="flex flex-col w-72 shrink-0 bg-[#1e293b] border-r border-[#334155] overflow-hidden">
+          <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] shrink-0">
             <span className="text-xs font-semibold text-slate-700 uppercase tracking-widest">Notes</span>
           </div>
           <div className="flex-1 flex items-center justify-center">

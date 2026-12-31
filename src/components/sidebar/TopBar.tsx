@@ -83,28 +83,28 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
 
   return (
     <>
-      <header className="h-12 flex items-center gap-3 px-4 border-b border-[#334155] bg-[#1e293b] flex-shrink-0">
+      <header className="h-12 flex items-center gap-3 px-4 border-b border-[#334155] bg-[#1e293b] shrink-0">
         {/* Logo */}
-        <div className="flex items-center gap-2 select-none flex-shrink-0">
+        <div className="flex items-center gap-2 select-none shrink-0">
           <MindMapLogo />
           <span className="text-base font-bold text-white tracking-tight">MindMap</span>
         </div>
 
-        <div className="w-px h-5 bg-[#334155] flex-shrink-0" />
+        <div className="w-px h-5 bg-[#334155] shrink-0" />
 
         {/* Workspace dropdown */}
-        <div className="relative flex-shrink-0" ref={dropdownRef}>
+        <div className="relative shrink-0" ref={dropdownRef}>
           <button
             onClick={() => setShowDropdown((v) => !v)}
             className="flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm font-medium text-slate-200 hover:bg-slate-700/40 transition-colors"
           >
             {currentWorkspace?.type === 'personal' ? (
-              <HomeIcon className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
+              <HomeIcon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
             ) : (
-              <BookIcon className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
+              <BookIcon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
             )}
             <span className="max-w-[160px] truncate">{currentWorkspace?.name ?? 'Workspace'}</span>
-            <ChevronDownIcon className={`h-3.5 w-3.5 text-slate-500 transition-transform flex-shrink-0 ${showDropdown ? 'rotate-180' : ''}`} />
+            <ChevronDownIcon className={`h-3.5 w-3.5 text-slate-500 transition-transform shrink-0 ${showDropdown ? 'rotate-180' : ''}`} />
           </button>
 
           {showDropdown && (
@@ -119,7 +119,7 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
                       : 'text-slate-300 hover:text-white hover:bg-slate-700/40'
                   }`}
                 >
-                  <HomeIcon className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
+                  <HomeIcon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
                   <span className="truncate flex-1">{personal.name}</span>
                 </Link>
               )}
@@ -140,7 +140,7 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
                           : 'text-slate-300 hover:text-white hover:bg-slate-700/40'
                       }`}
                     >
-                      <BookIcon className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
+                      <BookIcon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
                       <span className="truncate flex-1">{ws.name}</span>
                       {ws.role === 'dm' && (
                         <span className="text-[10px] font-semibold text-orange-400 uppercase tracking-wide">DM</span>
@@ -155,14 +155,14 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
                 onClick={() => { setShowDropdown(false); setShowNewWorkspace(true) }}
                 className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-400 hover:text-slate-100 hover:bg-slate-700/40 transition-colors"
               >
-                <PlusIcon className="h-3.5 w-3.5 flex-shrink-0" />
+                <PlusIcon className="h-3.5 w-3.5 shrink-0" />
                 New campaign
               </button>
             </div>
           )}
         </div>
 
-        <div className="w-px h-5 bg-[#334155] flex-shrink-0" />
+        <div className="w-px h-5 bg-[#334155] shrink-0" />
 
         {/* Nav links */}
         <nav className="flex items-center gap-0.5">
@@ -196,7 +196,7 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
         )}
 
         {/* User + sign out */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="h-7 w-7 rounded-full bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-sm font-semibold text-orange-400 select-none">
             {avatarChar}
           </div>
@@ -204,7 +204,7 @@ export default function TopBar({ workspaces, currentWorkspaceId, currentRole, pr
             {profile.full_name ?? profile.email}
           </span>
           {isCampaign && currentRole !== 'player' && (
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-400 bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 rounded hidden sm:block">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-400 bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 rounded-sm hidden sm:block">
               {currentRole === 'owner' ? 'Owner' : 'DM'}
             </span>
           )}

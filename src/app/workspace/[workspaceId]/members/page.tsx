@@ -67,7 +67,7 @@ export default async function MembersPage(props: { params: Promise<{ workspaceId
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="px-6 pt-8 pb-4 flex-shrink-0 border-b border-[#2a3347]">
+      <div className="px-6 pt-8 pb-4 shrink-0 border-b border-[#2a3347]">
         <h1 className="text-2xl font-bold text-white">{workspace.name}</h1>
         <p className="text-sm text-gray-500 mt-0.5">
           {members.length} member{members.length !== 1 ? 's' : ''}

@@ -67,7 +67,7 @@ export function RouterProgress() {
   return (
     <div
       aria-hidden
-      className="fixed top-0 left-0 right-0 z-[9999] h-[2px] pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-9999 h-[2px] pointer-events-none"
       style={{ opacity, transition: 'opacity 0.3s' }}
     >
       <div

@@ -95,14 +95,14 @@ export default function InvitePanel({ invites, workspaceId, canManage }: Props) 
                   …{url}
                 </span>
 
-                <span className="text-xs text-slate-500 flex-shrink-0 tabular-nums">
+                <span className="text-xs text-slate-500 shrink-0 tabular-nums">
                   {daysLeft}d left
                 </span>
 
                 <button
                   onClick={() => handleCopy(invite.token, invite.id)}
                   title="Copy link"
-                  className="p-1 rounded-md text-slate-500 hover:text-orange-400 hover:bg-slate-700/40 transition-colors flex-shrink-0"
+                  className="p-1 rounded-md text-slate-500 hover:text-orange-400 hover:bg-slate-700/40 transition-colors shrink-0"
                 >
                   {isCopied ? <CheckIcon /> : <CopyIcon />}
                 </button>
@@ -112,7 +112,7 @@ export default function InvitePanel({ invites, workspaceId, canManage }: Props) 
                     onClick={() => handleRevoke(invite.id)}
                     disabled={revoking}
                     title="Revoke invite"
-                    className="p-1 rounded-md text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-50 flex-shrink-0"
+                    className="p-1 rounded-md text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-50 shrink-0"
                   >
                     <XIcon />
                   </button>

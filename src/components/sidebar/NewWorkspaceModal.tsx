@@ -54,7 +54,7 @@ export default function NewWorkspaceModal({ onClose }: { onClose: () => void }) 
             onChange={(e) => setName(e.target.value)}
             placeholder="Campaign name"
             maxLength={80}
-            className="w-full px-3 py-2 rounded-lg bg-[#0f1117] border border-[#2a3347] text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
+            className="w-full px-3 py-2 rounded-lg bg-[#0f1117] border border-[#2a3347] text-white placeholder-gray-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
           />
 
           <div className="flex gap-2 justify-end">
