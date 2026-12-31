@@ -16,6 +16,7 @@ export const WATCH_DIALOG_MS = 1500
  *
  * A control inside a card is reached through its row: focusing the row first makes it the list's
  * focused row, or React Aria, seeing keyboard focus enter the list, moves it on to the first row.
+ * In a table, give the control's cell instead: React Aria passes a focused cell on to its control.
  */
 export function useFocusLater(rootRef: RefObject<HTMLElement | null>) {
   const frame = useRef(0)
