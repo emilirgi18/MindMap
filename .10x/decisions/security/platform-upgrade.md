@@ -21,3 +21,10 @@
 - Audit: 4 production findings (1 moderate, 3 high) against 6 on `main` (1 critical, 5 high). All four were already on `main`. The three highs (`prosemirror-view`, `markdown-it`, `linkify-it`) run only in the browser editor, and compatible fixes exist. Recommended as their own small change with an editor re-check.
 - S-R1-1 (pre-existing, medium): the live `workspaces` bucket is public, so an image URL works without a session (discovery item 7 confirmed). Needs a private bucket and signed URLs; its own task.
 - S-R1-2 (pre-existing, low): the refresh broadcast channel is public. It carries no content.
+
+## R2-T9 (2026-12-31): board and timeline reorders reach other workspaces (S-R2-1, MED, live)
+- `reorderKanbanNotes(workspaceId, updates)` and `reorderTimeline(workspaceId, ids)` in `src/lib/actions/kanban.ts` call `assertMember(workspaceId)`, then update `notes` with `createAdminClient()` (service role, no RLS) filtered by `id` only. Nothing ties the note ids, or `reorderKanbanNotes`'s `columnId`, to `workspaceId`.
+- Effect: any approved member of any workspace who knows a note's id elsewhere can set that note's `kanban_column_id`, `kanban_position` and `timeline_position`, restricted notes included. No content is read or changed; it scrambles another workspace's board and timeline. Note ids are UUIDs, but they show in URLs and links.
+- `moveNoteToColumn` reindexes by id too, but with the RLS client, so it can only touch notes the caller may update anyway.
+- Fix: `.eq('workspace_id', workspaceId)` on both updates, and check that `columnId` is a column of `workspaceId` (or null) before writing. Small enough to ship alone to `main`; it doesn't depend on release 2.
+
