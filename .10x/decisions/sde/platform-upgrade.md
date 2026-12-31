@@ -23,4 +23,4 @@
   - Turbopack dev server: both graphs and the editor work, and the browser console has no errors.
 - Not exercised: uploading an image into a note (the browser pane has no file-upload tool). Images are TipTap `<img>` nodes with Supabase public URLs, so the bundler isn't in that path. Cover it in R1-T6.
 - Found, not caused by the upgrade: two Three.js versions ship to the browser (top-level `three@0.170.0`, used by `three-forcegraph`, and `three@0.184.0` nested under `3d-force-graph`). Next 16 dev forwards the browser's "Multiple instances of Three.js" warning to the terminal. `src` never imports `three` directly. Fix later (release 2, R2-T12 graph): bump or drop the top-level `three` so one copy remains.
-- Next 16 dev writes `AGENTS.md` (agent rules) to the repo root on start. Left uncommitted pending the user's choice; `agentRules: false` in `next.config.mjs` turns it off.
+- Next 16 dev writes `AGENTS.md` (agent rules and upgrade reminders) to the repo root on start. Committed at the user's request (2026-12-31), so `next dev` no longer leaves an untracked file. `agentRules: false` in `next.config.mjs` would turn it off.
