@@ -23,6 +23,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }))
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
+    storage: { from: () => ({ list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) },
     from: (table: string) => {
       const q: Query = { table, filters: [] }
       queries.push(q)
@@ -41,6 +42,9 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 const { setUserApproved, deleteWorkspace, adminRevokeInvite } = await import('./admin')
 
+/** A shared workspace's id: a UUID, as the image cleanup after a delete expects. */
+const SHARED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
 beforeEach(() => {
   vi.stubEnv('ADMIN_USER_ID', 'site-admin')
   user = { id: 'site-admin' }
@@ -51,7 +55,7 @@ beforeEach(() => {
       { id: 'ana', approved: false },
     ],
     workspaces: [
-      { id: 'shared', type: 'campaign' },
+      { id: SHARED, type: 'campaign' },
       { id: 'mine', type: 'personal' },
     ],
     invites: [{ id: 'link' }],
@@ -63,7 +67,7 @@ describe('site-admin actions', () => {
     for (const caller of [null, { id: 'ana' }]) {
       user = caller
       expect(await setUserApproved('ana', true)).toEqual({ error: 'Forbidden' })
-      expect(await deleteWorkspace('shared')).toEqual({ error: 'Forbidden' })
+      expect(await deleteWorkspace(SHARED)).toEqual({ error: 'Forbidden' })
       expect(await adminRevokeInvite('link')).toEqual({ error: 'Forbidden' })
     }
     vi.stubEnv('ADMIN_USER_ID', '')
@@ -87,7 +91,7 @@ describe('site-admin actions', () => {
 
   it('delete a shared workspace, never a personal one', async () => {
     expect(await deleteWorkspace('mine')).toEqual({ error: 'Not found' })
-    expect(await deleteWorkspace('shared')).toEqual({})
+    expect(await deleteWorkspace(SHARED)).toEqual({ images: { removed: 0 } })
     expect(tables.workspaces.map((w) => w.id)).toEqual(['mine'])
   })
 
