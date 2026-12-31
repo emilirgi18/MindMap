@@ -22,7 +22,7 @@ Scope: `PUT /api/notes/[noteId]/doc`, `src/server/**`, `src/lib/collab/**`, migr
 ## Findings
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| S1 | Medium | Until 000013 runs, any member can still `update notes set yjs_state` with the anon key, skipping the version check | **Open, rollout step**: apply 000013 after the deploy |
+| S1 | Medium | Until 000013 runs, any member can still `update notes set yjs_state` with the anon key, skipping the version check | **Closed** 2026-12-30: 000013 applied after the deploy; `authenticated` is refused (42501) on `yjs_state`, `body` and `yjs_version` |
 | S2 | Low | Without `DATABASE_CA_CERT`, the database TLS certificate isn't verified | Open: the user sets it in Vercel (Supabase dashboard → Database → SSL) |
 | S3 | Low | The route has no rate limit; a member can make many saves | Accepted: each save is one primary-key UPDATE, and the user base is small groups |
 | S4 | Info | The route returns the stored state on 409 | Fine: only to users who pass `canEditNote`, who can already read the note |

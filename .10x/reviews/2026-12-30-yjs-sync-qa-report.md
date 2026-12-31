@@ -51,8 +51,8 @@ Run in the browser pane on a throwaway note ("Sync test (delete me)", now in the
 | Image paste saves at once | Not run |
 
 ## Still to check after the deploy and 000013
-- [ ] Closing a tab within 2 s of typing, in Chrome: the edit is there after reopening.
-- [ ] A direct `update notes set yjs_state` from the browser console is refused, while title, board, timeline and folder moves still work.
+- [x] Closing a tab within 2 s of typing, in Chrome, on the live site after the deploy (`4935abf`): **pass** (user-confirmed; the database shows the note saved through the new route). This also confirms `DATABASE_URL` works on Vercel.
+- [x] After 000013 (2026-12-30): as `authenticated`, updating `yjs_state`, `body` or `yjs_version` is refused (42501), while title, board, timeline, folder and lock updates are allowed. Checked in SQL in a transaction that was rolled back, and in the app: a title rename and a route save on a throwaway note (now in the trash) both stored.
 
 ## Known limits
 - Vercel caps request bodies at 4.5 MB, below the route's own 8 MB limit for `state`. A note whose Yjs state passes about 4.5 MB of base64 stops saving, and the status shows "Unsaved".
