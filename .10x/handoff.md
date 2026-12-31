@@ -1,10 +1,11 @@
 # Handoff
 
-**From:** brainstorming (`platform-upgrade`, 2026-12-31) → **To:** CTO + PM (strategy), then Architect + Staff Engineer (ADR), **waiting on the user's review of the spec**
+**From:** CTO + PM (`platform-upgrade` strategy, 2026-12-31) → **To:** Architect + Staff Engineer (ADR-004)
 
 - Spec: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Decisions: the redesign is folded in; two releases; one version step per commit; a pilot (shell and note screen) before the other screens.
 - Facts checked: every kit part the spec names exists in `@emilirgi/ui` 1.0.0; TipTap 2, the graphs, zustand and dnd-kit accept React 19; the server `createClient()` has 49 calls in 21 files that need `await`; Next 16 refuses the current `webpack()` block.
-- Next: Phase 1 decision files (`cto/`, `product-manager/` `platform-upgrade.md`), then the ADR for the upgrade and the theme and board approach.
+- Strategy: `decisions/cto/platform-upgrade.md` (verdict, options, added and removed packages), `decisions/product-manager/platform-upgrade.md` (stories, success criteria).
+- Next: ADR-004 for the upgrade path, the theme, the board on React Aria, icons and role labels.
 
 ## Earlier: `yjs-sync` delivered (2026-12-30)
 
