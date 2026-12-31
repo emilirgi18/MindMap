@@ -47,9 +47,12 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
   - `typecheck`: passed
   - `next build`: got the two placeholders and produced the same routes as locally
 - No warnings or annotations on the run. The only notice is Next's expected "No build cache found".
-- npm cache: not found on this first run, then saved (`node-cache-Linux-x64-npm-a8a4…`). The next run with the same lockfile should restore it.
+- npm cache: not found on this first run, then saved (`node-cache-Linux-x64-npm-a8a4…`).
 - Vercel built a **Preview** for the pushed branch, not production.
-- **Not seen yet:** the npm cache being restored, and a newer push cancelling an older run on a branch. Both show on later pushes.
+- Second run, [52898490952](https://github.com/emilirgi18/MindMap/actions/runs/52898490952) on `0e1bb6a`: **success** in 38 s.
+  - It restored the npm cache on the primary key, so `npm ci` took 11 s instead of 20 s.
+  - It didn't save the cache again, since the lockfile hadn't changed.
+- **Not seen yet:** a newer push cancelling an older run on a branch. That shows when two pushes land within a minute.
 
 ## Rollback
 - Delete `.github/workflows/ci.yml`, or disable the workflow in the repository's Actions tab.
