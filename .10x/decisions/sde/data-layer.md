@@ -107,3 +107,61 @@ create policy "spike: claim send" on realtime.messages for insert to authenticat
 - **Counts:** `count(*)` comes back as a string from Postgres (int8) and as a number from MySQL and SQLite. Always wrap it in `Number(...)`.
 - **SQLite's `lower()`** folds ASCII letters only, so a search for "É" is case-sensitive in local development. Postgres and MySQL fold every letter.
 - The project has no ESLint config, so lint isn't a gate.
+
+## DL-T4 Baseline, migrator and harness: done (2026-12-31)
+- **`src/server/db/migrations/`:**
+  - `_types.ts` holds the column types and defaults per engine (`kit(engine)`):
+    - `id`: `uuid` on Postgres, `varchar(36)` on MySQL, `text` on SQLite
+    - `time`: `timestamptz`, `datetime(3)`, `text`
+    - `bool`, `int`, `text`, and `longText` (`longtext` on MySQL)
+    - `shortText(n)`: `varchar(n)` on MySQL, for indexed text
+    - Postgres-only `now()` and `gen_random_uuid()` defaults
+    - text defaults written as expressions on MySQL
+    - `checkIn`, which adds nothing on SQLite
+    - `tableDefaults`, for MySQL collation (below).
+  - `0001_baseline.ts` creates the nine tables, in live's column order, with live's constraint and index names.
+  - `index.ts` lists the migrations, and `src/server/db/migrator.ts` provides `createMigrator` and `migrateToLatest`. Kysely 0.29 exports the migrator from `kysely/migration`.
+- **The baseline equals live.** It was built on PGlite and its catalog compared with live's, read-only on both sides:
+  - All 54 columns (types, nullability, defaults), all 32 indexes and 29 of the 30 constraints are identical.
+  - The one difference is `profiles_id_fkey` to `auth.users`, left out on purpose.
+  - PGlite also lists each `NOT NULL` as a constraint, a catalog change in newer Postgres. Those rows were filtered out.
+  - The SQLite schema was checked by eye: the same keys, cascades, partial indexes and descending index.
+- **`npm run db:migrate`** (`scripts/db-migrate.ts`):
+  - It lists every migration as applied or pending. That only reads: Kysely checks whether its table exists and creates nothing.
+  - `-- --apply` runs the pending ones.
+  - It prints the engine, host and database name, never credentials. A failure prints only the error's name and code, because a database message can quote row data.
+  - It runs with `node --conditions=react-server` (for `server-only`) and `--env-file-if-exists=.env.local`. It also turns off Node's warning about `package.json` declaring no module type. Adding `"type": "module"` would change how the other config files load.
+  - Tried on a scratch SQLite file: list, apply, list again.
+- **`tsconfig.json`** gains `allowImportingTsExtensions`, so migrations and scripts import `./x.ts` as Node's type stripping needs. `noEmit` was already on.
+- **Harness** (`src/server/db/testing/`, which replaces `testing.ts`):
+  - `testEngines()` returns SQLite (in memory) and PGlite (in memory, with `pg_trgm`) always, and Postgres or MySQL when `TEST_POSTGRES_URL` or `TEST_MYSQL_URL` is set.
+  - Postgres and MySQL get a new database per `open()`, dropped on `close()`. Every engine is built by the real migrations.
+  - `testEngine(name)` gives one engine, and `clearTables(db)` empties the tables, children first.
+  - Row builders: `testId(label)` gives a stable UUID, because Postgres rejects ids like `'n1'`. Also `testProfile`, `testWorkspace`, `testMember` and `testNote`.
+  - `createTestSchema` is gone.
+- **Packages (dev only):** `@electric-sql/pglite` ^0.6.4 and `kysely-pglite-dialect` ^1.5.0. The dialect uses `PostgresAdapter`, so `dialectOf` reports `postgres`. It runs one query at a time and reports updated rows.
+- **Tests:** 289 pass, `npm run typecheck` is clean, and `next build` passes.
+  - **On every engine:** `helpers.contract.test.ts` (12 cases), `docStore.contract.test.ts` (renamed from `docStore.test.ts`), and the `loadNoteAccess` and `loadWorkspaceAccess` suites.
+  - **On SQLite only:** `saveWithMerge`, the image route, and the SQLite storage format in `index.test.ts`.
+  - The contract suite checks:
+    - constant defaults
+    - UTC times to the millisecond, compared correctly
+    - booleans
+    - an update to the same values counting as 1 row
+    - foreign keys with cascade and set null
+    - role CHECKs on Postgres and MySQL only
+    - exact text comparison
+    - `insertIgnore`, `upsert`, `containsText` and `forUpdate`
+    - rollback.
+  - **One test case changed:** "a membership whose user has no profile" can't exist under live's foreign keys, so it is now "a user the database has never seen".
+
+**Found and handled here:**
+- **MySQL collation.** MySQL's default `utf8mb4_0900_ai_ci` ignores case and accents, so the tags "Lore" and "lore", or "cafe" and "café", would clash in the unique key. Postgres and SQLite keep them apart. Every MySQL table is now `utf8mb4_bin`, and a contract test checks this on every engine. Added to the staff-engineer file.
+- **MySQL 8.0.13 or later** is needed: TEXT columns take defaults only as expressions, such as `default ('Untitled')`.
+
+**For later tasks:**
+- **DL-T5 and DL-T32, Supabase grants on the migrator's tables.** The first `--apply` on live creates `kysely_migration` and `kysely_migration_lock` in `public`. Supabase grants new `public` tables to `anon` and `authenticated` (the planning finding), so `000015` must revoke on those two tables as well. The alternative is Kysely's `migrationTableSchema` with a private schema.
+- **DL-T32, recording the baseline as applied.** The baseline is recorded on live without running. `db:migrate` needs a `--mark-applied 0001_baseline` option for that, which inserts the row Kysely would write.
+- **DL-T5 and DL-T11, search index.** `idx_notes_title_trgm` serves `title ILIKE`, not `lower(title) LIKE`, so `containsText` won't use it on Postgres. At today's size that doesn't matter. DL-T5 can replace it with `gin (lower(title) gin_trgm_ops)` on Postgres, or drop it.
+- **DL-T29 and DL-T31, PGlite's version.** PGlite 0.6.4 runs Postgres 19, and live runs 17.12. CI's `postgres:17` matches live. For the drift check and the rehearsal, filter `NOT NULL` constraint rows, and pin a PGlite build on Postgres 17 if replaying the Supabase migrations shows other differences.
+- **DL-T7:** the Postgres and MySQL engines have only been typechecked. Their first real run is in CI.

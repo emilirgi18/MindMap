@@ -32,6 +32,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Column types:**
   - Indexed or unique text uses `varchar(n)` on MySQL (tag names 100, tokens 64, emails 320).
   - `body` and `yjs_state` use `longtext` on MySQL.
+  - MySQL tables use `utf8mb4_bin`, so text compares exactly (case and accents count), as on Postgres and SQLite. The default `utf8mb4_0900_ai_ci` would make "Lore" and "lore" clash in a unique key (found in DL-T4).
+  - MySQL 8.0.13 or later: TEXT columns take defaults only as expressions.
 - **Names:** snake_case columns everywhere, Better Auth's tables included (through its field mapping).
 - **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints on Postgres and MySQL. SQLite gets none, because it can't change a constraint in place. `parseRole` validates on every engine.
 - **New tables on Supabase:** every Kysely migration that creates a table runs with a Supabase SQL step in the same transaction. That step revokes `anon` and `authenticated` and turns RLS on, because Supabase's default privileges grant new `public` tables to both.
@@ -66,11 +68,11 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 ## Migrations and scripts
 - **Kysely migrations:**
   - Files are named `src/server/db/migrations/NNNN_snake_case.ts` and export `up`, plus `down` where reversing is safe.
-  - They import only `kysely` and `./_types.ts` (the per-dialect column types), never app code, so they never change after they ship.
+  - They import only `kysely`, `kysely/migration` and `./_types.ts` (the per-dialect column types), never app code, so they never change after they ship. Relative imports carry the `.ts` extension (`allowImportingTsExtensions`), as Node's type stripping needs.
   - A static `index.ts` lists them in order.
 - **Supabase-only SQL** stays in `supabase/migrations/` with the existing numbering (`000015_…`). The switch's reverse is a reviewed file, `supabase/rollback/data_layer_reverse_switch.sql`, rehearsed on PGlite.
 - **Scripts:**
-  - They live in `scripts/*.ts` and run with Node's type stripping (`node scripts/x.ts`, Node ≥ 22.18). They use relative imports only.
+  - They live in `scripts/*.ts` and run with Node's type stripping (`node scripts/x.ts`, Node ≥ 22.18). They use relative imports only, with the `.ts` extension. A script that imports a file with `import 'server-only'` runs with `--conditions=react-server`.
   - A script that touches the live database is read-only or a dry run by default. It changes data only with `--apply`, and prints what it will do first.
 - **`npm run db:migrate`** prints pending migrations. `npm run db:migrate -- --apply` runs them. It is never part of a build or deploy.
 

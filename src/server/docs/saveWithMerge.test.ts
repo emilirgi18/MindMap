@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Kysely } from 'kysely'
 import * as Y from 'yjs'
-import { createDb, type Database } from '@/server/db'
-import { createTestSchema } from '@/server/db/testing'
-import { toDbBool, toDbTime } from '@/server/db/values'
+import type { Database } from '@/server/db'
+import { testEngine, testNote, testWorkspace } from '@/server/db/testing'
+import { toDbBool } from '@/server/db/values'
 import { createKyselyDocStore, type DocStore } from './docStore'
 import { saveWithMerge } from './saveWithMerge'
 
@@ -25,21 +25,22 @@ function edit(base: string | null, value: string): string {
 
 describe('saveWithMerge (ADR-006) on sqlite', () => {
   let db: Kysely<Database>
+  let close: () => Promise<void>
   let store: DocStore
   const v0 = edit(null, 'start ')
 
   beforeEach(async () => {
-    db = createDb({ dialect: 'sqlite', url: ':memory:' })
-    await createTestSchema(db)
+    ;({ db, close } = await testEngine('sqlite').open())
+    await db.insertInto('workspaces').values(testWorkspace('w1', null)).execute()
     await db
       .insertInto('notes')
-      .values({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, dm_only: toDbBool(false), created_at: toDbTime(), updated_at: toDbTime() })
+      .values(testNote({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, dm_only: toDbBool(false) }))
       .execute()
     store = createKyselyDocStore(db)
   })
 
   afterEach(async () => {
-    await db.destroy()
+    await close()
   })
 
   it('saves on the expected version as before', async () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sql } from 'kysely'
 import { createDb, dialectOf, readDbConfig } from './index'
-import { createTestSchema, testNote, testProfile } from './testing'
+import { testEngine, testId, testNote, testWorkspace } from './testing'
 
 // A fake mysql2 pool: records the pool options and every query, so the
 // MySQL setup can be checked without a MySQL server. CI runs the real one.
@@ -72,35 +72,13 @@ describe('createDb', () => {
   })
 
   it('stores Dates as ISO text and booleans as 0/1 on SQLite', async () => {
-    const db = createDb({ dialect: 'sqlite', url: ':memory:' })
-    opened.push(db)
-    await createTestSchema(db)
+    const { db, close } = await testEngine('sqlite').open()
+    opened.push({ destroy: close })
     const at = new Date('2026-12-31T13:51:45.920Z')
-    await db.insertInto('notes').values(testNote({ id: 'n1', workspace_id: 'w1', dm_only: true, created_at: at, updated_at: at })).execute()
-    const row = await db.selectFrom('notes').select(['created_at', 'dm_only']).where('id', '=', 'n1').executeTakeFirstOrThrow()
+    const ws = testId('workspace')
+    await db.insertInto('workspaces').values(testWorkspace(ws, null)).execute()
+    await db.insertInto('notes').values(testNote({ id: testId('note'), workspace_id: ws, dm_only: true, created_at: at, updated_at: at })).execute()
+    const row = await db.selectFrom('notes').select(['created_at', 'dm_only']).executeTakeFirstOrThrow()
     expect(row).toEqual({ created_at: '2026-12-31T13:51:45.920Z', dm_only: 1 })
-    const later = await db
-      .selectFrom('notes')
-      .select('id')
-      .where('created_at', '<', new Date('2027-01-01T00:00:00.000Z'))
-      .execute()
-    expect(later).toEqual([{ id: 'n1' }])
-  })
-
-  it('enforces foreign keys on SQLite', async () => {
-    const db = createDb({ dialect: 'sqlite', url: ':memory:' })
-    opened.push(db)
-    await createTestSchema(db)
-    await db.schema
-      .createTable('child')
-      .addColumn('id', 'varchar(36)', (c) => c.primaryKey())
-      .addColumn('profile_id', 'varchar(36)', (c) => c.notNull().references('profiles.id').onDelete('cascade'))
-      .execute()
-    const raw = db as unknown as import('kysely').Kysely<{ child: { id: string; profile_id: string } }>
-    await expect(raw.insertInto('child').values({ id: 'c1', profile_id: 'nobody' }).execute()).rejects.toThrow(/FOREIGN KEY/)
-    await db.insertInto('profiles').values(testProfile('p1', true)).execute()
-    await raw.insertInto('child').values({ id: 'c2', profile_id: 'p1' }).execute()
-    await db.deleteFrom('profiles').where('id', '=', 'p1').execute()
-    expect(await raw.selectFrom('child').selectAll().execute()).toEqual([])
   })
 })

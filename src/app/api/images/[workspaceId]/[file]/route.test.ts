@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Kysely } from 'kysely'
 import { NextRequest } from 'next/server'
-import { createDb, type Database } from '@/server/db'
-import { createTestSchema, testMember, testProfile } from '@/server/db/testing'
+import type { Kysely } from 'kysely'
+import type { Database } from '@/server/db'
+import { testEngine, testId, testMember, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
 
 // The route against the SQLite fixtures, with Supabase stubbed: who is signed
 // in, and what storage answers when asked to sign a path.
 const WS = 'c6c70775-f682-4997-812d-e3d9c6a879ad'
 const OTHER_WS = '11111111-2222-4333-8444-555555555555'
 const FILE = 'ac68921a-91ac-40f0-83b0-fac6432b0837.png'
+const U = { member: testId('u-member'), outsider: testId('u-outsider'), unapproved: testId('u-unapproved'), unknown: testId('u-unknown') }
 
+let t: TestDb
 let db: Kysely<Database>
 let userId: string | null
 let signing: { signedUrl: string } | Error
@@ -41,32 +43,33 @@ const get = (workspaceId: string, file: string) =>
   })
 
 beforeAll(async () => {
-  db = createDb({ dialect: 'sqlite', url: ':memory:' })
-  await createTestSchema(db)
+  t = await testEngine('sqlite').open()
+  db = t.db
   await db
     .insertInto('profiles')
     .values([
-      testProfile('u-member', true),
-      testProfile('u-outsider', true),
-      testProfile('u-unapproved', false),
+      testProfile(U.member, true),
+      testProfile(U.outsider, true),
+      testProfile(U.unapproved, false),
     ])
     .execute()
+  await db.insertInto('workspaces').values([testWorkspace(WS, U.member), testWorkspace(OTHER_WS, U.outsider)]).execute()
   await db
     .insertInto('workspace_members')
     .values([
-      testMember(WS, 'u-member', 'player'),
-      testMember(WS, 'u-unapproved', 'player'),
-      testMember(OTHER_WS, 'u-outsider', 'owner'),
+      testMember(WS, U.member, 'player'),
+      testMember(WS, U.unapproved, 'player'),
+      testMember(OTHER_WS, U.outsider, 'owner'),
     ])
     .execute()
 })
 
 afterAll(async () => {
-  await db.destroy()
+  await t.close()
 })
 
 beforeEach(() => {
-  userId = 'u-member'
+  userId = U.member
   signing = { signedUrl: `https://abcdefgh.supabase.co/storage/v1/object/sign/workspaces/${WS}/images/${FILE}?token=t` }
   signCalls.length = 0
 })
@@ -89,9 +92,9 @@ describe('GET /api/images/[workspaceId]/[file]', () => {
   })
 
   it.each([
-    ['a member of another workspace', 'u-outsider'],
-    ['an unapproved member', 'u-unapproved'],
-    ['a user without a profile', 'u-unknown'],
+    ['a member of another workspace', U.outsider],
+    ['an unapproved member', U.unapproved],
+    ['a user without a profile', U.unknown],
   ])('answers 404 to %s, without signing anything', async (_label, who) => {
     userId = who
     const res = await get(WS, FILE)

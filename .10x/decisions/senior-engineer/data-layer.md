@@ -33,7 +33,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - `numUpdatedRows` is a bigint; always wrap it in `Number(...)`.
   - mysql2 takes `flags` as an array or a comma string. Prove it with the same-values update test in T4's harness on CI.
 
-**DL-T4 Baseline and harness.**
+**DL-T4 Baseline and harness.** Done; see `decisions/sde/data-layer.md` for what was built and what it found.
 - **`migrations/_types.ts`:**
   - `col.id()`, `col.time()`, `col.bool()`, `col.longText()`, `col.shortText(n)`
   - `checkIn(name, column, values)`, which does nothing on SQLite

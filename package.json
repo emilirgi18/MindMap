@@ -10,6 +10,7 @@
     "types": "supabase gen types typescript --linked > src/lib/database.types.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:migrate": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/db-migrate.ts",
     "contrast": "ui-contrast src/app/theme.css"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "yjs": "^13.6.20"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
     "@types/better-sqlite3": "^9.6.0",
@@ -53,6 +55,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.170.0",
     "better-sqlite3": "^13.2.0",
+    "kysely-pglite-dialect": "^1.5.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.3",

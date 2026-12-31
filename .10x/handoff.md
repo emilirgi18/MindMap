@@ -1,6 +1,19 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T3, 2026-12-31) → **To:** SDE, DL-T4 (the baseline migration and the contract harness)
+**From:** SDE (`data-layer` DL-T4, 2026-12-31) → **To:** SDE, DL-T5 (expand, switch and clean-up migrations)
+
+- **DL-T4 done** (`decisions/sde/data-layer.md`):
+  - `0001_baseline` matches live column for column and index for index; only the `auth.users` foreign key is left out, on purpose.
+  - `npm run db:migrate` lists migrations and, with `-- --apply`, runs them.
+  - Tests build their schema from the real migrations on SQLite and PGlite, with Postgres and MySQL in CI.
+  - MySQL tables are `utf8mb4_bin`.
+- **DL-T5 next, carrying three findings from DL-T4:**
+  - `000015` must also revoke `anon` and `authenticated` on Kysely's `kysely_migration` and `kysely_migration_lock`, or the migrator must use a private schema.
+  - Decide whether `idx_notes_title_trgm` becomes `gin (lower(title) gin_trgm_ops)` or goes.
+  - `db:migrate` needs `--mark-applied` for DL-T32.
+- **Nothing live changed.** The live database was only read, for its catalog.
+
+## Earlier: DL-T3 (2026-12-31)
 
 - **DL-T3 done** (`decisions/sde/data-layer.md`):
   - `createDb` speaks Postgres, MySQL and SQLite.

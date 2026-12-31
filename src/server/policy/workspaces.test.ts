@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Kysely } from 'kysely'
-import { createDb, type Database } from '@/server/db'
-import { createTestSchema, testProfile, testMember } from '@/server/db/testing'
+import { testEngines, testId, testMember, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
 import { canViewWorkspaceFiles, loadWorkspaceAccess } from './workspaces'
 
 describe('canViewWorkspaceFiles', () => {
@@ -17,40 +15,40 @@ describe('canViewWorkspaceFiles', () => {
   })
 })
 
-describe('loadWorkspaceAccess on sqlite', () => {
-  let db: Kysely<Database>
+const PLAYER = testId('u-player')
+const NEW = testId('u-new')
+const OTHER = testId('u-other')
+const W1 = testId('w1')
+const W2 = testId('w2')
 
-  beforeAll(async () => {
-    db = createDb({ dialect: 'sqlite', url: ':memory:' })
-    await createTestSchema(db)
-    await db
-      .insertInto('profiles')
-      .values([
-        testProfile('u-player', true),
-        testProfile('u-new', false),
-      ])
-      .execute()
-    await db
-      .insertInto('workspace_members')
-      .values([
-        testMember('w1', 'u-player', 'player'),
-        testMember('w1', 'u-new', 'player'),
-        testMember('w2', 'u-ghost', 'owner'),
-      ])
-      .execute()
-  })
+for (const engine of testEngines()) {
+  describe(`loadWorkspaceAccess on ${engine.name}`, () => {
+    let t: TestDb
 
-  afterAll(async () => {
-    await db.destroy()
-  })
+    beforeAll(async () => {
+      t = await engine.open()
+      await t.db.insertInto('profiles').values([testProfile(PLAYER, true), testProfile(NEW, false), testProfile(OTHER, true)]).execute()
+      await t.db.insertInto('workspaces').values([testWorkspace(W1, OTHER), testWorkspace(W2, OTHER)]).execute()
+      await t.db
+        .insertInto('workspace_members')
+        .values([testMember(W1, PLAYER, 'player'), testMember(W1, NEW, 'player'), testMember(W2, OTHER, 'owner')])
+        .execute()
+    }, 60_000)
 
-  it("reads approval and the role in that workspace only", async () => {
-    expect(await loadWorkspaceAccess(db, 'u-player', 'w1')).toEqual({ approved: true, role: 'player' })
-    expect(await loadWorkspaceAccess(db, 'u-player', 'w2')).toEqual({ approved: true, role: null })
-    expect(await loadWorkspaceAccess(db, 'u-new', 'w1')).toEqual({ approved: false, role: 'player' })
-  })
+    afterAll(async () => {
+      await t?.close()
+    })
 
-  it('treats a user without a profile as not approved, even with a membership', async () => {
-    expect(await loadWorkspaceAccess(db, 'u-ghost', 'w2')).toEqual({ approved: false, role: null })
+    it('reads approval and the role in that workspace only', async () => {
+      expect(await loadWorkspaceAccess(t.db, PLAYER, W1)).toEqual({ approved: true, role: 'player' })
+      expect(await loadWorkspaceAccess(t.db, PLAYER, W2)).toEqual({ approved: true, role: null })
+      expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual({ approved: false, role: 'player' })
+    })
+
+    // A membership can't outlive its profile: the foreign key cascades. So
+    // the case left to cover is a user the database has never seen.
+    it('treats a user without a profile as not approved and not a member', async () => {
+      expect(await loadWorkspaceAccess(t.db, testId('u-ghost'), W2)).toEqual({ approved: false, role: null })
+    })
   })
-})
+}

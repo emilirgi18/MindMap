@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Kysely } from 'kysely'
-import { createDb, type Database } from '@/server/db'
-import { createTestSchema, testProfile, testMember, testNote } from '@/server/db/testing'
+import { testEngines, testId, testMember, testNote, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
 import { toDbBool, toDbTime } from '@/server/db/values'
 import { canEditNote, loadNoteAccess, type NoteAccessFacts } from './notes'
 
@@ -27,71 +25,71 @@ describe('canEditNote', () => {
   })
 })
 
-describe('loadNoteAccess on sqlite', () => {
-  let db: Kysely<Database>
+const U = { owner: testId('u-owner'), player: testId('u-player'), fresh: testId('u-new'), nobody: testId('nobody') }
+const W1 = testId('w1')
+const W2 = testId('w2')
+const N = { open: testId('open'), secret: testId('secret'), trashed: testId('trashed'), elsewhere: testId('elsewhere') }
 
-  beforeAll(async () => {
-    db = createDb({ dialect: 'sqlite', url: ':memory:' })
-    await createTestSchema(db)
-    await db
-      .insertInto('profiles')
-      .values([
-        testProfile('u-owner', true),
-        testProfile('u-player', true),
-        testProfile('u-new', false),
-      ])
-      .execute()
-    await db
-      .insertInto('workspace_members')
-      .values([
-        testMember('w1', 'u-owner', 'owner'),
-        testMember('w1', 'u-player', 'player'),
-      ])
-      .execute()
-    await db
-      .insertInto('notes')
-      .values([
-        testNote({ id: 'open', workspace_id: 'w1', dm_only: toDbBool(false) }),
-        testNote({ id: 'secret', workspace_id: 'w1', dm_only: toDbBool(true) }),
-        testNote({ id: 'trashed', workspace_id: 'w1', dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
-        testNote({ id: 'elsewhere', workspace_id: 'w2', dm_only: toDbBool(false) }),
-      ])
-      .execute()
-  })
+for (const engine of testEngines()) {
+  describe(`loadNoteAccess on ${engine.name}`, () => {
+    let t: TestDb
 
-  afterAll(async () => {
-    await db.destroy()
-  })
+    beforeAll(async () => {
+      t = await engine.open()
+      await t.db
+        .insertInto('profiles')
+        .values([testProfile(U.owner, true), testProfile(U.player, true), testProfile(U.fresh, false)])
+        .execute()
+      await t.db.insertInto('workspaces').values([testWorkspace(W1, U.owner), testWorkspace(W2, null)]).execute()
+      await t.db
+        .insertInto('workspace_members')
+        .values([testMember(W1, U.owner, 'owner'), testMember(W1, U.player, 'player')])
+        .execute()
+      await t.db
+        .insertInto('notes')
+        .values([
+          testNote({ id: N.open, workspace_id: W1, dm_only: toDbBool(false) }),
+          testNote({ id: N.secret, workspace_id: W1, dm_only: toDbBool(true) }),
+          testNote({ id: N.trashed, workspace_id: W1, dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
+          testNote({ id: N.elsewhere, workspace_id: W2, dm_only: toDbBool(false) }),
+        ])
+        .execute()
+    }, 60_000)
 
-  it('returns null for a note that does not exist', async () => {
-    expect(await loadNoteAccess(db, 'u-owner', 'missing')).toBeNull()
-  })
-
-  it('reads role, approval, restriction and deletion', async () => {
-    expect(await loadNoteAccess(db, 'u-player', 'secret')).toEqual({
-      approved: true,
-      role: 'player',
-      restricted: true,
-      deleted: false,
+    afterAll(async () => {
+      await t?.close()
     })
-    expect(await loadNoteAccess(db, 'u-owner', 'trashed')).toMatchObject({ deleted: true })
-  })
 
-  it('gives non-members a null role and unknown users no approval', async () => {
-    expect(await loadNoteAccess(db, 'u-owner', 'elsewhere')).toMatchObject({ role: null })
-    expect(await loadNoteAccess(db, 'nobody', 'open')).toMatchObject({ approved: false, role: null })
-  })
+    it('returns null for a note that does not exist', async () => {
+      expect(await loadNoteAccess(t.db, U.owner, testId('missing'))).toBeNull()
+    })
 
-  it('combines with the rule as the RLS policies would', async () => {
-    const decide = async (user: string, note: string) => {
-      const facts = await loadNoteAccess(db, user, note)
-      return facts !== null && canEditNote(facts)
-    }
-    expect(await decide('u-player', 'open')).toBe(true)
-    expect(await decide('u-player', 'secret')).toBe(false)
-    expect(await decide('u-owner', 'secret')).toBe(true)
-    expect(await decide('u-owner', 'trashed')).toBe(false)
-    expect(await decide('u-owner', 'elsewhere')).toBe(false)
-    expect(await decide('u-new', 'open')).toBe(false)
+    it('reads role, approval, restriction and deletion', async () => {
+      expect(await loadNoteAccess(t.db, U.player, N.secret)).toEqual({
+        approved: true,
+        role: 'player',
+        restricted: true,
+        deleted: false,
+      })
+      expect(await loadNoteAccess(t.db, U.owner, N.trashed)).toMatchObject({ deleted: true })
+    })
+
+    it('gives non-members a null role and unknown users no approval', async () => {
+      expect(await loadNoteAccess(t.db, U.owner, N.elsewhere)).toMatchObject({ role: null })
+      expect(await loadNoteAccess(t.db, U.nobody, N.open)).toMatchObject({ approved: false, role: null })
+    })
+
+    it('combines with the rule as the RLS policies would', async () => {
+      const decide = async (user: string, note: string) => {
+        const facts = await loadNoteAccess(t.db, user, note)
+        return facts !== null && canEditNote(facts)
+      }
+      expect(await decide(U.player, N.open)).toBe(true)
+      expect(await decide(U.player, N.secret)).toBe(false)
+      expect(await decide(U.owner, N.secret)).toBe(true)
+      expect(await decide(U.owner, N.trashed)).toBe(false)
+      expect(await decide(U.owner, N.elsewhere)).toBe(false)
+      expect(await decide(U.fresh, N.open)).toBe(false)
+    })
   })
-})
+}
