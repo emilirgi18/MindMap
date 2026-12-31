@@ -486,3 +486,46 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **Repositories (DL-T10 on)** take a `WorkspaceReader` or `WorkspaceWriter` and use `scope.db`. Inside `fn`, never use the outer `db`: on SQLite and PGlite that waits forever for the connection the transaction holds.
   - **Writers call `scope.require(action, facts)`** before they write.
+
+## DL-T10 Notes and folders: done (2027-01-01)
+- **`src/lib/data/types.ts`** is type-only, for client components. `TreeNote` is `{ id, title, folder_id, restricted, updated_at }`, with `updated_at` as ISO text. `TreeFolder` is `{ id, name, parent_id }`.
+- **`src/lib/data/names.ts`:**
+  - `parseName(value, max)`: trimmed, 1 to `max` characters, no control characters.
+  - `parseTitle(value)`: kept as typed, spaces included, since the title saves while the user types. Empty is allowed, because screens show "Untitled". At most 500 characters, no control characters.
+  - The limits: `FOLDER_NAME_MAX` is 80, as the sidebar's name field; `NOTE_TITLE_MAX` is 500. Defaults are "Untitled" and "New folder".
+- **`src/server/repos/shared.ts`:**
+  - `seesRestricted(w)`: whether the actor is an owner or admin.
+  - `expectOne(result)`: exactly one matched row, else `NotFound`.
+- **`src/server/repos/notes.ts`:**
+  - **`listTree(w)`:** the workspace's notes outside the trash, with `restricted = false` unless the actor sees restricted notes. Newest edit first, then id; at most 200 (`TREE_NOTE_LIMIT`, as the layout today).
+  - **`create(w, { title?, folderId?, restricted? })`:** checks `note.create` with `{ restricted }`, plus `note.restrict` when restricted. The folder must be live and in this workspace. It returns the new id.
+  - **`rename`, `move`, `setRestricted` and `softDelete`** share one `update()`:
+    - It names the id, the workspace and `deleted_at IS NULL`, plus `restricted = false` for editors and viewers.
+    - It sets `updated_at` and expects one matched row.
+    - So an editor gets `NotFound` for a restricted note, as if it weren't there. Viewers get `Forbidden` from `require`.
+  - **The note isn't read before a write.** `require('note.edit', { restricted: false })` refuses viewers, and the SQL condition covers restricted notes. One statement, no read-then-write.
+- **`src/server/repos/folders.ts`:**
+  - **`list(w)`:** live folders, oldest first (`created_at`, then id), for every member.
+  - **`requireLiveFolder(w, id)`** returns the parsed id of a live folder in this workspace, else `NotFound`. Notes use it to create and move.
+  - **`create(w, { name?, parentId? })` and `rename`** check `folder.write` and pass names through `parseName`.
+  - **`setParent(w, id, parentId | null)`:** both folders must be live and in this workspace. It answers `BadRequest` when the folder is the new parent or above it.
+    - The walk is `WITH RECURSIVE … UNION`, up from the new parent through this workspace's live folders.
+    - `UNION`, not `UNION ALL`, so a loop already stored ends the walk.
+  - **`softDelete(w, id)`** marks only the folder.
+- **No races:** every write runs after `writeWorkspace` has bumped the revision and holds the workspace's row lock. So the folder checks and the loop check can't race another write to the same workspace.
+- **Deviations from the plan:**
+  - **Deleting a folder isn't recursive.** The plan says both "marks the folder and its descendants" and "exactly as `deleteFolder` does today (read it first)". Today's `deleteFolder` marks only the folder. Its folders and notes stay, and `buildNoteTree` draws them at the top level. I followed today's behaviour: nothing restores a folder, and a recursive delete would hide notes that stay visible today. **For the user, before the sidebar is wired:** keep this, or put the contents in the trash too.
+  - **The loop check walks no further than a folder in the trash.** That isn't in the plan. It matches `wouldNestInItself`, which sees only live folders today, so the server allows the moves the sidebar's menus offer. The first draft walked through the trash; a test now covers this case.
+  - **Name limits:** 80 characters for folders. 500 for titles, which have no limit today; this wasn't checked against live titles, because a read-only count needs a go-ahead.
+  - **Errors:** a name or title that fails the check is `BadRequest`. A missing, trashed, malformed or other-workspace id is `NotFound`.
+- **Tests:**
+  - **`notes.contract.test.ts`:** 14 cases per engine.
+  - **`folders.contract.test.ts`:** 11 cases per engine.
+  - **`names.test.ts`:** 19 cases.
+  - **The fixture, `src/server/repos/testing/fixture.ts`:** two shared workspaces. `W` has one member of each role; `OTHER` has only the owner. It provides `write()`, and `addFolder` and `addNote`, which name every column.
+  - **Fifteen deliberate breaks; 14 failed the tests.** Caught: no restricted filter on the list or on writes, no workspace filter, the trash not skipped, `updated_at` not set, a move's folder not checked, no limit, a trashed folder accepted, no loop check, the walk joined wrong, the walk going through the trash, folder delete in any workspace, trashed folders listed, viewers renaming. **Missed:** dropping the extra `note.restrict` check on create, because `note.create` with `{ restricted: true }` already refuses editors. The matrix covers both rules.
+  - **Totals:** 894 passed and 1 skipped (895) in 46 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (198 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4, where the recursive query and the 205-row test run on the next push [go-ahead].
+- **For later tasks:**
+  - **DL-T11:** links, tags and search reuse `seesRestricted` and `expectOne`. The graph filters both ends of a link.
+  - **Wiring the sidebar:** the layout's `NoteListItem` still has `dm_only`, so switching it to `listTree` maps `restricted`. The routes map `BadRequest`, `NotFound` and `Forbidden`.

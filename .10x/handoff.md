@@ -1,6 +1,24 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T9, 2026-12-31) → **To:** SDE, DL-T10 (notes and folders repositories)
+**From:** SDE (`data-layer` DL-T10, 2027-01-01) → **To:** SDE, DL-T11 (links, tags and search repositories)
+
+- **DL-T10 done** (`decisions/sde/data-layer.md`):
+  - **`repos/notes.ts`:** `listTree`, `create`, `rename`, `move`, `setRestricted` and `softDelete`.
+  - **`repos/folders.ts`:** `list`, `requireLiveFolder`, `create`, `rename`, `setParent` (with the loop check) and `softDelete`.
+  - **`repos/shared.ts`:** `seesRestricted` and `expectOne`.
+  - **`src/lib/data/names.ts`** and **`types.ts`** (`TreeNote`, `TreeFolder`).
+  - **The test fixture:** `src/server/repos/testing/fixture.ts`.
+- **Open for the user:** folder delete marks only the folder, as today. The plan said recursive. Decide before the sidebar is wired.
+- **Not run yet:** Postgres 17 and MySQL 8.4 (the recursive query among them). That needs the next push [go-ahead].
+- **DL-T11 next:**
+  - **Links:** join `notes` twice and filter both ends with `seesRestricted`. The graph returns the visible notes and the links between them.
+  - **Tags:** normalize names as `TagsPanel` does today, and add them with `insertIgnore` on `(note_id, name)`.
+  - **Search:** titles by escaped `LIKE`, at most 20.
+  - **Writes** go through `w.require(...)` and `expectOne`, inside `fn` on `w.db` only.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record (`97910ef`) and DL-T10 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T9 (2026-12-31)
 
 - **DL-T9 done** (`decisions/sde/data-layer.md`):
   - **`repos/facts.ts`:** the one facts query.
@@ -12,12 +30,6 @@
   - **`src/lib/data/ids.ts`:** `parseId`.
   - **What a scope holds:** `{ db, actor, workspaceId, ownerId, can(), require() }`.
 - **Pushed** (user: "Push and check CI"): CI run [53007738970](https://github.com/emilirgi18/MindMap/actions/runs/53007738970) passed. Concurrent writes landed on Postgres 17 and MySQL 8.4, and Vercel built nothing.
-- **DL-T10 next:**
-  - **The repositories:** `src/server/repos/notes.ts` and `folders.ts`, taking a reader or writer: the tree list, create, rename, move, restrict and soft delete. The folder parent gets a cycle check and a recursive soft delete.
-  - **Every write** calls `w.require(...)`, then `UPDATE … WHERE id = ? AND workspace_id = ?` (plus `restricted = false` for editors), counted in matched rows.
-  - **Inside `fn`,** use only `w.db`.
-- **On GitHub:** everything up to `60777c9`. This record's commit is local only.
-- **Nothing live changed.**
 
 ## Earlier: DL-T8 (2026-12-31)
 

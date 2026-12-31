@@ -118,6 +118,10 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **Folders:**
   - `setParent` refuses cycles: walk up from the new parent with `WITH RECURSIVE`, and refuse if the folder itself is reached.
   - `softDelete` marks the folder and its descendants, exactly as `deleteFolder` does today (read it first).
+- **Done in DL-T10 (2027-01-01):** `repos/notes.ts`, `repos/folders.ts`, `repos/shared.ts`, `src/lib/data/names.ts` and `types.ts`. Two changes from this plan:
+  - **Folder delete marks only the folder,** as today's `deleteFolder` does. The two halves of the line above disagree, so today's behaviour was kept until the user decides.
+  - **The loop check stops at a folder in the trash,** as today's `wouldNestInItself` does.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T11 Links, tags, search.**
 - **Links:** join `notes` twice, both ends filtered. The graph returns visible notes plus the links between them.

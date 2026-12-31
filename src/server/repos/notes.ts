@@ -1,0 +1,117 @@
+import 'server-only'
+import { parseId } from '@/lib/data/ids'
+import { DEFAULT_NOTE_TITLE, NOTE_TITLE_MAX, parseTitle } from '@/lib/data/names'
+import type { TreeNote } from '@/lib/data/types'
+import type { Database } from '@/server/db'
+import { fromDbBool, fromDbTime, newId, toDbBool, toDbTime } from '@/server/db/values'
+import { BadRequest, NotFound } from '@/server/errors'
+import type { Updateable } from 'kysely'
+import { requireLiveFolder } from './folders'
+import type { WorkspaceReader, WorkspaceWriter } from './scope'
+import { expectOne, seesRestricted } from './shared'
+
+// Notes in the sidebar (DL-T10): the tree list and the writes that change a
+// note's place or name. The document itself is DocStore's (src/server/docs).
+//
+// Every query names the scope's workspace and skips the trash. For anyone
+// but owners and admins it also adds `restricted = false`, so an editor's
+// write to a restricted note matches no row and is NotFound, as if the note
+// weren't there. Every write sets `updated_at`.
+
+/** As today: the sidebar shows the 200 most recently edited notes. */
+export const TREE_NOTE_LIMIT = 200
+
+/** The sidebar's notes: most recently edited first, restricted ones only for owners and admins. */
+export async function listTree(w: WorkspaceReader | WorkspaceWriter): Promise<TreeNote[]> {
+  let query = w.db
+    .selectFrom('notes')
+    .select(['id', 'title', 'folder_id', 'restricted', 'updated_at'])
+    .where('workspace_id', '=', w.workspaceId)
+    .where('deleted_at', 'is', null)
+  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
+  const rows = await query.orderBy('updated_at', 'desc').orderBy('id').limit(TREE_NOTE_LIMIT).execute()
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    folder_id: r.folder_id,
+    restricted: fromDbBool(r.restricted),
+    updated_at: fromDbTime(r.updated_at),
+  }))
+}
+
+function title(value: string): string {
+  const parsed = parseTitle(value)
+  if (parsed === null) throw new BadRequest(`A title is at most ${NOTE_TITLE_MAX} characters.`)
+  return parsed
+}
+
+/** A new note, at the top or in a live folder; restricted only for owners and admins. Returns its id. */
+export async function create(
+  w: WorkspaceWriter,
+  input: { title?: string; folderId?: string | null; restricted?: boolean } = {},
+): Promise<string> {
+  const restricted = input.restricted === true
+  w.require('note.create', { restricted })
+  if (restricted) w.require('note.restrict')
+  const text = title(input.title ?? DEFAULT_NOTE_TITLE)
+  const folderId = input.folderId == null ? null : await requireLiveFolder(w, input.folderId)
+  const id = newId()
+  const now = toDbTime()
+  await w.db
+    .insertInto('notes')
+    .values({
+      id,
+      workspace_id: w.workspaceId,
+      user_id: w.actor.userId,
+      title: text,
+      body: '',
+      restricted: toDbBool(restricted),
+      yjs_state: null,
+      folder_id: folderId,
+      created_at: now,
+      updated_at: now,
+    })
+    .execute()
+  return id
+}
+
+/** One note outside the trash, in this workspace, that this actor may see: set these columns and `updated_at`. NotFound otherwise. */
+async function update(w: WorkspaceWriter, noteId: string, set: Updateable<Database['notes']>): Promise<void> {
+  const id = parseId(noteId)
+  if (id === null) throw new NotFound()
+  let query = w.db
+    .updateTable('notes')
+    .set({ ...set, updated_at: toDbTime() })
+    .where('id', '=', id)
+    .where('workspace_id', '=', w.workspaceId)
+    .where('deleted_at', 'is', null)
+  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
+  expectOne(await query.executeTakeFirst())
+}
+
+// note.edit and note.delete are checked on an unrestricted note first, which
+// refuses viewers; the restricted case is the SQL condition in update().
+
+export async function rename(w: WorkspaceWriter, noteId: string, newTitle: string): Promise<void> {
+  w.require('note.edit', { restricted: false })
+  await update(w, noteId, { title: title(newTitle) })
+}
+
+/** Moves a note to the top (null) or into a live folder of this workspace. */
+export async function move(w: WorkspaceWriter, noteId: string, folderId: string | null): Promise<void> {
+  w.require('note.edit', { restricted: false })
+  const folder = folderId === null ? null : await requireLiveFolder(w, folderId)
+  await update(w, noteId, { folder_id: folder })
+}
+
+/** Marks a note restricted or not: owners and admins only. */
+export async function setRestricted(w: WorkspaceWriter, noteId: string, restricted: boolean): Promise<void> {
+  w.require('note.restrict')
+  await update(w, noteId, { restricted: toDbBool(restricted) })
+}
+
+/** Puts the note in the trash: `deleted_at` is set, and every read skips it. */
+export async function softDelete(w: WorkspaceWriter, noteId: string): Promise<void> {
+  w.require('note.delete', { restricted: false })
+  await update(w, noteId, { deleted_at: toDbTime() })
+}

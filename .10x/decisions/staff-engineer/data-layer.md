@@ -24,6 +24,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Repositories** take an `Executor`, which is `Kysely<Database> | Transaction<Database>`, and never open their own transactions.
 - **Inside `writeWorkspace`'s `fn`,** use only `w.db`, the transaction. SQLite and PGlite have one connection, which the transaction holds, so a query on the outer `db` waits forever (DL-T9).
 - **Ids from outside** (URL, form, body) go through `parseId` (`src/lib/data/ids.ts`) before a query. The scopes and the facts query do this already (DL-T9).
+- **Restricted notes:** every note read and write adds `restricted = false` unless `seesRestricted(w)` (`repos/shared.ts`). So for an editor a restricted note is `NotFound`, as if it weren't there, and no read happens before the write (DL-T10).
+- **Names and titles** from outside go through `parseName` or `parseTitle` (`src/lib/data/names.ts`). A failure is `BadRequest` (DL-T10).
 - **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
   - The `mysql2` pool sets the `FOUND_ROWS` client flag.
   - A contract test updates a row to its own values and expects 1 on all three engines.
@@ -97,6 +99,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - SQLite in memory always.
   - Postgres when `TEST_POSTGRES_URL` is set.
   - MySQL when `TEST_MYSQL_URL` is set.
+- **Repository contract suites** use `src/server/repos/testing/fixture.ts`: two shared workspaces, one member of each role, and row helpers that name every column (DL-T10).
 - **Contract suites build their schema** by running the real migrations, so migrations are tested on every engine. `createTestSchema` (ADR-003) is retired.
 - **The rule matrix** (`src/server/policy/matrix.test.ts`) is table-driven. Each row is an action, a role, a resource and an expected verdict. It covers owner, admin, editor, viewer, a non-member, an unapproved user and the site admin.
 - **CI** (`.github/workflows/ci.yml`) adds Postgres 17 and MySQL 8.4 service containers and the boundary check. It doesn't gate Vercel (`decisions/devops/ci.md`).

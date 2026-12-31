@@ -1,0 +1,28 @@
+// Names and titles from forms and requests, checked by hand (staff file:
+// no schema library). Shared with client components, so it imports nothing.
+
+/** The sidebar's name fields allow 80 characters (TreeDialogs, NewWorkspaceDialog). */
+export const FOLDER_NAME_MAX = 80
+/** No limit on screen today; this keeps a title well inside MySQL's TEXT. */
+export const NOTE_TITLE_MAX = 500
+export const DEFAULT_NOTE_TITLE = 'Untitled'
+export const DEFAULT_FOLDER_NAME = 'New folder'
+
+const CONTROL = /[\u0000-\u001f\u007f]/
+
+/** A name: trimmed, 1 to `max` characters, no control characters. Null otherwise. */
+export function parseName(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null
+  const name = value.trim()
+  return name.length > 0 && name.length <= max && !CONTROL.test(name) ? name : null
+}
+
+/**
+ * A note title as typed: spaces kept, since it saves while the user types,
+ * and empty allowed (screens show "Untitled"). At most NOTE_TITLE_MAX
+ * characters, no control characters. Null otherwise.
+ */
+export function parseTitle(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  return value.length <= NOTE_TITLE_MAX && !CONTROL.test(value) ? value : null
+}
