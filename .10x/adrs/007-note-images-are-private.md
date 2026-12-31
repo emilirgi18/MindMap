@@ -1,6 +1,6 @@
 # ADR-007: Note images are private; notes link to an app route that signs short-lived URLs
 
-**Status:** Proposed
+**Status:** Accepted (user, 2026-12-31: "Yes, implement both", in reply to "Accept ADR-006 and ADR-007, and implement both?")
 **Date:** 2026-12-31
 **Feature:** private-images
 **Author:** 10x-Team (Architect + Security + SDE)

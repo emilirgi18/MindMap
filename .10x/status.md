@@ -22,7 +22,7 @@
   - [x] T1 tooling · [x] T2 migrations (split 000012 and 000013; both applied) · [x] T3 db factory · [x] T4 DocStore + SQLite tests · [x] T5 policy + tests · [x] T6 route
   - [x] T7 transport + provider + tests · [x] T8 save loop + tests · [x] T9 seed · [x] T10 NoteView · [x] T11 verify (automated, local two-tab checks, and the Chrome check on production)
 
-**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: release 1 verified (2026-12-31); next is R1-T7 ship, on the user's go-ahead. security-hardening: shipped 2026-11-24, awaiting manual verification
+**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: release 1 verified (2026-12-31); next is R1-T7 ship, on the user's go-ahead. Follow-ups done on stacked local branches: `editor-deps`, `leave-flush-fix` (ADR-006), `private-images` (ADR-007; migration 000014 after the deploy). security-hardening: shipped 2026-11-24, awaiting manual verification
 **Last code activity:** 2026-06-30 (`3b59898 hotfix`)
 
 ## Open findings (awaiting user confirmation)
@@ -32,11 +32,11 @@ See `.10x/reviews/2026-11-24-discovery-review.md`.
 - ~~[HIGH] Collab broadcast channels are public: DM-only note edits leak~~ fixed (ADR-001, live)
 - ~~[HIGH] Invite flow for brand-new (unapproved) users looks broken~~ fixed (ADR-002, live)
 - ~~[HIGH] Yjs has no initial-sync handshake, so last-writer-wins snapshots can drop edits~~ fixed (ADR-003, `yjs-sync`, live)
-- [MED] Image URLs work without a session: the live `workspaces` bucket is public (confirmed 2026-12-31, security S-R1-1). Design: ADR-007, proposed (branch `private-images`)
+- [MED] Image URLs work without a session: the live `workspaces` bucket is public (confirmed 2026-12-31, security S-R1-1). Fixed in code on branch `private-images` (ADR-007, 2026-12-31; not merged). Closes when migration 000014 is applied after the deploy, with the user's go-ahead
 - ~~[MED] Leaving a page right after typing loses the edit if another tab saved in the meantime (yjs-sync, found in R1-T6)~~ fixed on branch `leave-flush-fix` (ADR-006, 2026-12-31; not merged yet)
 - ~~[MED] Editor libraries carry 3 high advisories (`prosemirror-view` paste XSS, `markdown-it`, `linkify-it`)~~ fixed on branch `editor-deps` (2026-12-31; not merged yet)
 - [MED] Live DB has drifted from migrations (see migration 000009 comment)
-- [MED] No CI: the 71 Vitest tests run only locally (`npm test`); Vercel builds but doesn't test
+- [MED] No CI: the Vitest suite (134 tests on the `private-images` stack) runs only locally (`npm test`); Vercel builds but doesn't test
 
 ## Blockers
 Shipped 2026-11-24: migrations 000010 + 000011 applied via `supabase db push`. `88e078b` deployed to Vercel production (success). Manual checks are in the handoff.

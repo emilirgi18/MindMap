@@ -73,7 +73,7 @@ export default function Toolbar({ editor, onImageFile }: Props) {
       {onImageFile && (
         <>
           <Sep />
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden"
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden"
             onChange={(e) => { const file = e.target.files?.[0]; if (file) onImageFile(file); e.target.value = '' }}
           />
           <Btn onClick={() => fileInputRef.current?.click()} title="Insert image">

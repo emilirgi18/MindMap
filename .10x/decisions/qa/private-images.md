@@ -1,0 +1,15 @@
+# QA: private-images (2026-12-31)
+- Gates: `npm test` 134 passed, `npm run typecheck` clean, clean `next build` passes (route listed as `ƒ /api/images/[workspaceId]/[file]`).
+- Browser, production build, Ideas test note (bucket still public, as planned before migration 000014):
+  - **Upload:** a PNG with no extension in its file name was stored as `<uuid>.png`, and the note got `/api/images/<workspace>/<uuid>.png`. The image loaded.
+  - **Reload:** loaded again, through a 302 to a `…/object/sign/workspaces/…?token=…` URL (200, `image/png`).
+  - **Browser cache:** after one load, a cache-only request found the redirect, so the route isn't called on every render. An image never loaded wasn't cached.
+  - **Signed out** (`credentials: 'omit'`): 401 with `no-store`.
+  - **Old link:** pasting HTML with the image's public storage URL inserted the route path.
+  - **Second tab:** both images loaded.
+  - **Stored state:** the document and the body hold `/api/images/` and no public URL.
+  - **SVG** through the file input: refused with "Use a JPEG, PNG, GIF or WebP image", nothing uploaded.
+  - No server errors.
+- The note is back to its original text (version 33).
+- **New test object:** `c6c70775-f682-4997-812d-e3d9c6a879ad/images/d5eb335b-0b40-4e1b-b04f-ed6bbfa4838d.png`, now unreferenced. The bucket has 11 objects (10 before). Delete with the test workspace, with permission.
+- Not checked by hand: a signed-in non-member (needs a second account; unit tests cover it). After migration 000014, still to check on production: the public URL is refused, and the route still serves the image.

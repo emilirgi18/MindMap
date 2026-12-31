@@ -1,5 +1,5 @@
 # Architect: private-images (2026-12-31)
-ADR-007 (proposed). From the release 1 security review (S-R1-1). Branch `private-images`, stacked on `leave-flush-fix`.
+ADR-007 (accepted). From the release 1 security review (S-R1-1). Branch `private-images`, stacked on `leave-flush-fix`.
 
 ## Design
 - **Route `src/app/api/images/[workspaceId]/[file]/route.ts` (GET, Node runtime, dynamic):**
