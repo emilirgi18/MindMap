@@ -6,3 +6,4 @@
 - Active: [platform-upgrade](platform-upgrade.md) (the proxy had never run; now runs, ADR-005. Release 1 review: no blockers; the live image bucket is public, S-R1-1)
 - Approval is checked by the pages that need it (home, workspace layout) and by RLS; the proxy only checks the session and the admin id.
 - Active: [editor-deps](editor-deps.md) (production audit at 0; branch `editor-deps`)
+- Active: [leave-flush-fix](leave-flush-fix.md) (ADR-006: no blockers; merges only for users who can already save the note)
