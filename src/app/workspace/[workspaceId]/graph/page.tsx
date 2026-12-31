@@ -9,59 +9,11 @@ const NODE_LIMIT = 500
 
 interface FolderRow { id: string; name: string; parent_id: string | null }
 
-function generateFolderColors(folders: FolderRow[]): Record<string, string> {
-  if (folders.length === 0) return {}
-
-  const roots = folders.filter((f) => f.parent_id === null)
-  const rootHue: Record<string, number> = {}
-  roots.forEach((f, i) => {
-    rootHue[f.id] = Math.round((i * 360) / roots.length)
-  })
-
-  const hueMap: Record<string, number> = { ...rootHue }
-  const depthMap: Record<string, number> = Object.fromEntries(roots.map((f) => [f.id, 0]))
-  const processed = new Set(roots.map((f) => f.id))
-  let remaining = folders.filter((f) => f.parent_id !== null)
-
-  while (remaining.length > 0) {
-    const next: FolderRow[] = []
-    for (const f of remaining) {
-      if (f.parent_id && processed.has(f.parent_id)) {
-        hueMap[f.id] = hueMap[f.parent_id]
-        depthMap[f.id] = depthMap[f.parent_id] + 1
-        processed.add(f.id)
-      } else {
-        next.push(f)
-      }
-    }
-    if (next.length === remaining.length) break
-    remaining = next
-  }
-
-  const colors: Record<string, string> = {}
-  for (const f of folders) {
-    const hue = hueMap[f.id] ?? 0
-    const depth = depthMap[f.id] ?? 0
-    const saturation = Math.max(40, 70 - depth * 12)
-    const lightness = Math.min(78, 58 + depth * 10)
-    colors[f.id] = `hsl(${hue}, ${saturation}%, ${lightness}%)`
-  }
-  return colors
-}
-
 // DFS walk so legend shows parent → children in order
-function buildLegend(
-  folders: FolderRow[],
-  colors: Record<string, string>,
-  parentId: string | null = null,
-  depth = 0,
-): FolderLegendItem[] {
+function buildLegend(folders: FolderRow[], parentId: string | null = null, depth = 0): FolderLegendItem[] {
   return folders
     .filter((f) => (f.parent_id ?? null) === parentId)
-    .flatMap((f) => [
-      { id: f.id, name: f.name, color: colors[f.id] ?? '#64748b', depth },
-      ...buildLegend(folders, colors, f.id, depth + 1),
-    ])
+    .flatMap((f) => [{ id: f.id, name: f.name, depth }, ...buildLegend(folders, f.id, depth + 1)])
 }
 
 export default async function GraphPage(props: { params: Promise<{ workspaceId: string }> }) {
@@ -97,8 +49,7 @@ export default async function GraphPage(props: { params: Promise<{ workspaceId: 
   const noteIds = rawNotes.map((n) => n.id)
   const folders = foldersData ?? []
 
-  const folderColors = generateFolderColors(folders)
-  const folderLegend = buildLegend(folders, folderColors)
+  const folderLegend = buildLegend(folders)
   const hasUnfolderedNotes = rawNotes.some((n) => !n.folder_id)
 
   const { data: linksData } =
@@ -133,11 +84,8 @@ export default async function GraphPage(props: { params: Promise<{ workspaceId: 
       initialNodes={nodes}
       initialLinks={links}
       workspaceId={workspaceId}
-      folderColors={folderColors}
       folderLegend={folderLegend}
       hasUnfolderedNotes={hasUnfolderedNotes}
-      nodeCount={nodes.length}
-      linkCount={links.length}
       atNodeLimit={rawNotes.length === NODE_LIMIT}
       nodeLimit={NODE_LIMIT}
     />
