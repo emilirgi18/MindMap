@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation'
+import { EmptyState } from '@emilirgi/ui'
+import { NewNoteButton } from '@/components/notes/NewNoteButton'
 import { createClient } from '@/lib/supabase/server'
 
 // Redirect to the most-recently-updated note, or show an empty state.
@@ -19,13 +21,10 @@ export default async function WorkspacePage(props: { params: Promise<{ workspace
   if (note) redirect(`/workspace/${workspaceId}/note/${note.id}`)
 
   return (
-    <div className="flex-1 flex items-center justify-center text-center p-8">
-      <div className="space-y-2">
-        <p className="text-slate-500 text-sm">No notes yet.</p>
-        <p className="text-xs text-gray-600">
-          Press <kbd className="px-1.5 py-0.5 rounded-sm bg-[#1c2333] text-gray-400 font-mono text-xs">+</kbd> in the sidebar to create your first note.
-        </p>
-      </div>
+    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-6">
+      <EmptyState size="page" title="No notes yet" action={<NewNoteButton workspaceId={workspaceId} />}>
+        Start one here, or with New note in the sidebar. Notes you link together show up on the graph.
+      </EmptyState>
     </div>
   )
 }

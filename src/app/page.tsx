@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation'
+import { AuthLayout, ButtonLink } from '@emilirgi/ui'
+import { SignOutButton } from '@/components/auth/SignOutButton'
 import { createClient } from '@/lib/supabase/server'
 
 // Root route: redirect authenticated users to their personal workspace.
@@ -34,10 +36,21 @@ export default async function HomePage() {
     redirect('/pending')
   }
 
-  // Approved but no personal workspace found — trigger likely failed at sign-up.
+  // Approved but no personal workspace: the sign-up trigger makes it with the account, so this is
+  // a fault, not a wait.
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0f1117]">
-      <p className="text-gray-400 text-sm">Setting up your workspace…</p>
-    </div>
+    <AuthLayout brand={{ name: 'MindMap' }} title="Your notes couldn’t be found">
+      <div className="flex flex-col gap-6">
+        <p className="text-body text-muted">
+          Your personal workspace didn’t load. Try again in a moment; if it keeps happening, tell the site admin.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <ButtonLink href="/" variant="primary">
+            Try again
+          </ButtonLink>
+          <SignOutButton />
+        </div>
+      </div>
+    </AuthLayout>
   )
 }
