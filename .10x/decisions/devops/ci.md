@@ -71,3 +71,14 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
 ## Rollback
 - Delete `.github/workflows/ci.yml`, or disable the workflow in the repository's Actions tab.
 - CI only reads the repository. It touches neither production nor the database.
+
+## data-layer DL-T7 (2026-12-31, on `claude/awesome-shtern-af3bba`, not pushed yet)
+- **Services:** `postgres:17` and `mysql:8.4`, with health checks.
+  - The test step gets `TEST_POSTGRES_URL` and `TEST_MYSQL_URL`, at `127.0.0.1`, so the database harness runs every contract test on them too.
+  - Their passwords are fixed, public values. The containers exist only for the job, and nothing in them is real.
+  - **Still no secrets.**
+- **`npm run check:boundaries`** runs after `npm ci`. It checks the import rules against `scripts/boundary-allowlist.json`.
+- **`vercel.json`** turns off Vercel deployments for `claude/awesome-shtern-af3bba`: a preview of this branch would run against the live database.
+  - Check on the first push that Vercel builds nothing for it.
+  - Merged into `main`, the setting is harmless, because it names only this branch.
+- **The 15-minute timeout is kept.** The first run shows how long four engines take.

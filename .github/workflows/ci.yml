@@ -3,10 +3,12 @@
 # to `main` deploys production through Vercel, which builds but does not run
 # the tests. See .10x/decisions/devops/ci.md.
 #
-# No secrets: the tests use in-memory SQLite, and the build gets obviously fake
-# Supabase values. Never add real keys, DATABASE_URL or anything from
-# .env.local here or in the repository's secrets: the live database is also
-# the development database.
+# No secrets: the tests use in-memory SQLite and PGlite, plus throwaway
+# Postgres 17 and MySQL 8.4 containers that live only as long as the job (their
+# passwords below are fixed, public values, not secrets). The build gets
+# obviously fake Supabase values. Never add real keys, DATABASE_URL or anything
+# from .env.local here or in the repository's secrets: the live database is
+# also the development database.
 name: CI
 
 on:
@@ -30,6 +32,31 @@ jobs:
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: '1'
+    # The database harness (src/server/db/testing/engines.ts) runs every
+    # contract test on these too, each test in a database of its own.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-postgres-not-a-secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-mysql-not-a-secret
+        ports: ['3306:3306']
+        # Over TCP, so it stays unhealthy while the image's first-start setup
+        # runs its temporary server without networking.
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-mysql-not-a-secret"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,7 +69,14 @@ jobs:
 
       - run: npm ci
 
+      # The import rules in .10x/decisions/staff-engineer/data-layer.md,
+      # against scripts/boundary-allowlist.json.
+      - run: npm run check:boundaries
+
       - run: npm test
+        env:
+          TEST_POSTGRES_URL: postgres://postgres:ci-postgres-not-a-secret@127.0.0.1:5432/postgres
+          TEST_MYSQL_URL: mysql://root:ci-mysql-not-a-secret@127.0.0.1:3306/mysql
 
       - run: npm run typecheck
 

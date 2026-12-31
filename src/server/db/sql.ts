@@ -1,6 +1,6 @@
 import 'server-only'
 import { sql, type Insertable, type Kysely, type RawBuilder, type SelectQueryBuilder, type SqlBool } from 'kysely'
-import { dialectOf, type Database, type Executor } from './index'
+import { dialectOf, type Database, type Executor } from './index.ts'
 
 // Portable SQL helpers (spec §11). Every dialect branch the repositories need
 // lives here, so repositories and services stay dialect-free.

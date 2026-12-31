@@ -361,3 +361,34 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 **Found here:** in a multi-row insert, Kysely fills a column that some rows leave out with `DEFAULT` on Postgres and MySQL, but with `NULL` on SQLite, which breaks NOT NULL columns. Every row of a multi-row insert must name the same columns. Added to the staff-engineer file.
 
 **For later tasks:** DL-T16 adds dev sessions, so these users can sign in locally without Google.
+
+## DL-T7 CI and safety: done locally, not pushed (2026-12-31)
+- **CI** (`.github/workflows/ci.yml`):
+  - **Services:** `postgres:17` and `mysql:8.4`, each with a health check. MySQL's check pings over TCP, so it stays unhealthy while the image's first-start setup runs its temporary server without networking.
+  - **Test step:** gets `TEST_POSTGRES_URL` and `TEST_MYSQL_URL`, so every contract test also runs on real Postgres 17 and MySQL 8.4, each test in a database of its own.
+  - **Passwords:** fixed, public values (`ci-…-not-a-secret`). The containers live only as long as the job.
+  - **Boundary step:** `npm run check:boundaries` runs right after `npm ci`, before the tests.
+- **The boundary check** (`scripts/check-boundaries.mjs`, with `scripts/boundary-allowlist.json`):
+  - **How it reads code:** with the TypeScript parser. It sees `import`, `import type` and `{ type X }`, `export … from`, `import()`, `require()` and `typeof import()`. It resolves `@/` and relative paths, so `../db` counts the same as `@/server/db`.
+  - **The five staff-file rules:** `supabase`, `db`, `client-server`, `copy`, `server-only`.
+  - **Two rules added:**
+    - `migrations`: migrations import only `kysely`, `kysely/migration` and their own folder. This is the staff-file migration rule, and it is why migrations may skip `server-only`.
+    - `node-imports`: in `scripts/` and `src/server/db/`, value imports carry their extension and never use `@/`. This would have caught the DL-T6 seed crash.
+  - **The ratchet:** the check fails on an offender the list doesn't name for that rule. It also fails on a listed file that is clean, gone, listed twice, or under an unknown rule.
+  - **Today's list:** supabase 42, db 4, copy 16, server-only 5, and 0 for the other three rules.
+  - **Exempt:** test code (`*.test.*`, `testing.*`, `testing/`).
+- **Fixed instead of listed:** `src/server/db/sql.ts` imported `./index` without `.ts`, so any script that loaded it would have crashed, as the seed did in DL-T6.
+- **`vercel.json`:** `git.deploymentEnabled` is false for `claude/awesome-shtern-af3bba`, so a push builds no preview against the live database. Once merged, it's harmless on `main`, because it names only this branch.
+- **Tests:** `scripts/check-boundaries.test.ts` has 16 cases, one or more per rule, plus the list comparison and the repository's own list. Vitest now also runs `scripts/**/*.test.ts`.
+  - Four deliberate breaks of the checker (type-only imports, the copy words, the `//` note, the Supabase wrapper) each failed the tests.
+  - From the command line: a new offender exits 1 with the file and line, and so does a clean file left on the list.
+  - Overall: 364 tests pass in 38 files, typecheck is clean, `next build` passes, and `git diff --check` is clean.
+- **Not verified yet: the first run on GitHub.** There is no local Postgres or MySQL, so the contract tests have never run on real Postgres 17 or MySQL 8.4; until now MySQL was checked only as compiled SQL. That first run, and whether Vercel honours `deploymentEnabled`, both need the branch pushed [go-ahead].
+- **Clarified in the staff file:**
+  - The Supabase wrapper (`src/lib/supabase/`) counts as `@supabase/*`.
+  - Test code is exempt.
+  - The two added rules.
+- **For later tasks:**
+  - **Already shared only with tests:** the four pure Yjs helpers in `src/server/docs/` (`mergeDocs`, `saveWithMerge`, `saveRequest`, `validateState`) are listed under `server-only`. Their only other user is the client test double `src/lib/collab/testing.ts`, which runs only under Vitest, where `server-only` is empty. So they can take the import, or move to `src/lib/`.
+  - **`values.ts`** is listed under `server-only` too. Every script now runs with `--conditions=react-server`, so it can take the import.
+  - **`src/server/auth/currentUser.supabase.ts`** is listed under `supabase`. It moves to `adapters/supabase/` or goes away with DL-T16.

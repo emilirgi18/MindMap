@@ -88,6 +88,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **`ci.yml`:** add `services: postgres:17` and `mysql:8.4` with health checks, and `TEST_POSTGRES_URL` and `TEST_MYSQL_URL` on the test step.
 - **Boundary check:** `scripts/check-boundaries.mjs` with `scripts/boundary-allowlist.json`, listing today's offenders. It fails on an offender that isn't listed, and on a listed file that is now clean but still listed, so the list only shrinks.
 - **`vercel.json`:** `{ "git": { "deploymentEnabled": { "claude/awesome-shtern-af3bba": false } } }`. Check that Vercel honours it on the first push. [go-ahead] to push.
+- **Done locally in DL-T7 (2026-12-31):** everything above, plus two more rules (`migrations`, `node-imports`). The push and the first GitHub run are still to come. Details are in `decisions/sde/data-layer.md`.
 
 ## B. Rules and data
 **DL-T8 Policy.**

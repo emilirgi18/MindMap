@@ -10,6 +10,14 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **No client component** imports `@/server/**`, except `import type`.
 - **Screens never spell a stored role or type.** "campaign", "DM", "dm only" and "player" must not appear in `src/app` or `src/components` copy. Words come only from `src/lib/labels.ts`.
 - **Every file under `src/server/`** starts with `import 'server-only'`, except pure type files.
+- **Also checked** (DL-T7):
+  - **Migrations** import only `kysely`, `kysely/migration` and their own folder, which is why they skip `server-only`.
+  - **In `scripts/` and `src/server/db/`,** value imports carry their extension and never use `@/`, because Node runs them.
+- **How the check reads these rules** (DL-T7):
+  - The Supabase wrapper in `src/lib/supabase/` counts as `@supabase/*`.
+  - Relative paths count the same as `@/` ones.
+  - Test code (`*.test.*`, `testing.*`, `testing/`) is exempt.
+  - Today's offenders are listed in `scripts/boundary-allowlist.json`. The list only shrinks.
 
 ## Writes and transactions
 - **Every write** runs through `writeWorkspace(db, user, workspaceId, fn)` or a service, and so inside `db.transaction().execute(...)`. Nothing writes outside a transaction.

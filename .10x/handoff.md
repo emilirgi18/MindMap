@@ -1,6 +1,23 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T6, 2026-12-31) → **To:** DevOps/SDE, DL-T7 (CI and safety)
+**From:** SDE/DevOps (`data-layer` DL-T7, 2026-12-31) → **To:** the user (push go-ahead), then SDE, DL-T8 (policy)
+
+- **DL-T7 done locally** (`decisions/sde/data-layer.md`, `decisions/devops/ci.md`):
+  - **CI services:** CI starts Postgres 17 and MySQL 8.4 and runs every contract test on them too.
+  - **`npm run check:boundaries`:** enforces seven import rules against `scripts/boundary-allowlist.json`, which may only shrink.
+  - **`vercel.json`:** turns off Vercel deployments for this branch.
+- **Next, with a go-ahead:**
+  - **Push** `claude/awesome-shtern-af3bba`, the branch's first push.
+  - **Check the first CI run.** It is the first time the tests meet real Postgres 17 and MySQL 8.4, so MySQL failures are possible.
+  - **Check Vercel.** It should build no preview for the branch.
+- **Then DL-T8:**
+  - `src/lib/data/roles.ts`.
+  - `src/server/policy/can.ts`.
+  - The matrix test.
+  - Taking the two policy modules off the `db` list is for DL-T9, when their queries move into scopes.
+- **Nothing live changed.**
+
+## Earlier: DL-T6 (2026-12-31)
 
 - **DL-T6 done** (`decisions/sde/data-layer.md`):
   - **The command:**
@@ -12,12 +29,6 @@
   - **What it writes:** every role, two shared workspaces with something of everything in them, and a personal workspace each.
   - **Safety:** it refuses anything but a SQLite file under the git-ignored `.local/`, so a `.env.local` pointing at live is refused.
   - **New rule:** in a multi-row insert, every row names the same columns, because SQLite fills a missing one with NULL.
-- **DL-T7 next:**
-  - Postgres 17 and MySQL 8.4 service containers, so the harness runs all four engines. The MySQL DDL has only been checked in compiled form so far.
-  - The boundary check as a ratchet.
-  - `vercel.json` stops Vercel deploying this branch.
-  - **[go-ahead]** before pushing the branch.
-- **Nothing live changed.**
 
 ## Earlier: DL-T5 (2026-12-31)
 
