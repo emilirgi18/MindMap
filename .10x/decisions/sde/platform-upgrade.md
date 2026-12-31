@@ -124,3 +124,18 @@
   - In the test workspace: made a folder, renamed it "Archive", moved Weekly plan into it, deleted the folder (Weekly plan came back at the top level), then moved Weekly plan to the top level. The database shows its `folder_id` null again. The deleted folder stays as a soft-deleted row, like every deleted folder.
   - Search "read" finds Reading list; Escape brings the tree back. Keyboard only: Tab into the tree, Home, Right opens Research, Down, Enter opens Reading list.
   - 390×844: the drawer shows the tree with the menu buttons visible; a tapped note opens and closes the drawer; no document scroll. No console errors.
+
+### R2-T4 tree moves (2026-12-31)
+- **Moving is the row menu's "Move to", for notes and folders.** Folders now have it too. It leaves out the folder itself and every folder inside it. All folders are listed by their path ("Research / Books"), sorted so nested folders sit under their parents. Where the row is now is disabled. It works the same with mouse, keyboard and touch.
+- **Deviation from the plan: no dragging, the user's choice (2026-12-31, "Move to only, for now").** I tried the kit's Tree drag (`onReorder` + `allowsDropInto`). Dropping into folders worked, by mouse handle and by React Aria's keyboard drag, which also leaves out the dragged folder's own subfolders as targets. Two costs made us leave it off:
+  - It puts a 28px grip on every row, which cuts names short in the 256px sidebar ("Readi…").
+  - A click on a grip opens a menu with "Move up" and "Move down", which do nothing here: no order is stored among siblings.
+  - The kit (`@emilirgi/ui` 1.0.0) has no option for either. Drag can come back when the kit gets a mode that only moves rows between levels: no up/down/top/bottom in the grip menu, and ideally the grip only on hover or focus. The old tree's native drag does not carry over, because the kit's Tree owns its drag-and-drop hooks.
+- **Moves show at once:** `useOptimistic` over the folders and notes. A move draws immediately and holds until the server action's answer brings the new tree (the action revalidates the layout), or undoes itself if the action fails, with a toast. The folder a row moved into opens.
+- **`src/lib/folderNesting.ts`** (`wouldNestInItself`, 3 tests) is shared by the menu and the server. `setFolderParent` now reads the workspace's folders and refuses a move into the folder itself or one inside it ("A folder can't go inside itself or a folder inside it"). Another tab or person may have moved folders since the menu was drawn. A race between two such moves at the same instant is still possible, and the tree below handles the result.
+- **Folders stored in a loop** (each inside the other) used to vanish from the sidebar with everything in them. `buildNoteTree` now draws the first of them at the top level, so "Move to → Top level" can untangle them.
+- Checks: 156 tests (was 153), type check, clean build, contrast passes, one `react-aria-components`, no palette classes, hex, uppercase, italic or `transition-all` in the changed files. Production build in the pane, test workspace only:
+  - With the kit drag on, before the decision: a keyboard drop of Weekly plan on Research moved it, shown at once and kept after the server answered.
+  - With drag off: no grips, full names.
+  - A new folder moved into Research by its menu with the keyboard. Research's own "Move to" offered only Top level, disabled. Weekly plan's menu listed "Research / New folder".
+  - Afterwards I moved Weekly plan back to the top level (the database shows `folder_id` null) and deleted the test folder (a soft-deleted row, like every deleted folder). No console errors.

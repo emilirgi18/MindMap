@@ -1,15 +1,14 @@
 # Handoff
 
-**From:** SDE (R2-T3 notes tree, 2026-12-31) → **To:** SDE (R2-T4 tree moves)
+**From:** SDE (R2-T4 tree moves, 2026-12-31) → **To:** SDE (R2-T5 command palette)
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 notes tree part 1. Details: `decisions/sde/platform-upgrade.md`.
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree. Details: `decisions/sde/platform-upgrade.md`.
 - **To raise at the pilot (T8):** the places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
-- **State between tasks:** the shell and the notes tree are on the kit. Notes move with the row menu's "Move to"; folders can't be moved into other folders until R2-T4 (the old tree dragged both). The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. The v3 palette block stays until T16.
-- **Next, R2-T4 tree moves:** dragging and keyboard moves on the kit's `Tree` (`onReorder`/`allowsDropInto`, `moveTreeItems`) in `src/components/notes/NotesTree.tsx`. A drop on a folder calls `setNoteFolder` or `setFolderParent`; a drop between rows changes only the parent, as no sibling order is stored. Refuse a folder dropped into itself or its descendants. Approach: `decisions/senior-engineer/platform-upgrade.md`.
-- **R2-T5 note:** under 640px the header has an empty 12px search row until the palette fills it; the tree's search field goes into the palette then.
+- **State between tasks:** the shell and the notes tree are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why, and what the kit would need to bring drag back). The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. The v3 palette block stays until T16.
+- **Next, R2-T5 command palette:** the kit's CommandPalette, opened with ⌘K/Ctrl+K and from the header's search row on phones (empty 12px row under 640px today). Data from what the layout already loads (titles and tags); `router.push` to open. Then the tree's search field (`NotesTree`) goes away. `searchNotes` in `src/components/notes/noteTree.ts` can serve it. Approach: `decisions/senior-engineer/platform-upgrade.md`.
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
-- CI: the CI session pushed `.github/workflows/ci.yml` to `main` (`86d8d14`), after this branch's base. Merge `main` into this branch before T17; its `.10x/status.md` change may conflict with this branch's, keep both.
+- CI: the CI session pushed `.github/workflows/ci.yml` to `main` (`86d8d14`), after this branch's base. CI passed on `main` (run 52899557781). The CI branch `claude/quizzical-panini-61327f` has one more commit, `ed3c9c1` (its production check in `decisions/devops/ci.md`), not pushed: bring it along at the next merge into `main`. Merge `main` into this branch before T17; its `.10x/status.md` change may conflict with this branch's, keep both.
 
 ## Earlier: release 1 and follow-ups live (2026-12-31)
 
