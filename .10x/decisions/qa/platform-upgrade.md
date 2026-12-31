@@ -1,0 +1,17 @@
+# QA: platform-upgrade (2026-12-31)
+
+## Screenshot baseline (R1-T1, done 2026-12-31, on Next 14.2 / React 18 / Tailwind 3.4)
+- Taken in the browser pane against the local dev server and the live database, at 1440×900 and 390×844.
+- Screens (12): login, pending, invite (bad token), note, note with the 2D linked graph, board, timeline, graph page (3D), members, admin users, admin workspaces, admin invites. Phone width: the same minus the linked graph.
+- Images stay out of the repository (the admin screens show members' names and emails). Their paths are listed in the session scratchpad, `baseline-r1.md`.
+- **Test workspace:** "Test fixtures (delete later)" (`c6c70775-f682-4997-812d-e3d9c6a879ad`), a shared workspace owned by the pane's test account, created through the app with the user's approval:
+  - Weekly plan: heading, bullet list, tags planning and work, board column To do, on the timeline
+  - Reading list: in folder Research, numbered list and quote, linked to Weekly plan, tag books, board column Doing, on the timeline
+  - Ideas: DM-only
+  - Keep it for the release 2 comparisons; the user can delete it afterwards (admin workspaces page).
+- `ADMIN_USER_ID` in `.env.local` is set to the pane's test account (user-approved) so the admin pages open locally. Production keeps its own value.
+
+## Found on the current code (not release 1 changes; release 2 fixes them)
+- At phone width every workspace screen is squeezed beside a fixed sidebar (the editor shows one letter per line), and the pending page's message is crushed the same way.
+- Admin tables are cut off on the right at phone width.
+- The 3D graph's legend and hint overlap the canvas edge at phone width.

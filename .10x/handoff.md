@@ -7,7 +7,7 @@
 - Strategy: `decisions/cto/platform-upgrade.md` (verdict, options, added and removed packages), `decisions/product-manager/platform-upgrade.md` (stories, success criteria).
 - Design: ADR-004 (`.10x/adrs/004-platform-upgrade-and-kit-ui.md`, proposed), `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`.
 - ADR-004 accepted (2026-12-31). Plan: `decisions/engineering-manager/platform-upgrade.md`. Approach and tricky parts per task: `decisions/senior-engineer/platform-upgrade.md`.
-- Next: R1-T1, the screenshot baseline on the current code, then R1-T2 (Next 15 and React 19). Release 1 must look identical; dev is prod, so test only with throwaway notes.
+- R1-T1 done: baseline and test workspace in `decisions/qa/platform-upgrade.md`. Next: R1-T2 (Next 15 and React 19). Release 1 must look identical; dev is prod, so test only with throwaway notes.
 
 ## Earlier: `yjs-sync` delivered (2026-12-30)
 
