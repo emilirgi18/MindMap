@@ -1,25 +1,43 @@
 # Handoff
 
-**From:** CTO + PM (`data-layer` phase 1, 2026-12-31) → **To:** Architect + Staff Engineer (phase 2: ADR-008, `decisions/architect/data-layer.md`, `decisions/staff-engineer/data-layer.md`)
+**From:** Architect + Staff Engineer (`data-layer` phase 2, 2026-12-31) → **To:** Engineering Manager + Senior Engineer (phase 3, planning)
 
-- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`, approved by the user on 2026-12-31 ("Spec approved"). §1 lists the decisions, and §16 lists what design and planning settle.
-- **Phase 1:**
-  - `decisions/cto/data-layer.md`: verdict build now, in one release, with the brainstorming choices and their accepted costs in one table.
-  - `decisions/product-manager/data-layer.md`: stories and visible changes. It adds one requirement to spec §7 (marked there): **viewers get a read-only interface**, with no write controls anywhere.
-- **For the ADR (phase 2):**
-  - Record the decisions: the data layer with scoped repositories, Better Auth on `profiles`, revision polling, and the two migration histories.
-  - Record the Realtime token design (spec §6) with its fallbacks.
-  - Pick the JWT signer (`jose` or Node `crypto`).
-  - Define the module boundaries the CI check enforces (spec §3).
-- **For planning (phase 3):**
-  - The Realtime token spike comes first. If Realtime refuses a server-signed token, stop and choose a fallback with the user.
-  - Then the GET route list, Better Auth's column mapping from `npx auth generate` (1.7.x), and the claim format.
-- **Branch:** `claude/awesome-shtern-af3bba`, fast-forwarded onto `c609f59` (release 2 delivery notes), so it carries those notes to `main` with the next merge. Not pushed.
+- **ADR-008** (`.10x/adrs/008-portable-data-layer-and-better-auth.md`) is **proposed**. The user still has to accept it, and no code is written before they do.
+- **Design:**
+  - `decisions/architect/data-layer.md`: components, the interfaces (AuthPort, policy actions, `openWorkspace`, `writeWorkspace`, `openSite`, repositories, services, StoragePort, Realtime tokens, revision), data flow and failure modes.
+  - `decisions/staff-engineer/data-layer.md`: the standards every task follows.
+- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md` (approved). Product: `decisions/product-manager/data-layer.md`, including the viewer's read-only interface.
+- **For planning:**
+  1. **Task 1 is the Realtime spike.**
+     - A server-signed HS256 token (`jose`, `SUPABASE_JWT_SECRET`) joins a private `collab:` channel.
+     - A token without the topic is refused.
+     - Check whether supabase-js's `accessToken` option is re-read on reconnect.
+     - It needs the user to add `SUPABASE_JWT_SECRET` to `.env.local`, and a go-ahead for test policies on `realtime.messages`.
+     - If it fails, stop and choose a fallback with the user (ADR-008 risks).
+  2. Better Auth 1.7: confirm the Kysely adapter call (`kyselyAdapter(db, { type })` or the `database` option) and take the schema from `npx auth generate`.
+  3. Build order:
+     - `db` helpers and the MySQL dialect
+     - migrations (baseline, expand, switch)
+     - the policy matrix
+     - scopes and repositories
+     - services
+     - auth
+     - StoragePort and tokens
+     - routes and actions
+     - client views (revision polling, the viewer's read-only interface)
+     - CI (Postgres and MySQL, boundary check)
+     - scripts (drift check, export, import, per-user check, rehearsal)
+     - verify
+     - cut-over.
+  4. Every step that touches the live database or production needs the user's go-ahead at that moment: the spike's policies, the drift fix, the baseline record, expand, the import, the switch, the merge and push, and the clean-up.
+- **Branch:** `claude/awesome-shtern-af3bba`. It carries the release 2 delivery notes (`c609f59`). Not pushed.
 - **Facts found:**
-  - The project's anon key is a legacy JWT, so a legacy JWT secret exists to sign Realtime tokens.
-  - Docker, the Supabase CLI, `pg_dump` and `psql` aren't installed on this machine. The drift check and the rehearsal use read-only introspection and PGlite.
-  - The migration files leave 39 RLS policies, 13 functions and 6 triggers.
-- **Nothing has touched the live database or production** in phases 0 and 1.
+  - The anon key is a legacy JWT.
+  - There's no Docker, `pg_dump` or `psql` on this machine.
+  - Node 22.23 strips TypeScript types, so scripts can be `.ts`.
+  - `jose`, `uuid`, `mysql2`, `better-auth` and PGlite aren't installed yet.
+  - MySQL counts changed rows unless `FOUND_ROWS` is set.
+- **Nothing has touched the live database or production** in phases 0 to 2.
 
 ## Earlier: platform-upgrade delivered (DevOps, R2-T18, 2026-12-31)
 

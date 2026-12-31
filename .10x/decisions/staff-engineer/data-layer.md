@@ -1,0 +1,90 @@
+# Staff Engineer: data-layer (2026-12-31)
+ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conventions in [yjs-sync](yjs-sync.md)
+
+## Boundaries (enforced in CI by `scripts/check-boundaries.mjs`)
+- **`@supabase/*`** may be imported only in `src/server/adapters/supabase/**` and `src/lib/collab/transport.supabase.ts`.
+- **`getDb`** and `@/server/db` (other than `import type`) may be imported only by:
+  - `src/server/{repos,services,docs,auth,events}/**`
+  - `src/server/db/**`
+  - scripts.
+- **No client component** imports `@/server/**`, except `import type`.
+- **Screens never spell a stored role or type.** "campaign", "DM", "dm only" and "player" must not appear in `src/app` or `src/components` copy. Words come only from `src/lib/labels.ts`.
+- **Every file under `src/server/`** starts with `import 'server-only'`, except pure type files.
+
+## Writes and transactions
+- **Every write** runs through `writeWorkspace(db, user, workspaceId, fn)` or a service, and so inside `db.transaction().execute(...)`. Nothing writes outside a transaction.
+- **Repositories** take an `Executor`, which is `Kysely<Database> | Transaction<Database>`, and never open their own transactions.
+- **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
+  - The `mysql2` pool sets the `FOUND_ROWS` client flag.
+  - A contract test updates a row to its own values and expects 1 on all three engines.
+- **No `RETURNING`.** Ids are generated in the app (`newId()`, UUIDv7), so after an insert the code already knows the id.
+
+## Portable SQL helpers (`src/server/db/values.ts`, `sql.ts`)
+- **Booleans:** `toDbBool` and `fromDbBool` (exist).
+- **Times:**
+  - `toDbTime(date)` and `fromDbTime(value)`. Repositories return ISO 8601 strings in UTC.
+  - `mysql2` uses `timezone: 'Z'`. SQLite stores ISO strings ending in `Z`, so text order is time order.
+- **Ids:** `newId()` from `uuid` v7. Existing v4 ids stay.
+- **Unique pairs** (tags, links): `insertIgnore(executor, table, values, conflictColumns)` uses `onConflict(...).doNothing()` on Postgres and SQLite, and `INSERT IGNORE` on MySQL. `upsert(...)` uses `onConflict(...).doUpdateSet` or `onDuplicateKeyUpdate`.
+- **Search:** `lower(col) LIKE lower(?) ESCAPE '\'`, with `escapeLike()` applied to user input.
+- **Trees:** `WITH RECURSIVE` through Kysely's `withRecursive`.
+- **Dialect branches** live only in `src/server/db/`. Repositories and services stay dialect-free.
+- **Column types:**
+  - Indexed or unique text uses `varchar(n)` on MySQL (tag names 100, tokens 64, emails 320).
+  - `body` and `yjs_state` use `longtext` on MySQL.
+- **Names:** snake_case columns everywhere, Better Auth's tables included (through its field mapping).
+- **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints.
+
+## Errors and responses (`src/server/errors.ts`)
+- **Typed errors:** `Unauthorized`, `NotFound`, `Forbidden`, `Conflict`, `BadRequest`.
+- **Mappings:**
+  - `toActionResult(fn)` turns them into `{ error }` with a short user-facing message.
+  - `toRouteResponse(fn)` turns them into 401, 404 (`Forbidden` too), 409 or 400.
+- **Unexpected errors** are logged with a tag (`[data-layer]`, `[auth]`, `[storage]`, `[realtime]`) and answered generically.
+- **Never send** a database error message, a token or note content to the client or into the logs. Today's actions return `err.message`, and that stops.
+
+## Server actions and routes
+- **Server actions** are public endpoints.
+  - Each one validates every argument by hand: `parseId` (UUID shape), `parseName(value, max)`, `parseRole`, `parsePosition`. There's no schema library.
+  - Each one returns `{ error?: string }`, plus data where needed.
+  - Keep `revalidatePath` where the acting tab shows server-rendered data, as today.
+- **GET routes** answer JSON with `Cache-Control: no-store` and `{ error }` on failure. They never accept writes. Paths are `/api/w/[workspaceId]/<view>`.
+- **Client data access** lives in `src/lib/data/`: `fetchJson`, `useWorkspaceRevision` and `notifyWorkspaceChanged`. Components never build fetch calls by hand, and never import supabase-js.
+
+## Better Auth
+- **Pin `better-auth`** to `~1.7.x`. Take its schema from `npx auth generate` and copy it into a Kysely migration, rather than running Better Auth's own migrate on the live database.
+- **One instance** in `src/server/auth/betterAuth.ts`, with:
+  - Google only
+  - `user.modelName: 'profiles'` and the field map
+  - `approved` with `input: false`
+  - UUIDv7 `generateId`
+  - a 5-minute cookie cache
+  - `trustedOrigins` set to `BETTER_AUTH_URL`.
+- **Tests** prove that sign-up and `update-user` ignore `approved`.
+
+## Migrations and scripts
+- **Kysely migrations:**
+  - Files are named `src/server/db/migrations/NNNN_snake_case.ts` and export `up`, plus `down` where reversing is safe.
+  - They import only `kysely` and `./_types.ts` (the per-dialect column types), never app code, so they never change after they ship.
+  - A static `index.ts` lists them in order.
+- **Supabase-only SQL** stays in `supabase/migrations/` with the existing numbering (`000015_…`). The switch's reverse is a reviewed file, `supabase/rollback/data_layer_reverse_switch.sql`, rehearsed on PGlite.
+- **Scripts:**
+  - They live in `scripts/*.ts` and run with Node's type stripping (`node scripts/x.ts`, Node ≥ 22.18). They use relative imports only.
+  - A script that touches the live database is read-only or a dry run by default. It changes data only with `--apply`, and prints what it will do first.
+- **`npm run db:migrate`** prints pending migrations. `npm run db:migrate -- --apply` runs them. It is never part of a build or deploy.
+
+## Tests
+- **Unit and contract tests** sit next to the code (`*.test.ts`). Contract suites are named `*.contract.test.ts` and run once per engine. The engines:
+  - SQLite in memory always.
+  - Postgres when `TEST_POSTGRES_URL` is set.
+  - MySQL when `TEST_MYSQL_URL` is set.
+- **Contract suites build their schema** by running the real migrations, so migrations are tested on every engine. `createTestSchema` (ADR-003) is retired.
+- **The rule matrix** (`src/server/policy/matrix.test.ts`) is table-driven. Each row is an action, a role, a resource and an expected verdict. It covers owner, admin, editor, viewer, a non-member, an unapproved user and the site admin.
+- **CI** (`.github/workflows/ci.yml`) adds Postgres 17 and MySQL 8.4 service containers and the boundary check. It doesn't gate Vercel (`decisions/devops/ci.md`).
+
+## Configuration and dependencies
+- **New server-only variables**, documented in `.env.local.example`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_JWT_SECRET`. `DATABASE_DIALECT` gains `mysql`.
+- **Browser variables:** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` stay, for the Realtime client only.
+- **Added:** `better-auth`, `jose`, `uuid` and `mysql2`, plus `@electric-sql/pglite` for development. `mysql2` joins `serverExternalPackages`.
+- **Removed after the switch:** `@supabase/ssr`, `src/lib/supabase/*`, `src/lib/database.types.ts`, `npm run types`, `src/lib/workspaceSync.ts`, and the broadcast parts of `src/lib/boardSync.ts`.
+- **After the clean-up migration,** `labels.ts` drops the `dm`, `player` and `campaign` aliases.
