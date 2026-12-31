@@ -1,0 +1,58 @@
+# Runs the project's checks on every push to any branch, `main` included.
+# Changes are merged straight into `main` without pull requests, and a push
+# to `main` deploys production through Vercel, which builds but does not run
+# the tests. See .10x/decisions/devops/ci.md.
+#
+# No secrets: the tests use in-memory SQLite, and the build gets obviously fake
+# Supabase values. Never add real keys, DATABASE_URL or anything from
+# .env.local here or in the repository's secrets: the live database is also
+# the development database.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to the same branch replaces an older run, except on `main`,
+  # where every deployed commit gets its own result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    name: Test, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run typecheck
+
+      - name: next build
+        run: npx next build
+        env:
+          # Placeholders, not secrets. The build passes without them today;
+          # they keep it from failing when a prerendered page creates a
+          # Supabase client, which throws if these are unset. `.invalid` is a
+          # reserved domain that never resolves, so nothing can reach a real
+          # project.
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key-not-a-secret
