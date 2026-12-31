@@ -104,3 +104,23 @@
   - Folding survives a reload (64px). Graph and Board pages fill the frame (graph canvas 1174×792 under its toolbar); no document scroll; the current place is marked.
   - 820×1000: fixed strip, menu button. 390×844: drawer opens, a note tapped in it opens and closes the drawer.
   - First Tab reaches "Skip to content" with a visible ring. No console errors.
+
+### R2-T3 notes tree, part 1 (2026-12-31)
+- **New, in `src/components/notes/`:**
+  - `NotesTree` (client) replaces `sidebar/NoteTree.tsx` (deleted) inside `WorkspaceSidebar`'s `nav-strip:hidden` wrapper. The kit's `Tree` without its box, with `selectionMode="single"`: the selection follows the address, a note row opens the note, a folder row folds or unfolds it, and the arrow keys, Home/End and typeahead come from React Aria.
+  - `noteTree.ts` (8 tests): `buildNoteTree` (folders, then notes, at each level; today's sort kept, notes by last change and folders by creation), `searchNotes` (title or tags, matched tags returned), `folderPath` ("Research / Books") and the `folder:`/`note:` keys.
+  - `TreeDialogs.tsx`: `RenameFolderDialog` (Save only for a new, non-empty name) and `ConfirmDeleteDialog` (an alert dialog, focus on Cancel; it says that a folder's contents move to the top level, or that a note leaves for everyone without undo).
+- **Rows:** folders start open, as before, and so does each new one; the folder icon opens with it. Restricted notes carry the lock icon and ", restricted" for screen readers, for owners and admins only. Each row has a "More for {name}" button, shown on hover, keyboard focus, the selected row and while open, and always on touch screens.
+  - Note menu: Move to (Top level and every folder by its path; where the note is now is disabled), Delete.
+  - Folder menu: New note here, New folder inside (opens the parent), Rename, Delete.
+- **Header:** a visible "Notes" heading (its id from `useId`, as the drawer draws the sidebar twice) with Refresh, New folder and New note. The search stays as a kit `SearchField` until the command palette (R2-T5); results are a flat list with the matched tags as each row's description.
+- **Deviations from the old tree:**
+  - Rename and delete go through dialogs instead of the inline name field and inline confirm. Errors show as toasts; before, most were dropped.
+  - Notes whose folder was deleted show at the top level. Before, they vanished from the sidebar, because the deleted folder is hidden by RLS while the notes keep its `folder_id`. "Move to → Top level" then clears it.
+  - Inside a folder, subfolders now come before notes (before, notes came first).
+- **Gap until R2-T4:** the old tree moved notes and folders by dragging. Notes can move with "Move to" now; folders can't be moved into another folder until R2-T4 brings dragging and keyboard moves back. The branch doesn't ship before T18.
+- Checks: 153 tests (was 145), type check, clean build, contrast passes, one `react-aria-components`, no palette classes, hex, uppercase, italic or `transition-all` in the new files. Production build in the pane, test workspace only:
+  - 1440×900: a note opens from its row and the selection moves; a folder row folds without leaving the page; a row menu opens without changing the selection.
+  - In the test workspace: made a folder, renamed it "Archive", moved Weekly plan into it, deleted the folder (Weekly plan came back at the top level), then moved Weekly plan to the top level. The database shows its `folder_id` null again. The deleted folder stays as a soft-deleted row, like every deleted folder.
+  - Search "read" finds Reading list; Escape brings the tree back. Keyboard only: Tab into the tree, Home, Right opens Research, Down, Enter opens Reading list.
+  - 390×844: the drawer shows the tree with the menu buttons visible; a tapped note opens and closes the drawer; no document scroll. No console errors.
