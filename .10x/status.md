@@ -34,7 +34,7 @@ See `.10x/reviews/2026-11-24-discovery-review.md`.
 - ~~[HIGH] Yjs has no initial-sync handshake, so last-writer-wins snapshots can drop edits~~ fixed (ADR-003, `yjs-sync`, live)
 - [MED] Image URLs work without a session: the live `workspaces` bucket is public (confirmed 2026-12-31, security S-R1-1). Needs a private bucket and signed URLs
 - [MED] Leaving a page right after typing loses the edit if another tab saved in the meantime (yjs-sync, found in R1-T6; QA report finding 1)
-- [MED] Editor libraries carry 3 high advisories (`prosemirror-view` paste XSS, `markdown-it`, `linkify-it`), browser only; compatible fixes exist
+- ~~[MED] Editor libraries carry 3 high advisories (`prosemirror-view` paste XSS, `markdown-it`, `linkify-it`)~~ fixed on branch `editor-deps` (2026-12-31; not merged yet)
 - [MED] Live DB has drifted from migrations (see migration 000009 comment)
 - [MED] No CI: the 71 Vitest tests run only locally (`npm test`); Vercel builds but doesn't test
 
