@@ -1,13 +1,22 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T1, 2026-12-31) → **To:** SDE, DL-T2 (the Better Auth schema check)
+**From:** SDE (`data-layer` DL-T2, 2026-12-31) → **To:** SDE, DL-T3 (the db foundation)
+
+- **DL-T2 done** (`decisions/sde/data-layer.md`):
+  - `better-auth` 1.7.32 is installed, using the project's own Kysely. The adapter call is `database: { db, type }`.
+  - It has no `issuer` column: an account is identified by `(provider_id, account_id)`, with the Google `sub` as the account id.
+  - DL-T15 turns off implicit email linking, to keep the spec's "never by email".
+  - The column list and our type choices for `0002_expand` are in the SDE file.
+  - Live profiles are clean (counts only): no case or duplicate email problems, one Google identity each.
+- **DL-T3 next:** the db foundation (the MySQL dialect with `FOUND_ROWS`, the SQLite pragma, and the portable helpers). It touches nothing live.
+
+## Earlier: DL-T1 (2026-12-31)
 
 - **DL-T1 passed** (`decisions/sde/data-layer.md`):
   - Realtime accepts HS256 tokens signed with `SUPABASE_JWT_SECRET`, used as text.
   - Claim-based `realtime.messages` policies allow and refuse joins and sends as designed.
   - The temporary `spike:` policies were dropped and checked gone.
   - Use `realtime.setAuth()` before each join and on renewal, not supabase-js's `accessToken` option.
-- **DL-T2 next:** it installs `better-auth@~1.7`, the first package change on this branch.
 
 ## Earlier: planning (phase 3, 2026-12-31)
 

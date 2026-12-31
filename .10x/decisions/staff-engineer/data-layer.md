@@ -53,7 +53,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Client data access** lives in `src/lib/data/`: `fetchJson`, `useWorkspaceRevision` and `notifyWorkspaceChanged`. Components never build fetch calls by hand, and never import supabase-js.
 
 ## Better Auth
-- **Pin `better-auth`** to `~1.7.x`. Take its schema from `npx auth generate` and copy it into a Kysely migration, rather than running Better Auth's own migrate on the live database.
+- **Pin `better-auth`** to `~1.7.x`. Take its schema from its own generator and copy it into a Kysely migration, rather than running Better Auth's own migrate on the live database.
 - **One instance** in `src/server/auth/betterAuth.ts`, with:
   - Google only
   - `user.modelName: 'profiles'` and the field map

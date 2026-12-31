@@ -15,8 +15,9 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 **DL-T2 Better Auth schema.**
 - `npm i better-auth@~1.7`.
 - A config with `user.modelName: 'profiles'`, the field map, `approved` as an extra field, and snake_case fields for `session`, `account` and `verification`.
-- Run `npx auth generate` once per dialect, with a throwaway Kysely on SQLite or PGlite. Keep the SQL in the scratchpad.
-- Note the exact columns, including the 1.7 `issuer` on `account`, and confirm the adapter call (`kyselyAdapter(db, { type })` or `database: { db, type }`).
+- Generate the schema once per dialect from Better Auth's own planner, with a throwaway Kysely.
+- Note the exact columns, and confirm the adapter call.
+- **Done:** `database: { db, type }`, and there is no `issuer` column. The columns and the type choices are in `decisions/sde/data-layer.md`.
 
 **DL-T3 db foundation.**
 - **`src/server/db/index.ts`:**
@@ -47,7 +48,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 **DL-T5 Expand, switch and clean-up.**
 - **`0002_expand`:**
   - `profiles` gains `email_verified` (default `false`), `image` (nullable) and `updated_at` (with a Postgres default of `now()`), plus a unique index on `email`.
-  - The tables `session`, `account` and `verification`, from T2, with a unique `(provider_id, account_id)` plus `issuer` if 1.7 needs it.
+  - The tables `session`, `account` and `verification`, from T2, with a unique `(provider_id, account_id)`. Use the types listed under DL-T2 in `decisions/sde/data-layer.md`: `uuid` ids on Postgres, and `varchar(255)` for the indexed text on MySQL.
   - `workspaces.revision` (default 0), `invites.role` (default `editor`, with a CHECK), and `notes.restricted` (default `false`), with `update notes set restricted = dm_only`.
   - The role and type CHECKs are widened to allow both the old and new values.
 - **`000015` (Supabase), run in the same transaction:**
@@ -141,7 +142,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 ## C. Sign-in, storage and Realtime
 **DL-T15 Better Auth.**
 - **`src/server/auth/betterAuth.ts`:**
-  - `betterAuth({ database: <T2's adapter call with getDb()>, user: { modelName: 'profiles', fields, additionalFields: { approved: { type: 'boolean', defaultValue: false, input: false } } }, … })`
+  - `betterAuth({ database: { db: getDb(), type: dialect }, account: { accountLinking: { disableImplicitLinking: true } }, telemetry: { enabled: false }, user: { modelName: 'profiles', fields, additionalFields: { approved: { type: 'boolean', defaultValue: false, input: false } } }, … })`
   - `session.cookieCache` set to `{ enabled: true, maxAge: 300 }`
   - `socialProviders.google`
   - `advanced.database.generateId: () => newId()`

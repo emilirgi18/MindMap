@@ -110,8 +110,8 @@ Conventions:
   - The home page (`/`, where sign-in lands) also calls it when the user has no personal workspace, so a failed hook heals on the next visit. The call is idempotent.
 - **Existing users keep their ids:**
   - Their `profiles` rows already exist. The expand step adds the new columns, setting `email_verified = true` and taking `image` from the Google avatar in `auth.users`' metadata.
-  - A one-off import script, `scripts/import-supabase-accounts.ts`, writes one `account` row per Google identity in `auth.identities`: provider `google`, the Google subject id as the account id, and the issuer the 1.7 schema asks for. It can safely run more than once. It reports users without a Google identity (expected: none).
-  - Returning users are matched by their Google account id, never by email.
+  - A one-off import script, `scripts/import-supabase-accounts.ts`, writes one `account` row per Google identity in `auth.identities`: provider `google`, and the Google subject id as the account id. Better Auth 1.7.32 identifies an account by provider and account id; it has no issuer column (found in DL-T2). It can safely run more than once. It reports users without a Google identity (expected: none).
+  - Returning users are matched by their Google account id, never by email. Better Auth would otherwise link by a verified email, so its implicit linking is turned off (found in DL-T2).
   - So `ADMIN_USER_ID`, ownership and memberships don't change.
 - **Email:** Better Auth needs `profiles.email` to be unique. A read-only duplicate check runs before the expand step adds the unique index, and any duplicates are settled by hand with the user.
 - **Sessions:**
@@ -345,7 +345,7 @@ The portable SQL rules from parent spec §11 apply:
 7. **Polling cost and leak:**
    - Each visible tab makes 12 small requests a minute. That is small at today's size, and worth watching on Vercel's usage page.
    - The revision shows that something changed, even in a restricted note, but no content. This is accepted.
-8. **Better Auth versions:** 1.7's account identity (issuer plus account id) shapes the import. Pin 1.7.x, and take the schema from its own generator.
+8. **Better Auth versions:** 1.7's account identity (provider plus account id) shapes the import. Pin 1.7.x, and take the schema from its own generator.
 
 ## 16. For the design phase
 - ADR-008 records this design: the data layer, scoped repositories, Better Auth on `profiles`, polling, and two migration histories.

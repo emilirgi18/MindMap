@@ -42,3 +42,37 @@ create policy "spike: claim send" on realtime.messages for insert to authenticat
 - **For `000015`:** the same expressions, with `like 'collab:%'` in place of `like 'spike-%'`.
 
 **Effect on the plan:** the ADR-008 fallbacks aren't needed. DL-T2 can start.
+
+## DL-T2 Better Auth schema check: done (2026-12-31)
+- **Installed** `better-auth@~1.7.32`, which brings `@better-auth/kysely-adapter` 1.7.32. Both use the project's own `kysely` 0.29.10, with no second copy. This is the only package change.
+- **Adapter call:** `database: { db: <our Kysely>, type: 'postgres' | 'mysql' | 'sqlite' }`. `type` matches `DATABASE_DIALECT` one to one, and PGlite in tests counts as `postgres`. `casing` applies only to table names, so the columns are mapped through `fields`.
+- **How:** the schema came from Better Auth's own migration planner (`getMigrations` from `better-auth/db/migration`, which the `auth generate` CLI wraps), with the `profiles` mapping, on in-memory SQLite and on Postgres and MySQL compilers with no connection. The CLI is a separate npm package (`auth`), so this avoided installing it. It is a deviation from the plan's wording, with the same result.
+
+**What Better Auth expects** (field → column, after our map):
+
+| Table | Columns |
+|---|---|
+| `profiles` (user) | `id`, `full_name` (from `name`, required), `email` (required, unique), `email_verified` (required), `image`, `created_at`, `updated_at` (both required), `approved` (our extra field, required, default `false`, not writable by requests) |
+| `session` | `id`, `expires_at`, `token` (unique), `created_at`, `updated_at`, `ip_address`, `user_agent`, `user_id` → `profiles.id` on delete cascade (indexed) |
+| `account` | `id`, `account_id`, `provider_id`, `user_id` → `profiles.id` on delete cascade (indexed), `access_token`, `refresh_token`, `id_token`, `access_token_expires_at`, `refresh_token_expires_at`, `scope`, `password`, `created_at`, `updated_at` |
+| `verification` | `id`, `identifier` (indexed), `value`, `expires_at`, `created_at`, `updated_at` |
+
+**Findings that change the plan:**
+1. **No `issuer` column in 1.7.32.** The account identity is `(provider_id, account_id)`. Sign-in looks for that pair first, so the import writes `provider_id = 'google'` and `account_id` = the Google `sub` (Better Auth's Google provider uses `profile.sub`). The spec, the senior-engineer file and the plan said "issuer"; they're corrected.
+2. **Better Auth declares no unique `(provider_id, account_id)`.** `0002_expand` adds it, as planned, because the import's `insertIgnore` depends on it.
+3. **Email linking:** with no matching account row, Better Auth links by lowercased email when Google says the email is verified and the local profile has `email_verified`. The spec says returning users are matched "never by email", so DL-T15 sets `account.accountLinking.disableImplicitLinking: true`. A missing account row then fails sign-in instead of linking.
+4. **After-create hooks run once Better Auth's transaction commits** (`queueAfterTransactionHook`). So the "My Notes" hook can't deadlock SQLite, but the profile already exists if the hook fails. The idempotent heal at `/` (spec §5) covers that.
+
+5. **Telemetry** (`@better-auth/telemetry`) is off unless the config or `BETTER_AUTH_TELEMETRY` turns it on. DL-T15 sets `telemetry: { enabled: false }` so an environment variable can't turn it on.
+6. **Lockfile:** about 20 new packages, `jose` among them. 31 `"dev": true` flags were dropped because packages such as `zod` are now runtime dependencies too. DL-T18 adds `jose` as a direct dependency when it uses it.
+
+**Our migration keeps its own types where Better Auth's generator differs.** The adapter accepts these:
+- **Ids:** `uuid` on Postgres, because `profiles.id` is `uuid` on live and `session.user_id` and `account.user_id` must match it. `varchar(36)` on MySQL and `text` on SQLite.
+- **Times:** `timestamptz` on Postgres, `datetime(3)` in UTC on MySQL (Better Auth's generator uses `timestamp(3)`, which stops in 2038), and ISO text on SQLite. On SQLite Better Auth writes `toISOString()`, the same format as `toDbTime`.
+- **Booleans:** Better Auth writes 0/1 on SQLite and MySQL and `true`/`false` on Postgres, the same as `toDbBool` reads.
+- **Indexed text on MySQL:** `account_id`, `provider_id`, `token` and `identifier` are `varchar(255)`. Better Auth's generator makes `account_id` and `provider_id` `text`, which MySQL can't put in a unique index.
+- **`profiles.full_name` stays nullable,** as on live. Better Auth always writes a name, and live has none missing.
+
+**Read-only check of live** (counts only): 9 profiles, none with an uppercase email, no duplicate emails ignoring case, none without a name. 9 Google identities, one per profile, and no profile without one. The unique email index and the account import have nothing to settle.
+
+**Effect on the plan:** none on the order or size. DL-T3 is next.
