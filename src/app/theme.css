@@ -1,0 +1,60 @@
+/*
+  Parchment: MindMap's brand over the @emilirgi/ui role colours (platform-upgrade spec §5).
+  Light only for now: the root layout renders <html data-theme="light">.
+  Lines, quiet fills and shadows come from the ink colour, as the kit's own do.
+  Check it after any change: npm run contrast
+*/
+:root {
+  --color-bg: #f7f4ee;
+  --color-surface: #fdfbf7;
+  /* 3.5%, not the kit's 5%: on the warmer surface, 5% takes status text in a filled card under 4.5:1 */
+  --color-surface-2: rgb(31 27 22 / 0.035);
+  --color-ink: #1f1b16;
+  --color-muted: #5e554a;
+  --color-line: rgb(31 27 22 / 0.1);
+  --color-line-strong: rgb(31 27 22 / 0.5);
+  --color-action: #b4501c;
+  --color-action-ink: #ffffff;
+  --color-tile: #efe9de;
+  --color-tile-ink: #1f1b16;
+  --color-scrim: rgb(31 27 22 / 0.45);
+  --shadow-overlay: 0 12px 32px -8px rgb(31 27 22 / 0.18), 0 0 0 1px rgb(31 27 22 / 0.06);
+  --shadow-raised: 0 8px 24px -12px rgb(31 27 22 / 0.25);
+
+  /*
+    MindMap draws no kit charts. These five keep the kit's hues, 2 to 3% darker, so they hold
+    3:1 on the warmer ground and the contrast check stays a real gate if a chart is ever added.
+  */
+  --color-chart-2: #e46725;
+  --color-chart-3: #009f7d;
+  --color-chart-4: #c47c00;
+  --color-chart-5: #d46995;
+  --color-chart-muted: #818d9f;
+}
+
+/*
+  Never rendered today. The rules above are unlayered, so without this block they would also
+  replace the kit's dark values: this puts the kit's own dark theme back for everything above.
+*/
+.dark,
+[data-theme='dark'] {
+  --color-bg: #202023;
+  --color-surface: #2a2a2e;
+  --color-surface-2: rgb(244 244 245 / 0.07);
+  --color-ink: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-line: rgb(244 244 245 / 0.14);
+  --color-line-strong: rgb(244 244 245 / 0.4);
+  --color-action: #f97316;
+  --color-action-ink: #202023;
+  --color-tile: #f4f4f5;
+  --color-tile-ink: #202023;
+  --color-scrim: rgb(11 11 12 / 0.6);
+  --shadow-overlay: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(244 244 245 / 0.08);
+  --shadow-raised: 0 12px 28px -12px rgb(0 0 0 / 0.7);
+  --color-chart-2: #e76624;
+  --color-chart-3: #00a888;
+  --color-chart-4: #d28e05;
+  --color-chart-5: #e24d8b;
+  --color-chart-muted: #75757b;
+}

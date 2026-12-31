@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import Sidebar from '@/components/sidebar/Sidebar'
-import TopBar from '@/components/sidebar/TopBar'
-import { RouterProgress } from '@/components/RouterProgress'
+import { WorkspaceShell } from '@/components/shell/WorkspaceShell'
+import { WorkspaceSidebar } from '@/components/shell/WorkspaceSidebar'
+import { WorkspacePalette } from '@/components/shell/WorkspacePalette'
+import { SIDEBAR_COOKIE } from '@/components/shell/sidebarCookie'
 import type { WorkspaceWithRole, NoteListItem, FolderItem, UserProfile } from '@/lib/types'
 
 export default async function WorkspaceLayout(props: {
@@ -43,7 +45,7 @@ export default async function WorkspaceLayout(props: {
   // every workspace page.
   if (!profileRes.data?.approved) redirect('/pending')
 
-  // Fetch tags for all notes in this workspace (used for tag-based search)
+  // Tags for the workspace's notes, which the search palette matches too
   const allNoteIds = (notesRes.data ?? []).map((n) => n.id)
   const tagsRes = allNoteIds.length > 0
     ? await supabase.from('tags').select('note_id, name').in('note_id', allNoteIds)
@@ -100,29 +102,33 @@ export default async function WorkspaceLayout(props: {
     email: user.email ?? '',
   }
 
-  const isAdmin = !!process.env.ADMIN_USER_ID && user.id === process.env.ADMIN_USER_ID
+  const isSiteAdmin = !!process.env.ADMIN_USER_ID && user.id === process.env.ADMIN_USER_ID
+  const sidebarFolded = (await cookies()).get(SIDEBAR_COOKIE)?.value === 'folded'
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#0f1117]">
-      <RouterProgress />
-      <TopBar
-        workspaces={workspaces}
-        currentWorkspaceId={workspaceId}
-        currentRole={current.role}
-        profile={profile}
-        isAdmin={isAdmin}
-      />
-      <div className="flex-1 min-w-0 flex overflow-hidden">
-        <Sidebar
+    <WorkspaceShell
+      profile={profile}
+      isSiteAdmin={isSiteAdmin}
+      sidebarFolded={sidebarFolded}
+      search={
+        <WorkspacePalette
           notes={notes}
-          folders={folders}
-          workspaceId={workspaceId}
+          workspaces={workspaces}
+          currentWorkspaceId={workspaceId}
           currentRole={current.role}
         />
-        <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
-          {children}
-        </main>
-      </div>
-    </div>
+      }
+      nav={
+        <WorkspaceSidebar
+          workspaces={workspaces}
+          currentWorkspaceId={workspaceId}
+          currentRole={current.role}
+          notes={notes}
+          folders={folders}
+        />
+      }
+    >
+      {children}
+    </WorkspaceShell>
   )
 }

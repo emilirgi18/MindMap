@@ -4,17 +4,17 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
+import { readRoleColor } from '@/lib/roleColors'
 import { freshChannelName, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NodeObject, LinkObject } from 'react-force-graph-3d'
 
 const ForceGraph3D = dynamic(() => import('react-force-graph-3d'), {
   ssr: false,
-  loading: () => (
-    <div className="flex items-center justify-center h-full text-slate-500 text-sm">
-      Loading graph…
-    </div>
-  ),
+  loading: () => <p className="grid h-full place-items-center text-small text-muted">Drawing the graph</p>,
 })
+
+/** Ink lines and rust dots, as the note's linked graph draws them; read from the theme on mount. */
+type GraphColors = { line: string; dot: string }
 
 // -----------------------------------------------------------------------
 // Types
@@ -44,16 +44,23 @@ type LinkRow  = { source_id: string; target_id: string }
 export interface FolderLegendItem {
   id: string
   name: string
-  color: string
   depth: number
+}
+
+export interface GraphCounts {
+  notes: number
+  links: number
 }
 
 interface Props {
   initialNodes: GraphNode[]
   initialLinks: GraphLink[]
   workspaceId: string
-  folderColors: Record<string, string>
+  /** The most notes drawn, the latest edited first, as the page loads them. */
+  nodeLimit: number
   hiddenFolderIds: Set<string>
+  /** Told whenever the notes or links drawn change in number. */
+  onCountsChange?: (counts: GraphCounts) => void
 }
 
 // -----------------------------------------------------------------------
@@ -61,13 +68,22 @@ interface Props {
 // -----------------------------------------------------------------------
 
 export default function GraphView({
-  initialNodes, initialLinks, workspaceId, folderColors, hiddenFolderIds,
+  initialNodes, initialLinks, workspaceId, nodeLimit, hiddenFolderIds, onCountsChange,
 }: Props) {
   const router = useRouter()
   const containerRef = useRef<HTMLDivElement>(null)
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
   const [nodes, setNodes] = useState<GraphNode[]>(initialNodes)
   const [links, setLinks] = useState<GraphLink[]>(initialLinks)
+  const [colors, setColors] = useState<GraphColors | null>(null)
+
+  useEffect(() => {
+    setColors({ line: readRoleColor('line-strong'), dot: readRoleColor('action') })
+  }, [])
+
+  useEffect(() => {
+    onCountsChange?.({ notes: nodes.length, links: links.length })
+  }, [nodes.length, links.length, onCountsChange])
 
   const fetchGraph = useCallback(async () => {
     const supabase = createClient()
@@ -76,7 +92,9 @@ export default function GraphView({
         .from('notes')
         .select('id, title, dm_only, folder_id')
         .eq('workspace_id', workspaceId)
-        .is('deleted_at', null),
+        .is('deleted_at', null)
+        .order('updated_at', { ascending: false })
+        .limit(nodeLimit),
       supabase.from('note_links').select('source_id, target_id'),
     ])
     if (!notesData) return
@@ -97,19 +115,17 @@ export default function GraphView({
       val: Math.max(1, connectionCount.get(n.id) ?? 1),
     })))
     setLinks(linkRows.map((l) => ({ source: l.source_id, target: l.target_id })))
-  }, [workspaceId])
+  }, [workspaceId, nodeLimit])
 
+  // The canvas follows its box, which changes with the window and the sidebar.
   useEffect(() => {
-    function update() {
-      if (!containerRef.current) return
-      setDimensions({
-        width: containerRef.current.clientWidth,
-        height: containerRef.current.clientHeight,
-      })
-    }
+    const el = containerRef.current
+    if (!el) return
+    const update = () => setDimensions({ width: el.clientWidth, height: el.clientHeight })
     update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -210,14 +226,6 @@ export default function GraphView({
     [router, workspaceId]
   )
 
-  const nodeColor = useCallback(
-    (node: NodeObject) => {
-      const folderId = node.folderId as string | null | undefined
-      return folderId ? (folderColors[folderId] ?? '#64748b') : '#64748b'
-    },
-    [folderColors]
-  )
-
   const nodeLabel = useCallback((node: NodeObject) => node.name as string, [])
 
   const nodeVisibility = useCallback(
@@ -238,24 +246,30 @@ export default function GraphView({
   )
 
   return (
-    <div ref={containerRef} className="w-full h-full bg-[#0f172a]">
-      {dimensions.width > 0 && (
+    <div ref={containerRef} className="h-full w-full">
+      {dimensions.width > 0 && colors && (
         <ForceGraph3D
           graphData={{ nodes, links }}
           width={dimensions.width}
           height={dimensions.height}
-          backgroundColor="#0f172a"
+          backgroundColor="rgba(0, 0, 0, 0)"
           nodeLabel={nodeLabel}
-          nodeColor={nodeColor}
+          nodeColor={() => colors.dot}
           nodeVal={(node: NodeObject) => node.val as number}
           nodeVisibility={nodeVisibility}
           linkVisibility={linkVisibility}
           onNodeClick={handleNodeClick}
-          linkColor={() => '#334155'}
-          linkOpacity={0.7}
+          linkColor={() => colors.line}
+          linkOpacity={1}
           nodeOpacity={0.95}
+          showNavInfo={false}
         />
       )}
+      {/* The library's own hint is 10px and grey: the same words in the theme's */}
+      <p className="pointer-events-none absolute right-3 top-3 text-label text-muted">
+        <span className="pointer-coarse:hidden">Drag to turn · scroll to zoom · right-drag to move</span>
+        <span className="hidden pointer-coarse:inline">Drag to turn · pinch to zoom</span>
+      </p>
     </div>
   )
 }

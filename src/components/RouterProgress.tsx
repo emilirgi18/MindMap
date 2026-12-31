@@ -64,19 +64,16 @@ export function RouterProgress() {
     }
   }, [])
 
+  // A thin bar in the action colour; it grows by scaling, so the page never relayouts.
   return (
     <div
       aria-hidden
-      className="fixed top-0 left-0 right-0 z-9999 h-[2px] pointer-events-none"
-      style={{ opacity, transition: 'opacity 0.3s' }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-9999 h-0.5 transition-opacity duration-(--ui-slow) ease-(--ease-ui)"
+      style={{ opacity }}
     >
       <div
-        className="h-full bg-orange-500"
-        style={{
-          width: `${width}%`,
-          transition: width === 100 ? 'width 0.2s ease' : 'width 0.4s ease',
-          boxShadow: '0 0 8px #f97316',
-        }}
+        className="h-full origin-left bg-action transition-transform ease-(--ease-ui) motion-reduce:transition-none"
+        style={{ transform: `scaleX(${width / 100})`, transitionDuration: width === 100 ? 'var(--ui-mid)' : 'var(--ui-slow)' }}
       />
     </div>
   )

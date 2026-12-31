@@ -21,7 +21,7 @@ const WS_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const WS_GONE = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 
 let user: { id: string } | null
-let workspaces: { id: string }[]
+let workspaces: { id: string; type: string }[]
 let objects: string[]
 let fault: Fault
 let events: string[]
@@ -32,6 +32,8 @@ const image = (workspaceId: string, i: number) =>
   `${workspaceId}/images/00000000-0000-4000-8000-${String(i).padStart(12, '0')}.png`
 const images = (workspaceId: string, count: number) => Array.from({ length: count }, (_, i) => image(workspaceId, i))
 const stored = (workspaceId: string) => objects.filter((p) => p.startsWith(`${workspaceId}/`))
+/** A row of the `workspaces` table: deleteWorkspace only ever deletes shared ones. */
+const shared = (id: string) => ({ id, type: 'campaign' })
 
 function from(table: string) {
   const filters: [string, unknown][] = []
@@ -103,7 +105,7 @@ beforeEach(() => {
   vi.stubEnv('ADMIN_USER_ID', ADMIN)
   logged = vi.spyOn(console, 'error').mockImplementation(() => {})
   user = { id: ADMIN }
-  workspaces = [{ id: WS_A }, { id: WS_B }]
+  workspaces = [shared(WS_A), shared(WS_B)]
   objects = [...images(WS_A, 3), ...images(WS_B, 2)]
   fault = {}
   events = []
@@ -120,7 +122,7 @@ describe('deleteWorkspace', () => {
   it('deletes the row, then every image of that workspace', async () => {
     const result = await deleteWorkspace(WS_A)
     expect(result).toEqual({ images: { removed: 3 } })
-    expect(workspaces).toEqual([{ id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_B)])
     expect(stored(WS_A)).toEqual([])
     expect(stored(WS_B)).toEqual(images(WS_B, 2))
     expect(events[0]).toBe('delete workspaces')
@@ -168,7 +170,7 @@ describe('deleteWorkspace', () => {
     fault.deleteError = 'delete failed'
     const result = await deleteWorkspace(WS_A)
     expect(result).toEqual({ error: 'delete failed' })
-    expect(workspaces).toEqual([{ id: WS_A }, { id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_A), shared(WS_B)])
     expect(lists).toEqual([])
     expect(stored(WS_A)).toEqual(images(WS_A, 3))
   })
@@ -182,11 +184,20 @@ describe('deleteWorkspace', () => {
     expect(stored(WS_GONE)).toEqual(images(WS_GONE, 2))
   })
 
+  it('never deletes a personal workspace, nor its images', async () => {
+    workspaces.push({ id: WS_GONE, type: 'personal' })
+    objects.push(...images(WS_GONE, 2))
+    expect(await deleteWorkspace(WS_GONE)).toEqual({ error: 'Not found' })
+    expect(workspaces.map((w) => w.id)).toEqual([WS_A, WS_B, WS_GONE])
+    expect(lists).toEqual([])
+    expect(stored(WS_GONE)).toEqual(images(WS_GONE, 2))
+  })
+
   it('keeps the delete and reports it when listing fails', async () => {
     fault.list = 'error'
     const result = await deleteWorkspace(WS_A)
     expect(result).toEqual({ images: { removed: 0, error: 'list failed' } })
-    expect(workspaces).toEqual([{ id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_B)])
     expect(stored(WS_A)).toEqual(images(WS_A, 3))
     expect(logged).toHaveBeenCalledWith('[deleteWorkspace] images left in storage', {
       workspaceId: WS_A,
@@ -200,7 +211,7 @@ describe('deleteWorkspace', () => {
     fault.removeErrorOnCall = 2
     const result = await deleteWorkspace(WS_A)
     expect(result).toEqual({ images: { removed: 100, error: 'remove failed' } })
-    expect(workspaces).toEqual([{ id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_B)])
     expect(stored(WS_A)).toHaveLength(150)
     expect(logged).toHaveBeenCalledOnce()
   })
@@ -216,17 +227,17 @@ describe('deleteWorkspace', () => {
     fault.list = 'throw'
     const result = await deleteWorkspace(WS_A)
     expect(result).toEqual({ images: { removed: 0, error: 'fetch failed' } })
-    expect(workspaces).toEqual([{ id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_B)])
     expect(logged).toHaveBeenCalledOnce()
   })
 
   it('refuses anyone but the site admin and changes nothing', async () => {
     for (const someone of [{ id: 'someone-else' }, null]) {
       user = someone
-      await expect(deleteWorkspace(WS_A)).rejects.toThrow('Forbidden')
+      expect(await deleteWorkspace(WS_A)).toEqual({ error: 'Forbidden' })
     }
     expect(events).toEqual([])
-    expect(workspaces).toEqual([{ id: WS_A }, { id: WS_B }])
+    expect(workspaces).toEqual([shared(WS_A), shared(WS_B)])
     expect(stored(WS_A)).toEqual(images(WS_A, 3))
   })
 })

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { wouldNestInItself } from '@/lib/folderNesting'
 
 export async function createFolder(workspaceId: string): Promise<{ error?: string }> {
   const supabase = await createClient()
@@ -91,6 +92,18 @@ export async function setFolderParent(
   parentId: string | null
 ): Promise<{ error?: string }> {
   const supabase = await createClient()
+
+  // The sidebar offers no such move, but another tab or person may have moved folders since it loaded.
+  if (parentId) {
+    const { data: folders, error: readError } = await supabase
+      .from('folders')
+      .select('id, parent_id')
+      .eq('workspace_id', workspaceId)
+    if (readError) return { error: readError.message }
+    if (wouldNestInItself(folders ?? [], folderId, parentId)) {
+      return { error: 'A folder can’t go inside itself or a folder inside it' }
+    }
+  }
 
   const { error } = await supabase
     .from('folders')
