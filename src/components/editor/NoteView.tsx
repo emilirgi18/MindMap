@@ -237,7 +237,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     ],
     editorProps: {
       attributes: {
-        class: 'prose prose-invert max-w-none focus:outline-hidden min-h-[60vh] py-1',
+        class: 'prose max-w-none focus:outline-hidden min-h-[60vh] py-1',
         'data-workspace-id': note.workspace_id,
         'data-note-id': note.id,
       },
@@ -307,7 +307,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             onBlur={handleTitleBlur}
             disabled={!canEdit}
             placeholder="Untitled"
-            className="flex-1 min-w-0 bg-transparent text-3xl font-bold text-white placeholder-slate-700 focus:outline-hidden disabled:cursor-default"
+            className="flex-1 min-w-0 bg-transparent text-3xl font-bold text-ink placeholder:text-muted focus:outline-hidden disabled:cursor-default"
           />
           <div className="flex items-center gap-3 pt-2.5 shrink-0">
             {(canToggleDm || dmOnly) && (

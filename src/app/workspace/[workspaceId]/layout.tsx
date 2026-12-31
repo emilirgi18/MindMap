@@ -103,7 +103,7 @@ export default async function WorkspaceLayout(props: {
   const isAdmin = !!process.env.ADMIN_USER_ID && user.id === process.env.ADMIN_USER_ID
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#0f1117]">
+    <div className="h-screen flex flex-col overflow-hidden bg-bg">
       <RouterProgress />
       <TopBar
         workspaces={workspaces}

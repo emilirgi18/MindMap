@@ -1,20 +1,26 @@
 @import 'tailwindcss';
+@import '@emilirgi/ui/styles.css';
+/* Parchment: the brand colours over the kit's role tokens (unlayered, so they win). */
+@import './theme.css';
+@source '../../node_modules/@emilirgi/ui/dist';
 
 @plugin '@tailwindcss/typography';
-@plugin '@tailwindcss/forms';
 
-/* Fonts are loaded by next/font in layout.tsx. */
-@theme inline {
+/*
+  Fonts are loaded by next/font in layout.tsx. Inter for the interface,
+  Newsreader for note and page titles (the kit's display face), JetBrains Mono
+  for counts and meta.
+*/
+:root {
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
+  --font-display: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 /*
-  Release 1 keeps the Tailwind 3 look. Tailwind 4's default palette moved to
-  OKLCH and shifts some hues (most visibly orange-500, the accent), so the
-  shades this app uses keep their Tailwind 3 values here. gray-200, gray-500
-  and blue-600 are read by the border default and the forms plugin.
-  Release 2 replaces every colour with @emilirgi/ui tokens and deletes this block.
+  The Tailwind 3 shades the screens not yet moved to the kit still use. Each
+  release 2 task moves screens to the role tokens; R2-T16 deletes this block
+  and checks that no palette colour is left.
 */
 @theme {
   --color-amber-400: #fbbf24;
@@ -54,21 +60,14 @@
   --color-slate-800: #1e293b;
 }
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
+  /* Borders without a colour of their own take the hairline (Tailwind 4 uses currentColor). */
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--color-line, currentcolor);
   }
 
   /* Tailwind 4's preflight no longer gives buttons a pointer cursor. */
@@ -78,79 +77,97 @@
   }
 }
 
-/* The editor's prose block fills its column. Its colours come from prose-invert. */
-.prose {
-  max-width: none;
-}
-
-:root {
-  color-scheme: dark;
-}
-
 html,
 body {
-  @apply bg-[#0f172a] text-slate-100;
   height: 100%;
 }
 
-/* Scrollbar styling */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* The note text: Tailwind Typography on the role colours. Its column fills the editor. */
+.prose {
+  max-width: none;
+  --tw-prose-body: var(--color-ink);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-lead: var(--color-muted);
+  --tw-prose-links: var(--color-action);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-counters: var(--color-muted);
+  --tw-prose-bullets: var(--color-muted);
+  --tw-prose-hr: var(--color-line);
+  --tw-prose-quotes: var(--color-muted);
+  --tw-prose-quote-borders: var(--color-line-strong);
+  --tw-prose-captions: var(--color-muted);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-pre-code: var(--color-ink);
+  --tw-prose-pre-bg: var(--color-surface-2);
+  --tw-prose-th-borders: var(--color-line-strong);
+  --tw-prose-td-borders: var(--color-line);
 }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 3px;
-}
-
-/* TipTap editor resets */
+/* TipTap editor */
 .tiptap {
-  @apply outline-hidden;
+  outline: none;
 }
 
-/* Placeholder */
 .tiptap p.is-empty:first-child::before {
   content: attr(data-placeholder);
-  @apply text-slate-600 pointer-events-none float-left h-0;
+  color: var(--color-muted);
+  pointer-events: none;
+  float: left;
+  height: 0;
 }
 
-/* Image node */
 .tiptap img {
-  @apply max-w-full rounded-lg my-4;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  margin-block: 16px;
 }
 
-/* Code blocks */
 .tiptap pre {
-  @apply bg-[#1e293b] rounded-lg p-4 my-3 overflow-x-auto border border-[#334155];
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  padding: 16px;
+  margin-block: 12px;
+  overflow-x: auto;
 }
 
 .tiptap pre code {
-  @apply text-sm font-mono text-slate-200 bg-transparent p-0;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  color: var(--color-ink);
+  background: transparent;
+  padding: 0;
 }
 
-/* Inline code */
 .tiptap code {
-  @apply bg-[#1e293b] text-orange-400 rounded-sm px-1 py-0.5 text-sm font-mono;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-surface-2);
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
-/* Blockquote */
+.tiptap code::before,
+.tiptap code::after {
+  content: none;
+}
+
 .tiptap blockquote {
-  @apply border-l-2 border-[#334155] pl-4 text-slate-400 italic my-3;
+  border-left: 2px solid var(--color-line-strong);
+  padding-left: 16px;
+  color: var(--color-muted);
+  font-style: normal;
+  margin-block: 12px;
 }
 
-/* Horizontal rule */
 .tiptap hr {
-  @apply border-[#334155] my-6;
+  border-color: var(--color-line);
+  margin-block: 24px;
 }
 
 /* Wikilinks */
@@ -158,7 +175,7 @@ body {
   display: inline;
 }
 
-/* Collaboration cursors */
+/* Collaboration cursors: the caret and name in the peer's colour (set inline by TipTap). */
 .collaboration-cursor__caret {
   border-left: 2px solid;
   border-right: 2px solid;
@@ -170,11 +187,12 @@ body {
 }
 
 .collaboration-cursor__label {
-  border-radius: 3px 3px 3px 0;
-  color: #0f172a;
-  font-size: 11px;
+  border-radius: 4px 4px 4px 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
   left: -1px;
   line-height: normal;
   padding: 1px 4px;
