@@ -1,13 +1,15 @@
 # Handoff
 
-**From:** SDE (R2-T1 kit foundation, 2026-12-31) → **To:** SDE (R2-T2 shell)
+**From:** SDE (R2-T2 shell, 2026-12-31) → **To:** SDE (R2-T3 notes tree)
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **R2-T1 done:** `@emilirgi/ui` 1.0.0 wired in (`globals.css`, `theme.css`, `providers.tsx`, `ToastRegion`), Parchment passes `npm run contrast`, `icons.ts` and `labels.ts` in place. Details and the two deliberate value changes: `decisions/sde/platform-upgrade.md`, "R2-T1".
-- **State between tasks:** the note text sits on Parchment, while the top bar, sidebar, toolbar and note panels are still dark. `@tailwindcss/forms` is already gone (moved up from T16). The v3 palette block stays until T16.
-- **Next, R2-T2 shell:** a `WorkspaceShell` client component around the kit's `AppShell`/`AppHeader`, with the account menu (Site admin), the workspace switcher and the phone collapse. It replaces `TopBar` and `Sidebar`, and the workspace layout stays a Server Component. Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- **Done:** R2-T1 kit foundation, R2-T2 shell. Details: `decisions/sde/platform-upgrade.md`.
+- **To raise at the pilot (T8):** the places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
+- **State between tasks:** the shell is on the kit. `NoteTree` is the old tree with its colours mapped to tokens. The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. `@tailwindcss/forms` is gone; the v3 palette block stays until T16.
+- **Next, R2-T3 tree:** the kit's `Tree` in `WorkspaceSidebar` in place of `NoteTree` (the `nav-strip:hidden` wrapper stays). Ids `folder:`/`note:`; today's sort; rename, delete, new note and folder. Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- **R2-T5 note:** under 640px the header has an empty 12px search row until the palette fills it.
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
-- Separate session "Run tests, typecheck and build in CI on every push" works on its own branch. Its `.10x/status.md` change may conflict with this branch's; keep both.
+- CI is on its own branch, `claude/quizzical-panini-61327f` (session "Run tests, typecheck and build in CI on every push"), not merged. Its `.10x/status.md` change may conflict with this branch's; keep both.
 
 ## Earlier: release 1 and follow-ups live (2026-12-31)
 

@@ -83,3 +83,24 @@
 - **Deviation from the plan: `@tailwindcss/forms` removed now, not in T16.** Its blue focus rings and field resets would fight the kit's fields from T2 on. The screens not yet moved show native inputs until their task.
 - **Between tasks, on this branch only:** the workspace area's ground is `bg-bg` (was `#0f1117`) and the note title is `text-ink`, so notes stay readable. The top bar, sidebar, toolbar and note panels stay dark until T2 and T6. The v3 palette block stays until T16; its comment says so.
 - Checks: 143 tests (was 134), `npm run typecheck` clean, clean `next build`, contrast passes. Production build in the pane, on the test note: body `#f7f4ee` ground, `#1f1b16` ink in Inter, Newsreader and JetBrains Mono variables set, `--color-action #b4501c`, toast region present, title and note text in ink, no console errors. The test note's text is unchanged.
+
+### R2-T2 shell (2026-12-31)
+- **New, in `src/components/shell/`:**
+  - `WorkspaceShell` (client): the kit's `AppShell` with `AppHeader` (the MindMap wordmark in Newsreader, linking home, and the account menu). The workspace layout stays a Server Component and passes the data down.
+  - `WorkspaceSidebar`: the kit's `SideNav` with the workspace switcher as its header and the places (Graph, Board, Timeline, and Members for shared workspaces) as its items, then the notes tree.
+  - `WorkspaceSwitcher`: a `MenuTrigger`/`DropdownMenu` with Personal and Shared sections, the role from `labels.ts`, a check on the current workspace, and "New shared workspace". The button's second line says "Personal" or "Shared · Owner".
+  - `NewWorkspaceDialog`: the kit's `Dialog` and `TextField`, calling `createCampaignWorkspace` as before.
+  - `AccountMenu`: an `Avatar` button; the menu shows the name and email, Site admin (for `ADMIN_USER_ID` only, as the old Admin link) and Sign out.
+  - `places.ts` (2 tests) and `sidebarCookie.ts`.
+- **Deviation from the spec: the places are in the sidebar, not the header.** The kit's `AppHeader` has no slot for page links. In the sidebar they come with `SideNav`'s keyboard handling and current-page mark, show as icons when the sidebar is folded, and reach phones through the drawer. The header keeps the wordmark, the account menu, and from R2-T5 the ⌘K search. "Kanban" is shown as "Board" (route unchanged). For the user to judge at the pilot (T8); moving them into the header is a small change.
+- **Folding:** `AppShell collapsible`. From 1024px a button at the sidebar's foot folds it to a 64px strip (workspace initial, place icons); from 768 to 1023px the strip is fixed and the header's menu button opens the full sidebar; under 768px the sidebar is a drawer only. The choice is kept in the `mm_sidebar` cookie, which the layout reads, so the server's HTML is already folded. This replaces the old open/close button, which wasn't remembered across reloads.
+- **A fixed frame:** `h-svh overflow-hidden` on the shell, and `<main>` a flex column that fills the rest, so the editor, board and graph keep scrolling inside themselves as before. The `overflow-hidden` clips a 1px overflow: the kit sizes the sticky sidebar as `100svh - 64px`, while the header is 65px with its line.
+- **Drawer and navigation:** a new address closes the drawer (opening a note from the tree). It reacts to the address only: the kit gives `closeNav` a new identity whenever the drawer opens, and the first version, which reacted to that, closed the drawer as soon as it opened.
+- **Removed:** `TopBar`, `Sidebar`, the unused old `WorkspaceSwitcher`, `NewWorkspaceModal`, the zustand store (only the sidebar used it) and the `zustand` package. `RouterProgress` is now a 2px bar in the action colour that grows by scaling, without the orange glow.
+- **Between tasks:** `NoteTree`'s colours are mapped onto role tokens (sed, ~25 class names) so it reads on the light sidebar; R2-T3 replaces it with the kit's `Tree`. While the phone drawer is open, the tree is mounted twice (column and drawer), each with its own realtime listeners, as the kit renders `nav` in both; the shared refresh channel is reference-counted, so this is safe.
+- **Noted for R2-T5:** under 640px the kit's header keeps 12px below the bar for a search row (77px in all), empty until the palette goes there.
+- Checks: 145 tests (was 143), type check, clean build, contrast passes, one `react-aria-components`. Production build in the pane, test workspace only:
+  - 1440×900: both menus open; the dialog opens with focus in the name field and Create disabled (closed with Escape, nothing created); Sign out not pressed (the user's session).
+  - Folding survives a reload (64px). Graph and Board pages fill the frame (graph canvas 1174×792 under its toolbar); no document scroll; the current place is marked.
+  - 820×1000: fixed strip, menu button. 390×844: drawer opens, a note tapped in it opens and closes the drawer.
+  - First Tab reaches "Skip to content" with a visible ring. No console errors.
