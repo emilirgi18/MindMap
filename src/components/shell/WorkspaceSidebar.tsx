@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { AppShellContext, SideNav } from '@emilirgi/ui'
-import NoteTree from '@/components/sidebar/NoteTree'
+import { NotesTree } from '@/components/notes/NotesTree'
 import { BoardIcon, GraphIcon, MembersIcon, TimelineIcon } from '@/components/icons'
 import type { FolderItem, NoteListItem, WorkspaceWithRole } from '@/lib/types'
 import { workspacePlaces, type PlaceId } from './places'
@@ -60,9 +60,8 @@ export function WorkspaceSidebar({
         header={<WorkspaceSwitcher workspaces={workspaces} currentWorkspaceId={currentWorkspaceId} />}
         headerCompact={<WorkspaceSwitcher workspaces={workspaces} currentWorkspaceId={currentWorkspaceId} compact />}
       />
-      {/* R2-T3 replaces this with the kit's Tree. */}
       <div className="nav-strip:hidden">
-        <NoteTree notes={notes} folders={folders} workspaceId={currentWorkspaceId} currentRole={currentRole} />
+        <NotesTree notes={notes} folders={folders} workspaceId={currentWorkspaceId} currentRole={currentRole} />
       </div>
     </div>
   )
