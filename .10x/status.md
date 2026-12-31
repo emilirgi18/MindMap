@@ -5,7 +5,7 @@
 - Direction: general-purpose linked notes, personal and shared, weighted equally. UI: `@emilirgi/ui` with the Parchment palette.
 - Database: engine-agnostic (Postgres, MySQL 8+ or SQLite); spec §11.
 - Sub-projects, in order: 1 `yjs-sync` (done) → 2 `platform-upgrade` (now includes the redesign that was `kit-screens`; user, 2026-12-31) → 3 `data-layer` → 4 `files-page`.
-- `platform-upgrade`: **Strategy Complete** (2026-12-31), on branch `platform-upgrade`. Spec approved by the user: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Phase 1: `decisions/cto/platform-upgrade.md`, `decisions/product-manager/platform-upgrade.md`. Two releases: (1) Next 16.5, React 19.3, Tailwind 4.3, `@supabase/ssr` 0.12 with no visible change, one version step per commit; (2) every screen on `@emilirgi/ui` in Parchment, pilot (shell and note screen) first, shipped in one merge.
+- `platform-upgrade`: **Design Complete** (2026-12-31); ADR-004 proposed, waiting for the user's approval. Design: `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`. Earlier: Strategy Complete (2026-12-31), on branch `platform-upgrade`. Spec approved by the user: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Phase 1: `decisions/cto/platform-upgrade.md`, `decisions/product-manager/platform-upgrade.md`. Two releases: (1) Next 16.5, React 19.3, Tailwind 4.3, `@supabase/ssr` 0.12 with no visible change, one version step per commit; (2) every screen on `@emilirgi/ui` in Parchment, pilot (shell and note screen) first, shipped in one merge.
 - `yjs-sync`: **Delivery Complete** (2026-12-30). PR emilirgi18/MindMap#1 merged as `4935abf` and live on production. 53 Vitest tests, `tsc` and `next build` pass. QA fixed 5 bugs found in review (`4107f67`). Security: no blockers; S1 closed. Reports are in `.10x/reviews/2026-12-30-yjs-sync-*`. Ops: `decisions/devops/yjs-sync.md`, `decisions/sre/yjs-sync.md`.
   - **Rollout:**
     - [x] `DATABASE_URL` in `.env.local` (2026-12-30; connection checked read-only: role `postgres`, the `notes` owner, bypasses RLS as designed)
@@ -19,7 +19,7 @@
   - [x] T1 tooling · [x] T2 migrations (split 000012 and 000013; both applied) · [x] T3 db factory · [x] T4 DocStore + SQLite tests · [x] T5 policy + tests · [x] T6 route
   - [x] T7 transport + provider + tests · [x] T8 save loop + tests · [x] T9 seed · [x] T10 NoteView · [x] T11 verify (automated, local two-tab checks, and the Chrome check on production)
 
-**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: Strategy Complete (2026-12-31). security-hardening: shipped 2026-11-24, awaiting manual verification
+**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: Design Complete, ADR-004 waiting for approval (2026-12-31). security-hardening: shipped 2026-11-24, awaiting manual verification
 **Last code activity:** 2026-06-30 (`3b59898 hotfix`)
 
 ## Open findings (awaiting user confirmation)

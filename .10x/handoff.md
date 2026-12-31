@@ -1,11 +1,12 @@
 # Handoff
 
-**From:** CTO + PM (`platform-upgrade` strategy, 2026-12-31) → **To:** Architect + Staff Engineer (ADR-004)
+**From:** Architect + Staff Engineer (`platform-upgrade` design, 2026-12-31) → **To:** EM + Senior Engineer (planning), **after the user approves ADR-004**
 
 - Spec: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Decisions: the redesign is folded in; two releases; one version step per commit; a pilot (shell and note screen) before the other screens.
 - Facts checked: every kit part the spec names exists in `@emilirgi/ui` 1.0.0; TipTap 2, the graphs, zustand and dnd-kit accept React 19; the server `createClient()` has 49 calls in 21 files that need `await`; Next 16 refuses the current `webpack()` block.
 - Strategy: `decisions/cto/platform-upgrade.md` (verdict, options, added and removed packages), `decisions/product-manager/platform-upgrade.md` (stories, success criteria).
-- Next: ADR-004 for the upgrade path, the theme, the board on React Aria, icons and role labels.
+- Design: ADR-004 (`.10x/adrs/004-platform-upgrade-and-kit-ui.md`, proposed), `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`.
+- Next: once ADR-004 is accepted, plan release 1 as tasks (baseline screenshots, Next 15, Next 16, Tailwind 4, `@supabase/ssr`, preview checks, ship), then release 2 (pilot, then the remaining screens).
 
 ## Earlier: `yjs-sync` delivered (2026-12-30)
 
