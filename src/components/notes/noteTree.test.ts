@@ -42,9 +42,13 @@ describe('buildNoteTree', () => {
     ])
   })
 
-  it('draws a loop in the stored parents once at most, without hanging', () => {
+  it('draws folders in a stored loop at the top level, once each, without hanging', () => {
     const folders = [folder('x', 'y'), folder('y', 'x'), folder('top')]
-    expect(shape(buildNoteTree(folders, []))).toEqual([{ 'folder:top': [] }])
+    expect(shape(buildNoteTree(folders, [note('n', null)]))).toEqual([
+      { 'folder:top': [] },
+      { 'folder:x': [{ 'folder:y': [] }] },
+      'note:n',
+    ])
   })
 
   it('names an untitled note and marks a restricted one', () => {

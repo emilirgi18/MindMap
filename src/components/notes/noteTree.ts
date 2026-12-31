@@ -23,7 +23,8 @@ export function parseKey(key: React.Key): { kind: 'folder' | 'note'; id: string 
 /**
  * Folders and notes nested by `parent_id` and `folder_id`. A folder or note whose folder isn't in
  * the list sits at the top level: deleting a folder hides it (soft delete) but keeps what was in
- * it, and those notes would otherwise vanish from the sidebar.
+ * it, and those notes would otherwise vanish from the sidebar. Folders in a stored loop (each
+ * inside the other) can't be reached from the top, so the first of them is drawn there too.
  */
 export function buildNoteTree(folders: FolderItem[], notes: NoteListItem[]): NoteTreeNode[] {
   const known = new Set(folders.map((f) => f.id))
@@ -31,20 +32,23 @@ export function buildNoteTree(folders: FolderItem[], notes: NoteListItem[]): Not
   const folderOf = (n: NoteListItem) => (n.folder_id && known.has(n.folder_id) ? n.folder_id : null)
 
   const seen = new Set<string>()
-  const level = (parentId: string | null): NoteTreeNode[] => {
-    const subfolders: NoteTreeNode[] = []
-    for (const f of folders) {
-      // a loop in the stored parents can't be reached from the top, and is never drawn twice
-      if (parentOf(f) !== parentId || seen.has(f.id)) continue
-      seen.add(f.id)
-      subfolders.push({ kind: 'folder', key: folderKey(f.id), id: f.id, name: f.name, children: level(f.id) })
-    }
-    const own: NoteTreeNode[] = notes
+  const folderNode = (f: FolderItem): NoteTreeNode => {
+    seen.add(f.id)
+    return { kind: 'folder', key: folderKey(f.id), id: f.id, name: f.name, children: level(f.id) }
+  }
+  const notesIn = (parentId: string | null): NoteTreeNode[] =>
+    notes
       .filter((n) => folderOf(n) === parentId)
       .map((n) => ({ kind: 'note', key: noteKey(n.id), id: n.id, name: n.title || 'Untitled', restricted: n.dm_only }))
-    return [...subfolders, ...own]
-  }
-  return level(null)
+  // never drawn twice, so a loop ends where it started
+  const level = (parentId: string | null): NoteTreeNode[] => [
+    ...folders.filter((f) => parentOf(f) === parentId && !seen.has(f.id)).map(folderNode),
+    ...notesIn(parentId),
+  ]
+
+  const top = folders.filter((f) => parentOf(f) === null).map(folderNode)
+  for (const f of folders) if (!seen.has(f.id)) top.push(folderNode(f))
+  return [...top, ...notesIn(null)]
 }
 
 /** Notes whose title or a tag contains the query (case ignored), with the tags that matched. */

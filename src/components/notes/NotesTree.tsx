@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, useTransition } from 'react'
+import { useEffect, useId, useOptimistic, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import type { Key, Selection } from 'react-aria-components'
 import {
@@ -29,7 +29,8 @@ import {
   RestrictedIcon,
 } from '@/components/icons'
 import { createNote, deleteNote, setNoteFolder } from '@/lib/actions/notes'
-import { createFolder, createSubfolder, deleteFolder, renameFolder } from '@/lib/actions/folders'
+import { createFolder, createSubfolder, deleteFolder, renameFolder, setFolderParent } from '@/lib/actions/folders'
+import { wouldNestInItself } from '@/lib/folderNesting'
 import { broadcastRefresh, subscribeBoardUpdates } from '@/lib/boardSync'
 import { onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { FolderItem, NoteListItem, WorkspaceRole } from '@/lib/types'
@@ -43,6 +44,8 @@ type Pending =
 
 const TOP_LEVEL = 'top-level'
 
+type Move = { kind: 'note' | 'folder'; id: string; parentId: string | null }
+
 // The row's menu button shows on hover, on keyboard focus, on the selected row, while its menu is
 // open, and always on a touch screen.
 const MORE_BUTTON =
@@ -50,8 +53,9 @@ const MORE_BUTTON =
 
 /**
  * The workspace's notes in the sidebar: folders and notes on the kit's Tree, the current note
- * selected. A row opens its note or its folder; its menu holds the rest. Moving by dragging comes
- * in R2-T4; the search goes to the command palette in R2-T5.
+ * selected. A row opens its note or its folder; its menu holds the rest, moving included. No
+ * dragging: the kit's drag adds a grip to every row and offers moves up and down, and no order is
+ * stored here (R2-T4 notes). The search goes to the command palette in R2-T5.
  */
 export function NotesTree({
   notes,
@@ -64,6 +68,12 @@ export function NotesTree({
   workspaceId: string
   currentRole: WorkspaceRole
 }) {
+  // A move shows at once and holds until the server's answer brings the new tree (or undoes it).
+  const [shown, showMove] = useOptimistic({ folders, notes }, (state, move: Move) =>
+    move.kind === 'note'
+      ? { ...state, notes: state.notes.map((n) => (n.id === move.id ? { ...n, folder_id: move.parentId } : n)) }
+      : { ...state, folders: state.folders.map((f) => (f.id === move.id ? { ...f, parent_id: move.parentId } : f)) }
+  )
   const pathname = usePathname()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -129,6 +139,20 @@ export function NotesTree({
     change(() => (parentId ? createSubfolder(parentId, workspaceId) : createFolder(workspaceId)), 'The folder could not be made')
   }
 
+  function move(m: Move) {
+    const into = m.parentId
+    if (into) setExpanded((open) => new Set([...open, folderKey(into)]))
+    change(
+      async () => {
+        showMove(m)
+        return m.kind === 'note'
+          ? setNoteFolder(m.id, workspaceId, m.parentId)
+          : setFolderParent(m.id, workspaceId, m.parentId)
+      },
+      m.kind === 'note' ? 'The note could not be moved' : 'The folder could not be moved'
+    )
+  }
+
   function onSelectionChange(keys: Selection) {
     if (keys === 'all') return
     const [key] = [...keys]
@@ -157,6 +181,37 @@ export function NotesTree({
     }, 'The note could not be deleted')
   }
 
+  // Every folder by its path, so nested ones sit under their parents; what's already there is disabled.
+  const folderChoices = shown.folders
+    .map((f) => ({ id: f.id, path: folderPath(shown.folders, f.id) }))
+    .sort((a, b) => a.path.localeCompare(b.path))
+
+  /** The rows' "Move to" submenu: the top level and every folder `allow` lets through. */
+  const moveToMenu = (
+    current: string | null,
+    onMove: (folderId: string | null) => void,
+    allow: (folderId: string) => boolean = () => true
+  ) => (
+    <SubmenuTrigger>
+      <MenuItem id="move" icon={<MoveToFolderIcon />}>
+        Move to
+      </MenuItem>
+      <DropdownMenu
+        onAction={(key) => onMove(key === TOP_LEVEL ? null : String(key))}
+        disabledKeys={[current ?? TOP_LEVEL]}
+      >
+        <MenuItem id={TOP_LEVEL}>Top level</MenuItem>
+        {folderChoices
+          .filter((f) => allow(f.id))
+          .map((f) => (
+            <MenuItem key={f.id} id={f.id}>
+              {f.path}
+            </MenuItem>
+          ))}
+      </DropdownMenu>
+    </SubmenuTrigger>
+  )
+
   const noteMenu = (note: { id: string; name: string; folderId: string | null }) => (
     <MenuTrigger>
       <IconButton label={`More for ${note.name}`} size="sm" className={MORE_BUTTON}>
@@ -168,25 +223,7 @@ export function NotesTree({
           if (key === 'delete') setPending({ kind: 'delete', target: 'note', id: note.id, name: note.name })
         }}
       >
-        <SubmenuTrigger>
-          <MenuItem id="move" icon={<MoveToFolderIcon />}>
-            Move to
-          </MenuItem>
-          <DropdownMenu
-            onAction={(key) => {
-              const folderId = key === TOP_LEVEL ? null : String(key)
-              change(() => setNoteFolder(note.id, workspaceId, folderId), 'The note could not be moved')
-            }}
-            disabledKeys={[note.folderId ?? TOP_LEVEL]}
-          >
-            <MenuItem id={TOP_LEVEL}>Top level</MenuItem>
-            {folders.map((f) => (
-              <MenuItem key={f.id} id={f.id}>
-                {folderPath(folders, f.id)}
-              </MenuItem>
-            ))}
-          </DropdownMenu>
-        </SubmenuTrigger>
+        {moveToMenu(note.folderId, (folderId) => move({ kind: 'note', id: note.id, parentId: folderId }))}
         <MenuSeparator />
         <MenuItem id="delete" icon={<DeleteIcon />} tone="danger">
           Delete
@@ -218,6 +255,11 @@ export function NotesTree({
         <MenuItem id="rename" icon={<RenameIcon />}>
           Rename
         </MenuItem>
+        {moveToMenu(
+          folder.parent_id,
+          (parentId) => move({ kind: 'folder', id: folder.id, parentId }),
+          (target) => !wouldNestInItself(shown.folders, folder.id, target)
+        )}
         <MenuSeparator />
         <MenuItem id="delete" icon={<DeleteIcon />} tone="danger">
           Delete
@@ -248,8 +290,8 @@ export function NotesTree({
     )
   }
 
-  const byId = new Map(notes.map((n) => [n.id, n]))
-  const foldersById = new Map(folders.map((f) => [f.id, f]))
+  const byId = new Map(shown.notes.map((n) => [n.id, n]))
+  const foldersById = new Map(shown.folders.map((f) => [f.id, f]))
   const renderNode = (node: NoteTreeNode): React.ReactElement | null => {
     if (node.kind === 'note') {
       const note = byId.get(node.id)
@@ -272,7 +314,7 @@ export function NotesTree({
     )
   }
 
-  const results = query.trim() ? searchNotes(notes, query) : null
+  const results = query.trim() ? searchNotes(shown.notes, query) : null
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
@@ -307,7 +349,7 @@ export function NotesTree({
       >
         {results
           ? results.map(({ note, tags }) => noteRow(note, tags.length > 0 ? `Tags: ${tags.join(', ')}` : undefined))
-          : buildNoteTree(folders, notes).map(renderNode)}
+          : buildNoteTree(shown.folders, shown.notes).map(renderNode)}
       </Tree>
 
       {pending?.kind === 'rename' && (
