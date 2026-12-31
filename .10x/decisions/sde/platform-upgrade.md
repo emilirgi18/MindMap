@@ -268,3 +268,15 @@
 - **Also closed from R2-T10:** with the pane showing, focus after deleting a column landed on the next column's More button, with its focus ring (the 1.5s watch).
 - **Not checked:** a pointer drag. The browser tool's mouse doesn't drive native drag and drop, here or on the board. Left for T17, by hand.
 
+### R2-T12 graph (2026-12-31)
+- **Which graphs:** the Graph page is the 3D one (`react-force-graph-3d`). The 2D one is the note's linked graph in the inspector, done in R2-T7. This task only did the page.
+- **Canvas:** colours read on mount with `readRoleColor`: dots in `action` (rust), lines in `line-strong` (ink at 50%, which three.js applies as opacity), on a transparent background over the box's `surface`. This matches the linked graph, and the pilot approved that. The spec's "rust ink lines" is read as ink lines with rust dots. The hover label is the kit tooltip style already in globals.css.
+- **Page:** the kit's `PageHeader` ("Graph"; "3 notes · 1 link", live through `onCountsChange`; "· the 500 latest edited" at the limit). The graph sits in a `rounded-panel` bordered box under it and follows the box with a `ResizeObserver` rather than the window's resize.
+- **Folders:** the generated per-folder hues are gone, because the spec gives every node the signature dot. The legend is now a kit `CheckboxGroup` "Folders" (subfolders indented, plus "No folder") that hides and shows each folder's notes and their links, as before. It sits bottom left over the canvas on `surface` with a hairline: no blur, no shadow.
+- **Hint:** the library's own controls hint (10px, slate at 70%) breaks the 12px floor and the colours. `showNavInfo={false}`, and the same words in `text-label text-muted` at the top right: "Drag to turn · scroll to zoom · right-drag to move", or "Drag to turn · pinch to zoom" on touch screens (`pointer-coarse`).
+- **Fixed along the way:** the client fetch, at mount, at 2s and on refresh, loaded every note while the page loaded the 500 latest. It now uses the same order and limit, so the counts and the limit note agree.
+- **Gone:** the refresh button (realtime and refresh broadcasts already redraw it) and the dark spinner loading page. Loading is now a `Skeleton` header and the empty box saying "Loading the graph".
+- **Empty:** with no notes, an `EmptyState` ("No notes yet") over the still-mounted canvas, so a note added elsewhere appears.
+- **Checked in the browser** (test workspace, local build, pane showing): rust dots and an ink line at 1440, no console errors; the hover label "Ideas" in the tooltip style; unchecking Research by keyboard hid Reading list and its link, and checking it brought them back; a click on Reading list's dot opened the note; a second tab linking Ideas to Weekly plan changed the count to "2 links" live, and removing the link put it back to "1 link"; at 375 wide no page scroll, the touch hint, and 44px folder rows. The test data is back as it started.
+- **Not checked:** the empty workspace and the 500-note limit, which would need other data.
+
