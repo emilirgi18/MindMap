@@ -21,7 +21,7 @@ function NoteLinkRow({ note, workspaceId, onRemove }: {
     <li className="flex min-h-9 items-center justify-between gap-2">
       <Link
         href={`/workspace/${workspaceId}/note/${note.id}`}
-        className="flex min-w-0 items-center rounded-control text-small text-ink underline decoration-transparent underline-offset-3 transition-[text-decoration-color] hover:decoration-action focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 focus-ring:outline-focus"
+        className="flex min-w-0 items-center rounded-control text-small text-ink underline decoration-transparent underline-offset-3 transition-[text-decoration-color] duration-(--ui-fast) ease-(--ease-ui) hover:decoration-action focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 focus-ring:outline-focus"
       >
         <LinkDot />
         <span className="truncate">{note.title}</span>

@@ -247,7 +247,7 @@ function Column<T extends { id: string }>({
         dependencies={[columns, labels, cardText, cardHref, renderCard, moveCard]}
         dragAndDropHooks={dragAndDropHooks}
         renderEmptyState={() => <p className="px-2 py-6 text-center text-small text-muted">{labels.empty}</p>}
-        className="flex min-h-24 flex-1 flex-col overflow-y-auto rounded-box p-1 outline-none transition-colors duration-(--ui-fast) data-drop-target:bg-action/8 focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-focus"
+        className="flex min-h-24 flex-1 flex-col overflow-y-auto rounded-box p-1 outline-none transition-colors duration-(--ui-fast) ease-(--ease-ui) data-drop-target:bg-action/8 focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-focus"
       >
         {(card) => {
           const text = cardText(card)
@@ -257,7 +257,7 @@ function Column<T extends { id: string }>({
               textValue={text}
               href={cardHref?.(card)}
               data-card={card.id}
-              className="group/card relative my-1 flex cursor-pointer items-start gap-1 rounded-box border border-line bg-surface p-1.5 text-ink outline-none transition-[border-color,opacity] duration-(--ui-fast) hovered:border-line-strong data-dragging:opacity-50 focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 focus-ring:outline-focus"
+              className="group/card relative my-1 flex cursor-pointer items-start gap-1 rounded-box border border-line bg-surface p-1.5 text-ink outline-none transition-[border-color,opacity] duration-(--ui-fast) ease-(--ease-ui) hovered:border-line-strong data-dragging:opacity-50 focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-offset-2 focus-ring:outline-focus"
             >
               {({ allowsDragging }) => (
                 <>
@@ -322,7 +322,7 @@ function ColumnHeader<T extends { id: string }>({
       {...chainProps(dragProps, dropProps)}
       data-drop-target={isDropTarget || undefined}
       data-dragging={isDragging || undefined}
-      className="flex h-10 shrink-0 items-center gap-1 rounded-box px-1 transition-colors duration-(--ui-fast) data-dragging:opacity-50 data-drop-target:bg-action/8 data-drop-target:outline-2 data-drop-target:outline-action"
+      className="flex h-10 shrink-0 items-center gap-1 rounded-box px-1 transition-colors duration-(--ui-fast) ease-(--ease-ui) data-dragging:opacity-50 data-drop-target:bg-action/8 data-drop-target:outline-2 data-drop-target:outline-action"
     >
       {reorderColumns && (
         <RACButton {...dragButtonProps} aria-label={fill(labels.moveColumn, column.name)} className={GRIP}>

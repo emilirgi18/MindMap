@@ -68,12 +68,12 @@ export function RouterProgress() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-9999 h-0.5 transition-opacity duration-300"
+      className="pointer-events-none fixed inset-x-0 top-0 z-9999 h-0.5 transition-opacity duration-(--ui-slow) ease-(--ease-ui)"
       style={{ opacity }}
     >
       <div
-        className="h-full origin-left bg-action transition-transform ease-out"
-        style={{ transform: `scaleX(${width / 100})`, transitionDuration: width === 100 ? '200ms' : '400ms' }}
+        className="h-full origin-left bg-action transition-transform ease-(--ease-ui) motion-reduce:transition-none"
+        style={{ transform: `scaleX(${width / 100})`, transitionDuration: width === 100 ? 'var(--ui-mid)' : 'var(--ui-slow)' }}
       />
     </div>
   )

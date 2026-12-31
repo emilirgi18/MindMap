@@ -3,6 +3,8 @@
 /* Parchment: the brand colours over the kit's role tokens (unlayered, so they win). */
 @import './theme.css';
 @source '../../node_modules/@emilirgi/ui/dist';
+/* The team's notes quote class names; they aren't markup. */
+@source not '../../.10x';
 
 @plugin '@tailwindcss/typography';
 
@@ -15,49 +17,6 @@
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-newsreader), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-}
-
-/*
-  The Tailwind 3 shades the screens not yet moved to the kit still use. Each
-  release 2 task moves screens to the role tokens; R2-T16 deletes this block
-  and checks that no palette colour is left.
-*/
-@theme {
-  --color-amber-400: #fbbf24;
-  --color-amber-500: #f59e0b;
-  --color-blue-600: #2563eb;
-  --color-emerald-400: #34d399;
-  --color-emerald-500: #10b981;
-  --color-emerald-600: #059669;
-  --color-gray-200: #e5e7eb;
-  --color-gray-300: #d1d5db;
-  --color-gray-400: #9ca3af;
-  --color-gray-500: #6b7280;
-  --color-gray-600: #4b5563;
-  --color-green-400: #4ade80;
-  --color-indigo-400: #818cf8;
-  --color-indigo-500: #6366f1;
-  --color-indigo-600: #4f46e5;
-  --color-orange-300: #fdba74;
-  --color-orange-400: #fb923c;
-  --color-orange-500: #f97316;
-  --color-red-100: #fee2e2;
-  --color-red-300: #fca5a5;
-  --color-red-400: #f87171;
-  --color-red-500: #ef4444;
-  --color-red-600: #dc2626;
-  --color-red-700: #b91c1c;
-  --color-red-800: #991b1b;
-  --color-red-900: #7f1d1d;
-  --color-red-950: #450a0a;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
 }
 
 @layer base {
@@ -75,6 +34,20 @@
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/*
+  Keyboard focus in menus, the search palette and select or combo lists. The kit marks
+  the focused row with the quiet fill alone, which is hard to find on Parchment. Add
+  the focus ring that trees, tables and the board already show, inside the row. Only for
+  keyboard focus: a hovered row keeps the fill.
+  Unlayered, so it wins over the kit's outline-none utility.
+*/
+[data-slot='menu-item'][data-focus-visible],
+[data-slot='command-item'][data-focus-visible],
+[data-slot='list-item'][data-focus-visible] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 html,
