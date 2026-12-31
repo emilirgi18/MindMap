@@ -396,3 +396,45 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **Already shared only with tests:** the four pure Yjs helpers in `src/server/docs/` (`mergeDocs`, `saveWithMerge`, `saveRequest`, `validateState`) are listed under `server-only`. Their only other user is the client test double `src/lib/collab/testing.ts`, which runs only under Vitest, where `server-only` is empty. So they can take the import, or move to `src/lib/`.
   - **`values.ts`** is listed under `server-only` too. Every script now runs with `--conditions=react-server`, so it can take the import.
   - **`src/server/auth/currentUser.supabase.ts`** is listed under `supabase`. It moves to `adapters/supabase/` or goes away with DL-T16.
+
+## DL-T8 Policy: done (2026-12-31)
+- **`src/lib/data/roles.ts`** (shared with client components, imports nothing):
+  - The lists: `ROLES`, `ASSIGNABLE_ROLES` (admin, editor, viewer), `INVITE_ROLES` (editor, viewer), `DEFAULT_INVITE_ROLE` (editor) and `WORKSPACE_TYPES`.
+  - One parse function per list: `parseRole`, `parseAssignableRole`, `parseInviteRole`, `parseWorkspaceType`. Each returns the value or `null`, and refuses retired names, case variants, padding and non-strings.
+- **`src/server/policy/can.ts`:**
+  - **Signature:** `can(actor, action, resource?)` is pure: one `switch` over the 21 actions, with a helper for each rule family (sees note, writes note, manages invites, manages members, site). The `never` default makes a new action without a case fail to compile, and it returns false at run time.
+  - **`MemberActor`** is `{ userId, workspaceId, approved, role, workspaceType }`, with role and type **as stored** (`string | null`). `can()` parses them itself, so an unapproved user, a non-member, an unknown or retired role, or an unknown workspace type is refused by the same function. DL-T9's facts query builds this actor.
+  - **`SiteActor`** is `{ userId, site: true }`. It allows `site.admin`, and `workspace.delete` on a shared workspace only (`{ workspaceType }`). Nothing else: the site admin opens no notes.
+  - **Per-action resource types:**
+    - `{ restricted }` is required for `note.view`, `note.edit` and `note.delete`, `tag.write`, `link.write` (restricted when either end is), `timeline.write`, and `collab.receive` and `collab.send`. Leaving it out is a type error. At run time, anything but `false` counts as restricted.
+    - It's optional for `note.create` and `board.write` (the columns have no note).
+    - `member.manage` needs `{ targetUserId, targetRole, newRole? }`; `invite.manage` takes an optional `{ inviteRole }`.
+  - **Rules beyond the spec §7 table, taken from §7's other rules and today's database policies:**
+    - The owner can't manage themselves, another owner, a member with an unknown role, or a non-member, and can't give `owner` or an unknown role.
+    - Invites carry only editor or viewer.
+    - In a personal workspace: no invites, no member management, no leaving, no delete.
+    - The owner may rename any workspace, personal ones included, as today.
+  - **Out of `can()`:** whether a note is in the trash. Repositories filter `deleted_at IS NULL`, and `canEditNote` keeps its own check.
+- **Thin wrappers until DL-T23:**
+  - `canEditNote(facts)` is `!deleted && can(facts, 'note.edit', { restricted })`.
+  - `canViewWorkspaceFiles(facts)` is `can(facts, 'workspace.view')`.
+  - `loadNoteAccess` and `loadWorkspaceAccess` now also return `userId`, `workspaceId` and the workspace's type (one join more), so the facts are a `MemberActor`. `MEMBER_ROLES` and `RESTRICTED_ROLES` are gone.
+- **Tests:**
+  - **`matrix.test.ts`:** 388 rows, generated from compact tables:
+    - every action × owner, admin, editor and viewer in a shared workspace
+    - the note actions on a restricted note
+    - the owner in a personal workspace
+    - nine kinds of nobody × every action: unapproved, non-member, unknown, empty, `dm`, `player`, `Owner`, a `campaign` workspace, an unknown workspace
+    - the site admin × every action
+    - 31 special cases (owner self-management and ownership transfer, invite roles, missing facts, site deletes by type, an approved flag that isn't `true`, a fake site actor, an unknown action).
+    - Three `@ts-expect-error` lines prove the compiler catches a missing or unexpected resource.
+  - **Eight deliberate breaks of `can()`** each failed the matrix: restricted notes visible to everyone, viewers writing, the owner managing themselves, a missing fact failing open, the site admin deleting any workspace, approval ignored, any invite role, the owner leaving.
+  - **`src/lib/data/roles.test.ts`:** 22 cases.
+  - **`src/server/db/roles.contract.test.ts`:** on every engine, every listed value is stored. On Postgres and MySQL the CHECKs refuse `campaign`, `dm`, `player`, `superuser`, and admin or owner invites. SQLite stores them, which is why `parseRole` is the check there.
+  - **Totals:** 775 tests in 41 files, typecheck, `next build` and `check:boundaries` (183 files) all pass.
+- **Deviations from the plan:**
+  - **The matrix has 388 rows,** not about 120. It is generated, and the deny rows cover every action, not a sample.
+  - **The actor carries `approved`** and the stored strings, where the architect's sketch had a parsed role. So the refusals are tested in one place.
+- **For later tasks:**
+  - **DL-T9:** `openWorkspace` builds a `MemberActor` from its facts query and still throws `NotFound` for non-members. `can()` refusing them as well is a second line.
+  - **Repositories pass the note's real `restricted`.** For a link, pass whether either end is restricted; for a board move, the card's note. The SQL still adds `restricted = false` for editors and viewers.

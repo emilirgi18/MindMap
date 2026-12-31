@@ -2,30 +2,21 @@ import 'server-only'
 import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
 import { fromDbBool } from '@/server/db/values'
-import { MEMBER_ROLES } from './workspaces'
+import { can, type MemberActor } from './can'
 
-/** What the rules need to know about one user and one note. */
-export interface NoteAccessFacts {
-  approved: boolean
-  /** The user's role in the note's workspace, or null when not a member. */
-  role: string | null
-  restricted: boolean
-  deleted: boolean
+/** What the rules need to know about one user and one note: the actor in the note's workspace, and the note. */
+export interface NoteAccessFacts extends MemberActor {
+  readonly restricted: boolean
+  readonly deleted: boolean
 }
 
-/** Roles that may see and change restricted notes. */
-const RESTRICTED_ROLES = new Set(['owner', 'admin'])
-
 /**
- * Can this user change the note's document? Approved, a member who may
- * write (not a viewer), the note not deleted, and not restricted unless
- * owner or admin (spec §7). Denies anything it doesn't recognise, including
- * unknown roles. DL-T8's can() takes this over.
+ * Can this user change the note's document? `can(…, 'note.edit')` on a note
+ * that isn't in the trash. A thin wrapper until DL-T23 moves the doc route
+ * onto the scopes.
  */
 export function canEditNote(facts: NoteAccessFacts): boolean {
-  if (!facts.approved || facts.deleted) return false
-  if (facts.role === null || !MEMBER_ROLES.has(facts.role) || facts.role === 'viewer') return false
-  return !facts.restricted || RESTRICTED_ROLES.has(facts.role)
+  return !facts.deleted && can(facts, 'note.edit', { restricted: facts.restricted })
 }
 
 /** Loads the facts in one query. Null when the note doesn't exist. */
@@ -36,17 +27,21 @@ export async function loadNoteAccess(
 ): Promise<NoteAccessFacts | null> {
   const row = await db
     .selectFrom('notes as n')
+    .innerJoin('workspaces as w', 'w.id', 'n.workspace_id')
     .leftJoin('workspace_members as m', (join) =>
       join.onRef('m.workspace_id', '=', 'n.workspace_id').on('m.user_id', '=', userId),
     )
     .leftJoin('profiles as p', (join) => join.on('p.id', '=', userId))
-    .select(['n.restricted', 'n.deleted_at', 'm.role', 'p.approved'])
+    .select(['n.workspace_id', 'n.restricted', 'n.deleted_at', 'w.type', 'm.role', 'p.approved'])
     .where('n.id', '=', noteId)
     .executeTakeFirst()
   if (!row) return null
   return {
+    userId,
+    workspaceId: row.workspace_id,
     approved: fromDbBool(row.approved),
     role: row.role ?? null,
+    workspaceType: row.type,
     restricted: fromDbBool(row.restricted),
     deleted: row.deleted_at !== null,
   }

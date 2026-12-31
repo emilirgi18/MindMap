@@ -45,6 +45,10 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - A multi-row insert names the same columns in every row. Kysely fills a missing one with `DEFAULT` on Postgres and MySQL, but with `NULL` on SQLite, which breaks a NOT NULL column with a default (found in DL-T6).
   - On Postgres, Kysely's `kysely_migration` and `kysely_migration_lock` live in the schema `app_migrations` (`migrationTableSchema` in `createMigrator`), which Supabase's browser roles can't use. Elsewhere they sit beside the app tables (DL-T5).
 - **Names:** snake_case columns everywhere, Better Auth's tables included (through its field mapping).
+- **Policy** (DL-T8):
+  - `can(actor, action, resource)` takes the actor with its role, type and approval as stored, and parses them itself.
+  - A note action's `{ restricted }` is a required argument; a missing one counts as restricted.
+  - A new action needs a case in the `switch` (`never` check) and a row in the matrix.
 - **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints on Postgres and MySQL. SQLite gets none, because it can't change a constraint in place. `parseRole` validates on every engine.
 - **New tables on Supabase:** every Kysely migration that creates a table runs with a Supabase SQL step in the same transaction. That step revokes `anon` and `authenticated` and turns RLS on, because Supabase's default privileges grant new `public` tables to both.
 

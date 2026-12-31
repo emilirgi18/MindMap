@@ -95,6 +95,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - `src/lib/data/roles.ts`: `ROLES`, `WORKSPACE_TYPES`, `INVITE_ROLES` and `parseRole`.
 - `src/server/policy/can.ts`: one `switch` over the action, with one helper per rule family.
 - `matrix.test.ts`: about 120 rows, generated from a compact table of actions against roles plus the special cases: restricted notes, the owner's own role, a personal workspace, an unknown role, unapproved users and the site admin.
+- **Done in DL-T8 (2026-12-31):** `roles.ts`, `can()` and a matrix of 388 generated rows. The actor carries the stored role, type and approval, and `can()` parses them. Details are in `decisions/sde/data-layer.md`.
 
 **DL-T9 Scopes.**
 - **The facts query:** `profiles.approved`, `workspace_members.role`, and `workspaces.type` and `owner_id`, in one statement.

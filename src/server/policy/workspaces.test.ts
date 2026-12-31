@@ -1,18 +1,23 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { testEngines, testId, testMember, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
-import { canViewWorkspaceFiles, loadWorkspaceAccess } from './workspaces'
+import { canViewWorkspaceFiles, loadWorkspaceAccess, type WorkspaceAccessFacts } from './workspaces'
+
+const base: WorkspaceAccessFacts = { userId: 'u', workspaceId: 'w', approved: true, role: 'editor', workspaceType: 'shared' }
 
 describe('canViewWorkspaceFiles', () => {
   it.each(['owner', 'admin', 'editor', 'viewer'])('lets an approved %s in', (role) => {
-    expect(canViewWorkspaceFiles({ approved: true, role })).toBe(true)
+    expect(canViewWorkspaceFiles({ ...base, role })).toBe(true)
+    expect(canViewWorkspaceFiles({ ...base, role, workspaceType: 'personal' })).toBe(true)
   })
 
-  it('denies unapproved users, non-members and unknown roles', () => {
-    expect(canViewWorkspaceFiles({ approved: false, role: 'owner' })).toBe(false)
-    expect(canViewWorkspaceFiles({ approved: true, role: null })).toBe(false)
-    expect(canViewWorkspaceFiles({ approved: true, role: 'superuser' })).toBe(false)
-    expect(canViewWorkspaceFiles({ approved: true, role: '' })).toBe(false)
-    expect(canViewWorkspaceFiles({ approved: true, role: 'dm' })).toBe(false)
+  it('denies unapproved users, non-members, unknown roles and unknown workspace types', () => {
+    expect(canViewWorkspaceFiles({ ...base, approved: false, role: 'owner' })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, role: null })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, role: 'superuser' })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, role: '' })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, role: 'dm' })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, workspaceType: 'campaign' })).toBe(false)
+    expect(canViewWorkspaceFiles({ ...base, workspaceType: null })).toBe(false)
   })
 })
 
@@ -41,15 +46,22 @@ for (const engine of testEngines()) {
     })
 
     it('reads approval and the role in that workspace only', async () => {
-      expect(await loadWorkspaceAccess(t.db, EDITOR, W1)).toEqual({ approved: true, role: 'editor' })
-      expect(await loadWorkspaceAccess(t.db, EDITOR, W2)).toEqual({ approved: true, role: null })
-      expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual({ approved: false, role: 'viewer' })
+      const facts = (userId: string, workspaceId: string, approved: boolean, role: string | null, workspaceType: string | null) => ({
+        userId,
+        workspaceId,
+        approved,
+        role,
+        workspaceType,
+      })
+      expect(await loadWorkspaceAccess(t.db, EDITOR, W1)).toEqual(facts(EDITOR, W1, true, 'editor', 'shared'))
+      expect(await loadWorkspaceAccess(t.db, EDITOR, W2)).toEqual(facts(EDITOR, W2, true, null, null))
+      expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual(facts(NEW, W1, false, 'viewer', 'shared'))
     })
 
     // A membership can't outlive its profile: the foreign key cascades. So
     // the case left to cover is a user the database has never seen.
     it('treats a user without a profile as not approved and not a member', async () => {
-      expect(await loadWorkspaceAccess(t.db, testId('u-ghost'), W2)).toEqual({ approved: false, role: null })
+      expect(await loadWorkspaceAccess(t.db, testId('u-ghost'), W2)).toMatchObject({ approved: false, role: null, workspaceType: null })
     })
   })
 }

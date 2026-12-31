@@ -3,7 +3,15 @@ import { testEngines, testId, testMember, testNote, testProfile, testWorkspace, 
 import { toDbBool, toDbTime } from '@/server/db/values'
 import { canEditNote, loadNoteAccess, type NoteAccessFacts } from './notes'
 
-const base: NoteAccessFacts = { approved: true, role: 'editor', restricted: false, deleted: false }
+const base: NoteAccessFacts = {
+  userId: 'u',
+  workspaceId: 'w',
+  approved: true,
+  role: 'editor',
+  workspaceType: 'shared',
+  restricted: false,
+  deleted: false,
+}
 
 describe('canEditNote', () => {
   it.each([
@@ -24,11 +32,13 @@ describe('canEditNote', () => {
     expect(canEditNote({ ...base, approved: false })).toBe(false)
     expect(canEditNote({ ...base, role: 'owner', deleted: true })).toBe(false)
     expect(canEditNote({ ...base, role: 'superuser' })).toBe(false)
+    expect(canEditNote({ ...base, workspaceType: null })).toBe(false)
   })
 
   it('denies the names the switch retired', () => {
     expect(canEditNote({ ...base, role: 'dm' })).toBe(false)
     expect(canEditNote({ ...base, role: 'player' })).toBe(false)
+    expect(canEditNote({ ...base, workspaceType: 'campaign' })).toBe(false)
   })
 })
 
@@ -73,8 +83,11 @@ for (const engine of testEngines()) {
 
     it('reads role, approval, restriction and deletion', async () => {
       expect(await loadNoteAccess(t.db, U.editor, N.secret)).toEqual({
+        userId: U.editor,
+        workspaceId: W1,
         approved: true,
         role: 'editor',
+        workspaceType: 'shared',
         restricted: true,
         deleted: false,
       })

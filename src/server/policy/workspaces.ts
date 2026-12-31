@@ -2,26 +2,21 @@ import 'server-only'
 import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
 import { fromDbBool } from '@/server/db/values'
-
-/** Roles the app knows, as 0003_switch names them. Anything else is denied. */
-export const MEMBER_ROLES: ReadonlySet<string> = new Set(['owner', 'admin', 'editor', 'viewer'])
+import { can, type MemberActor } from './can'
 
 /** What the rules need to know about one user and one workspace. */
-export interface WorkspaceAccessFacts {
-  approved: boolean
-  /** The user's role in the workspace, or null when not a member. */
-  role: string | null
-}
+export type WorkspaceAccessFacts = MemberActor
 
 /**
- * Can this user open the workspace's files (note images)? Approved and a
- * member, viewers included (spec §7). Denies unknown roles.
+ * Can this user open the workspace's files (note images)? `can(…,
+ * 'workspace.view')`: any approved member, viewers included. A thin wrapper
+ * until DL-T23 moves the image route onto the scopes.
  */
 export function canViewWorkspaceFiles(facts: WorkspaceAccessFacts): boolean {
-  return facts.approved && facts.role !== null && MEMBER_ROLES.has(facts.role)
+  return can(facts, 'workspace.view')
 }
 
-/** Loads the facts in one query. A user without a profile is not approved. */
+/** Loads the facts in one query. A user without a profile is not approved; a non-member has no role and no type. */
 export async function loadWorkspaceAccess(
   db: Kysely<Database>,
   userId: string,
@@ -32,8 +27,15 @@ export async function loadWorkspaceAccess(
     .leftJoin('workspace_members as m', (join) =>
       join.on('m.workspace_id', '=', workspaceId).onRef('m.user_id', '=', 'p.id'),
     )
-    .select(['p.approved', 'm.role'])
+    .leftJoin('workspaces as w', 'w.id', 'm.workspace_id')
+    .select(['p.approved', 'm.role', 'w.type'])
     .where('p.id', '=', userId)
     .executeTakeFirst()
-  return { approved: fromDbBool(row?.approved), role: row?.role ?? null }
+  return {
+    userId,
+    workspaceId,
+    approved: fromDbBool(row?.approved),
+    role: row?.role ?? null,
+    workspaceType: row?.type ?? null,
+  }
 }

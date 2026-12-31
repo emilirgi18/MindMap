@@ -1,6 +1,22 @@
 # Handoff
 
-**From:** SDE/DevOps (`data-layer` DL-T7, 2026-12-31) → **To:** SDE, DL-T8 (policy)
+**From:** SDE (`data-layer` DL-T8, 2026-12-31) → **To:** SDE, DL-T9 (scopes and revision)
+
+- **DL-T8 done** (`decisions/sde/data-layer.md`):
+  - **`src/lib/data/roles.ts`:** the role and type lists, with a parse function for each.
+  - **`src/server/policy/can.ts`:** `can(actor, action, resource)`, pure, over 21 actions.
+  - **The actor:** a `MemberActor` is `{ userId, workspaceId, approved, role, workspaceType }`, as stored. A `SiteActor` is `{ userId, site: true }`.
+  - **Typed resources:** a note action needs `{ restricted }`.
+  - **Tests:** the matrix has 388 rows, and the CHECK contract test proves the migrations' constraints match `roles.ts`.
+  - **Wrappers:** `canEditNote` and `canViewWorkspaceFiles` call `can()` until DL-T23.
+- **DL-T9 next:**
+  - **The functions:** `openWorkspace`, `writeWorkspace` (bumps the revision first), `openSite` and `readRevision`, in `src/server/repos/scope.ts`.
+  - **The facts query** (approved, role, type, owner_id) builds the `MemberActor`. Throw `NotFound` for non-members and unapproved users, then let writers call `can()`.
+  - **Once `loadNoteAccess` and `loadWorkspaceAccess` read through the scopes,** take `src/server/policy/notes.ts` and `workspaces.ts` off the `db` list in `scripts/boundary-allowlist.json`.
+- **Pushed:** up to DL-T7 (`cb7c37f`). The DL-T7 record and DL-T8 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T7 (2026-12-31)
 
 - **DL-T7 done** (`decisions/sde/data-layer.md`, `decisions/devops/ci.md`):
   - **CI services:** CI starts Postgres 17 and MySQL 8.4 and runs every contract test on them too.
@@ -12,12 +28,6 @@
   - Vercel built nothing for the branch.
   - This record's commit is local only.
 - **Every push of this branch runs CI.** None deploys anything; a merge into `main` still needs a go-ahead.
-- **Then DL-T8:**
-  - `src/lib/data/roles.ts`.
-  - `src/server/policy/can.ts`.
-  - The matrix test.
-  - Taking the two policy modules off the `db` list is for DL-T9, when their queries move into scopes.
-- **Nothing live changed.**
 
 ## Earlier: DL-T6 (2026-12-31)
 
