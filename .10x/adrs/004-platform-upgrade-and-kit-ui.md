@@ -1,6 +1,6 @@
 # ADR-004: Platform upgrade in version steps, then every screen on `@emilirgi/ui` with a Parchment theme
 
-**Status:** Proposed (follows the spec the user approved on 2026-12-31; waiting for the user's approval of this record)
+**Status:** Accepted (approved by the user in chat, 2026-12-31)
 **Date:** 2026-12-31
 **Feature:** platform-upgrade (sub-project 2 of `general-notes`)
 **Author:** 10x-Team (Architect + Staff Engineer)

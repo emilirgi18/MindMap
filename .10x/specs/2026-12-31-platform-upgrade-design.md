@@ -75,7 +75,7 @@ Merge into `main`; Vercel deploys production. No database change, so rolling bac
 
 ### Shell
 - `AppShell` and `AppHeader`: brand, Graph, Board, Timeline, Members, and an account `DropdownMenu` (sign out, and "Site admin" for site admins, as today's Admin link). It's called Site admin so it isn't confused with the workspace role Admin below. Files is added in `files-page`.
-- Sidebar (`nav` slot): the workspace switcher and the notes `Tree`. The tree reorders notes and moves them into folders by dragging (`onReorder`, `allowsDropInto`, `moveTreeItems`), and by keyboard.
+- Sidebar (`nav` slot): the workspace switcher and the notes `Tree`. Dragging a note or folder onto a folder (or the top level) moves it there (`allowsDropInto`, `moveTreeItems`), and the keyboard can do the same. The order inside a folder stays as today (notes by last edited, folders by creation): no position is stored for them, and storing one would be a database change. *(Corrected in planning, 2026-12-31.)*
 - `CommandPalette` (⌘K) replaces the sidebar search and matches titles and tags.
 - At phone width the sidebar collapses behind a menu button.
 
