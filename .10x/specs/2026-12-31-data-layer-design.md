@@ -172,6 +172,7 @@ Other rules, kept from today unless marked new:
 - **Profiles:** a user sees their own profile and those of co-members (name, email). The site admin sees everyone.
 - **New, slightly tighter:** links are returned only when the notes at both ends are visible. Today only the source note is checked.
 - **The site admin** isn't a member of other people's workspaces through that role. The site pages list and manage, but don't open notes.
+- **Added in phase 1 (PM, 2026-12-31): viewers get a read-only interface.** The editor and title are read-only, and there are no create, rename, move, delete or restricted controls. Tags and links have no add or remove controls, the board and timeline can't be moved, and there's no image upload. Details: `decisions/product-manager/data-layer.md`.
 
 **Enforcement:**
 - **Loading the facts:**

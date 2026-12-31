@@ -1,18 +1,25 @@
 # Handoff
 
-**From:** brainstorming (`data-layer`, 2026-12-31) → **To:** Phase 1 (CTO + PM), then Phase 2 (architect + staff engineer, ADR-008)
+**From:** CTO + PM (`data-layer` phase 1, 2026-12-31) → **To:** Architect + Staff Engineer (phase 2: ADR-008, `decisions/architect/data-layer.md`, `decisions/staff-engineer/data-layer.md`)
 
-- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`. Approved by the user on 2026-12-31 ("Spec approved"), after approving its four sections in chat (architecture and data flow; sign-in; rules and roles; schema and cut-over). Its §1 lists the ten decisions; nothing is open except what §16 leaves to planning.
-- **Branch:** `claude/awesome-shtern-af3bba`, fast-forwarded onto `c609f59` (release 2 delivery notes from `platform-redesign`), so it carries those notes to `main` with the next merge.
-- **Next:**
-  1. Write `decisions/cto/data-layer.md`, `decisions/product-manager/data-layer.md`, and their index lines.
-  2. Write ADR-008 and `decisions/architect/data-layer.md` and `decisions/staff-engineer/data-layer.md`.
-  3. Plan, with the Realtime token spike (spec §6) as the first task. If Realtime refuses a server-signed token, stop and choose a fallback with the user.
+- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`, approved by the user on 2026-12-31 ("Spec approved"). §1 lists the decisions, and §16 lists what design and planning settle.
+- **Phase 1:**
+  - `decisions/cto/data-layer.md`: verdict build now, in one release, with the brainstorming choices and their accepted costs in one table.
+  - `decisions/product-manager/data-layer.md`: stories and visible changes. It adds one requirement to spec §7 (marked there): **viewers get a read-only interface**, with no write controls anywhere.
+- **For the ADR (phase 2):**
+  - Record the decisions: the data layer with scoped repositories, Better Auth on `profiles`, revision polling, and the two migration histories.
+  - Record the Realtime token design (spec §6) with its fallbacks.
+  - Pick the JWT signer (`jose` or Node `crypto`).
+  - Define the module boundaries the CI check enforces (spec §3).
+- **For planning (phase 3):**
+  - The Realtime token spike comes first. If Realtime refuses a server-signed token, stop and choose a fallback with the user.
+  - Then the GET route list, Better Auth's column mapping from `npx auth generate` (1.7.x), and the claim format.
+- **Branch:** `claude/awesome-shtern-af3bba`, fast-forwarded onto `c609f59` (release 2 delivery notes), so it carries those notes to `main` with the next merge. Not pushed.
 - **Facts found:**
   - The project's anon key is a legacy JWT, so a legacy JWT secret exists to sign Realtime tokens.
-  - Docker, the Supabase CLI, `pg_dump` and `psql` aren't installed on this machine, so the drift check and the rehearsal use read-only introspection and PGlite (spec §10).
-  - The migration files leave 39 RLS policies (not 47), 13 functions and 6 triggers.
-- **Nothing has touched the live database or production** in this phase.
+  - Docker, the Supabase CLI, `pg_dump` and `psql` aren't installed on this machine. The drift check and the rehearsal use read-only introspection and PGlite.
+  - The migration files leave 39 RLS policies, 13 functions and 6 triggers.
+- **Nothing has touched the live database or production** in phases 0 and 1.
 
 ## Earlier: platform-upgrade delivered (DevOps, R2-T18, 2026-12-31)
 
