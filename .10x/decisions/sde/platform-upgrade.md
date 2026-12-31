@@ -157,3 +157,30 @@
   - Escape clears the text, then closes, and focus returns to the trigger or the editor. Ctrl+K from inside the editor left the note's text unchanged.
   - 390×844: the search row is filled, a tap opens the palette (364px wide, 44px rows), and there's no document scroll. No console errors.
   - Not pressed: New note, which would create a note. It calls the same action as the tree's New note button.
+
+### R2-T6 note screen (2026-12-31)
+- **`NoteView`:** only the markup changed; the loading, saving and leave-flush code (ADR-006) is as it was.
+  - The title is Newsreader at `text-h2`, weight 500. The page edge is 16px on phones and 40px from `md` up.
+  - Restricted is the kit's `Switch`. Its description is `RESTRICTED_HELP`, given to screen readers by `aria-describedby` and on hover by a `title`. People who can't change it see a quiet "Restricted" with the icon, only when the note is restricted.
+  - The linked graph is a kit `ToggleButton` (ghost, sm) with its words. An icon alone didn't say what it opens.
+  - The save status is `text-small` muted; "Unsaved" is in the danger colour.
+  - The controls row wraps on a phone, so "Saved" goes to a second line when someone else is in the note.
+  - The note's text is set to 72ch so lines stay readable (it was the full width). Headings in the text are Newsreader at 500.
+  - Image errors are kit toasts ("That image can't go in a note", or "The image could not be uploaded") instead of a red banner. A failed load shows a kit "Try again" button.
+  - The panel row's border is `border-line`. The panels themselves are R2-T7.
+- **`Toolbar`:** the kit's `Toolbar` with `ToolbarAction`s and icons from `icons.ts`. Arrow keys move along it, and what doesn't fit goes into a "More formatting" menu (seven of fourteen on a 390px phone). Buttons show as pressed when the style is on and put the cursor back in the text.
+  - Renamed: "Ordered list" is "Numbered list", "Blockquote" is "Quote", "Horizontal rule" is "Divider".
+  - The image picker accepts `IMAGE_TYPES`, now exported from `images.ts`, so it offers exactly what uploads take.
+- **`PresenceBar`:** the kit's `AvatarGroup` named "Also in this note", up to 4 `Avatar`s at 32px with a "+N" count. Each ring is the person's cursor colour, so the avatar and the cursor can be matched. The kit's own "+N" is 40px, so the count is drawn here at 32px.
+- **Colours for people (`src/lib/yjs/utils.ts`):** eight new `USER_COLORS`, dark enough for surface-coloured name labels (4.5:1 or more; utils.test.ts checks, 2 tests). None is the rust. They live there as data colours, like the graph's. The cursor label text is `--color-surface`. Members' avatars use the same list.
+- **Links to other notes (the signature):** a linked note shows as its title in ink with a quiet underline and a small rust dot before it: `LinkDot` (`src/components/LinkDot.tsx`, styled by `.note-dot`), which R2-T7's backlinks and linked notes will use too. A link to a note that doesn't exist yet is muted and dashed, with no dot. Pressing it still makes the note. Links no longer show their `[[ ]]` brackets; the stored text keeps them.
+- Checks: 162 tests (was 160), type check, clean build, contrast passes, one `react-aria-components`, no palette classes, hex, uppercase, italic or `transition-all` in the changed files. Production build in the pane, test workspace only:
+  - 1440×900: the title is Newsreader 48px/500 and the text column is 727px. Bold on and off showed as pressed and not pressed, left the text unchanged and kept the cursor in the editor.
+  - Restricted on Weekly plan turned on (the tree showed "Weekly plan, restricted") and back off.
+  - The linked graph opened and closed.
+  - 390×844: no document scroll either way, the More menu lists the other seven with their states, and the controls row wraps.
+  - Weekly plan's text was the same at the end. No console errors.
+  - None of the test notes has a link to another note, and I didn't type into them. So I checked the link look on a sample drawn outside the editor (ink text, rust dot, dashed missing link) and then removed it.
+  - Not checked: two people typing at once (cursor labels) and an image upload.
+- `LinkDot` came in a second commit, checked by the type check and tests only; it draws the same element the browser check saw.
+- Still dark until later tasks: the linked graph panel and the panels under the note (R2-T7).

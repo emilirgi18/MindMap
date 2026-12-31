@@ -1,14 +1,18 @@
 # Handoff
 
-**From:** SDE (R2-T5 search palette, 2026-12-31) → **To:** SDE (R2-T6 note screen)
+**From:** SDE (R2-T6 note screen, 2026-12-31) → **To:** SDE (R2-T7 note panels)
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette. Details: `decisions/sde/platform-upgrade.md`.
-- **To raise at the pilot (T8):** the places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
-- **State between tasks:** the shell, the notes tree and the search palette are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why, and what the kit would need to bring drag back). The note screen's toolbar and panels, the board, timeline, graph, members, admin and auth pages are still dark. The v3 palette block stays until T16.
-- **Next, R2-T6 note screen:** `NoteView`'s markup and styling only; all its sync logic stays (ADR-006). The title in Newsreader, the kit's `Toolbar` and `ToggleButton` for formatting (today a dark bar), a `Switch` labelled Restricted with `RESTRICTED_HELP` (today "DM only"), `AvatarGroup` for presence, prose and collaboration cursor styles for Parchment (`getUserColor` needs a palette that reads on the light ground). The panels (tags, links, board, timeline, graph) are R2-T7. Approach: `decisions/senior-engineer/platform-upgrade.md`.
-- **To raise at the pilot (T8), too:** a note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen. Details: `decisions/sde/platform-upgrade.md`.
+- **State between tasks:** the shell, the notes tree, the search palette and the note screen (title, toolbar, Restricted, presence, text and cursor styles, links to other notes) are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why). Still dark: the panels under the note and the linked graph panel, the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
+- **Next, R2-T7 note panels:** `NoteLinksPanel` (backlinks and linked notes, each with `LinkDot` from `src/components/LinkDot.tsx`, and a kit `ComboBox` to link a note), `TagsPanel` (kit `TagInput`), `BoardPanel` (kit `Select` for the column, and the timeline add), and `NoteGraphPanel` (light, until R2-T12 does the full graph). Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- **To raise at the pilot (T8):**
+  - The places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
+  - A note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
+  - Links to other notes no longer show `[[ ]]` in the text, only the dot and the title. The stored text keeps the brackets.
+  - Not yet seen in the browser: two people typing at once (cursor labels in the new colours) and an image upload's toast.
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
+- Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001, next to `mindmap-prod` on 3000. Run `rm -rf .next && npx next build` first, and restart any running `next start` after a build.
 - CI: the CI session pushed `.github/workflows/ci.yml` to `main` (`86d8d14`), after this branch's base. CI passed on `main` (run 52899557781). The CI branch `claude/quizzical-panini-61327f` has one more commit, `ed3c9c1` (its production check in `decisions/devops/ci.md`), not pushed: bring it along at the next merge into `main`. Merge `main` into this branch before T17; its `.10x/status.md` change may conflict with this branch's, keep both.
 
 ## Earlier: release 1 and follow-ups live (2026-12-31)
