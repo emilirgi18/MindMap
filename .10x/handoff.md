@@ -1,6 +1,17 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T2, 2026-12-31) → **To:** SDE, DL-T3 (the db foundation)
+**From:** SDE (`data-layer` DL-T3, 2026-12-31) → **To:** SDE, DL-T4 (the baseline migration and the contract harness)
+
+- **DL-T3 done** (`decisions/sde/data-layer.md`):
+  - `createDb` speaks Postgres, MySQL and SQLite.
+  - The helpers are in `src/server/db/{values,sql}.ts` and the errors in `src/server/errors.ts`. `schema.ts` types all nine live tables.
+  - Four deviations from the standards, all written into the staff-engineer file: times are bound as `Date`; no `INSERT IGNORE`; the LIKE escape is `!`; `forUpdate(executor, query)`.
+- **DL-T4 next:**
+  - `0001_baseline` (all nine tables as live has them), the migrator and the engine harness (SQLite, PGlite, plus Postgres and MySQL by env).
+  - Move `docStore.test.ts` onto the harness, and run the DL-T3 helper tests on every engine. That includes proving that MySQL counts an update to the same values as 1 row.
+  - Scripts that import `src/server/db/index.ts` need `node --conditions=react-server`.
+
+## Earlier: DL-T2 (2026-12-31)
 
 - **DL-T2 done** (`decisions/sde/data-layer.md`):
   - `better-auth` 1.7.32 is installed, using the project's own Kysely. The adapter call is `database: { db, type }`.
@@ -8,7 +19,6 @@
   - DL-T15 turns off implicit email linking, to keep the spec's "never by email".
   - The column list and our type choices for `0002_expand` are in the SDE file.
   - Live profiles are clean (counts only): no case or duplicate email problems, one Google identity each.
-- **DL-T3 next:** the db foundation (the MySQL dialect with `FOUND_ROWS`, the SQLite pragma, and the portable helpers). It touches nothing live.
 
 ## Earlier: DL-T1 (2026-12-31)
 

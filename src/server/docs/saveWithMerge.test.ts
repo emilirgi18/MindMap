@@ -3,7 +3,7 @@ import type { Kysely } from 'kysely'
 import * as Y from 'yjs'
 import { createDb, type Database } from '@/server/db'
 import { createTestSchema } from '@/server/db/testing'
-import { toDbBool } from '@/server/db/values'
+import { toDbBool, toDbTime } from '@/server/db/values'
 import { createKyselyDocStore, type DocStore } from './docStore'
 import { saveWithMerge } from './saveWithMerge'
 
@@ -33,7 +33,7 @@ describe('saveWithMerge (ADR-006) on sqlite', () => {
     await createTestSchema(db)
     await db
       .insertInto('notes')
-      .values({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, dm_only: toDbBool(false) })
+      .values({ id: 'n1', workspace_id: 'w1', body: 'start', yjs_state: v0, yjs_version: 0, dm_only: toDbBool(false), created_at: toDbTime(), updated_at: toDbTime() })
       .execute()
     store = createKyselyDocStore(db)
   })

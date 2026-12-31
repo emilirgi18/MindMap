@@ -22,13 +22,13 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 ## Portable SQL helpers (`src/server/db/values.ts`, `sql.ts`)
 - **Booleans:** `toDbBool` and `fromDbBool` (exist).
 - **Times:**
-  - `toDbTime(date)` and `fromDbTime(value)`. Repositories return ISO 8601 strings in UTC.
-  - `mysql2` uses `timezone: 'Z'`. SQLite stores ISO strings ending in `Z`, so text order is time order.
+  - `toDbTime(value)` returns a `Date` to bind, and `fromDbTime(value)` returns ISO 8601 in UTC. Repositories return ISO strings.
+  - `mysql2` uses `timezone: 'Z'`, and each connection sets `time_zone = '+00:00'`. On SQLite the connection wrapper stores a `Date` as ISO text ending in `Z` (Better Auth's format), so text order is time order. Changed in DL-T3: times were to be bound as text.
 - **Ids:** `newId()` from `uuid` v7. Existing v4 ids stay.
-- **Unique pairs** (tags, links): `insertIgnore(executor, table, values, conflictColumns)` uses `onConflict(...).doNothing()` on Postgres and SQLite, and `INSERT IGNORE` on MySQL. `upsert(...)` uses `onConflict(...).doUpdateSet` or `onDuplicateKeyUpdate`.
-- **Search:** `lower(col) LIKE lower(?) ESCAPE '\'`, with `escapeLike()` applied to user input.
+- **Unique pairs** (tags, links): `insertIgnore(executor, table, values, conflictColumns)` uses `onConflict(...).doNothing()` on Postgres and SQLite. On MySQL it uses a no-op `ON DUPLICATE KEY UPDATE`, not `INSERT IGNORE`, which would also hide foreign-key errors (changed in DL-T3). It returns nothing. `upsert(...)` writes one row, with `onConflict(...).doUpdateSet` or `onDuplicateKeyUpdate`.
+- **Search:** `containsText(column, term)`, which is `lower(col) LIKE ? ESCAPE '!'` with the term lowercased and passed through `escapeLike()`. `!` replaced a backslash in DL-T3, because MySQL writes a backslash in `ESCAPE` differently.
 - **Trees:** `WITH RECURSIVE` through Kysely's `withRecursive`.
-- **Dialect branches** live only in `src/server/db/`. Repositories and services stay dialect-free.
+- **Dialect branches** live only in `src/server/db/`, through `dialectOf(executor)`. Repositories and services stay dialect-free. Row locks use `forUpdate(executor, query)`.
 - **Column types:**
   - Indexed or unique text uses `varchar(n)` on MySQL (tag names 100, tokens 64, emails 320).
   - `body` and `yjs_state` use `longtext` on MySQL.

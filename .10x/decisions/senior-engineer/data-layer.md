@@ -19,7 +19,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - Note the exact columns, and confirm the adapter call.
 - **Done:** `database: { db, type }`, and there is no `issuer` column. The columns and the type choices are in `decisions/sde/data-layer.md`.
 
-**DL-T3 db foundation.**
+**DL-T3 db foundation.** Done; what was built and where it departs from this list are in `decisions/sde/data-layer.md`.
 - **`src/server/db/index.ts`:**
   - `DatabaseDialect` adds `mysql`.
   - `mysqlDialect` uses `createPool({ uri, flags: ['FOUND_ROWS'], timezone: 'Z', dateStrings: false, connectionLimit: 3 })`. `mysql2` is added to `serverExternalPackages`.

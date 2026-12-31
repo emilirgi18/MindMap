@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Kysely } from 'kysely'
 import { createDb, type Database } from '@/server/db'
-import { createTestSchema } from '@/server/db/testing'
-import { toDbBool } from '@/server/db/values'
+import { createTestSchema, testProfile, testMember, testNote } from '@/server/db/testing'
+import { toDbBool, toDbTime } from '@/server/db/values'
 import { canEditNote, loadNoteAccess, type NoteAccessFacts } from './notes'
 
 const base: NoteAccessFacts = { approved: true, role: 'player', restricted: false, deleted: false }
@@ -36,25 +36,25 @@ describe('loadNoteAccess on sqlite', () => {
     await db
       .insertInto('profiles')
       .values([
-        { id: 'u-owner', approved: toDbBool(true) },
-        { id: 'u-player', approved: toDbBool(true) },
-        { id: 'u-new', approved: toDbBool(false) },
+        testProfile('u-owner', true),
+        testProfile('u-player', true),
+        testProfile('u-new', false),
       ])
       .execute()
     await db
       .insertInto('workspace_members')
       .values([
-        { workspace_id: 'w1', user_id: 'u-owner', role: 'owner' },
-        { workspace_id: 'w1', user_id: 'u-player', role: 'player' },
+        testMember('w1', 'u-owner', 'owner'),
+        testMember('w1', 'u-player', 'player'),
       ])
       .execute()
     await db
       .insertInto('notes')
       .values([
-        { id: 'open', workspace_id: 'w1', dm_only: toDbBool(false) },
-        { id: 'secret', workspace_id: 'w1', dm_only: toDbBool(true) },
-        { id: 'trashed', workspace_id: 'w1', dm_only: toDbBool(false), deleted_at: '2026-12-01T00:00:00Z' },
-        { id: 'elsewhere', workspace_id: 'w2', dm_only: toDbBool(false) },
+        testNote({ id: 'open', workspace_id: 'w1', dm_only: toDbBool(false) }),
+        testNote({ id: 'secret', workspace_id: 'w1', dm_only: toDbBool(true) }),
+        testNote({ id: 'trashed', workspace_id: 'w1', dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
+        testNote({ id: 'elsewhere', workspace_id: 'w2', dm_only: toDbBool(false) }),
       ])
       .execute()
   })

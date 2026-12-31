@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Kysely } from 'kysely'
 import { createDb, type Database } from '@/server/db'
 import { createTestSchema } from '@/server/db/testing'
-import { toDbBool } from '@/server/db/values'
+import { toDbBool, toDbTime } from '@/server/db/values'
 import { createKyselyDocStore, type DocStore } from './docStore'
 
 // Contract tests for DocStore. They run on in-memory SQLite here. The same
@@ -20,12 +20,13 @@ for (const engine of engines) {
     beforeEach(async () => {
       db = engine.make()
       await createTestSchema(db)
+      const at = { created_at: toDbTime(), updated_at: toDbTime() }
       await db
         .insertInto('notes')
         .values([
-          { id: 'n1', workspace_id: 'w1', body: 'hello', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false) },
-          { id: 'legacy', workspace_id: 'w1', body: '# Old note', yjs_state: null, yjs_version: 0, dm_only: toDbBool(false) },
-          { id: 'gone', workspace_id: 'w1', body: '', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false), deleted_at: '2026-12-01T00:00:00Z' },
+          { id: 'n1', workspace_id: 'w1', body: 'hello', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false), ...at },
+          { id: 'legacy', workspace_id: 'w1', body: '# Old note', yjs_state: null, yjs_version: 0, dm_only: toDbBool(false), ...at },
+          { id: 'gone', workspace_id: 'w1', body: '', yjs_state: 'AAA=', yjs_version: 0, dm_only: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z'), ...at },
         ])
         .execute()
       store = createKyselyDocStore(db)

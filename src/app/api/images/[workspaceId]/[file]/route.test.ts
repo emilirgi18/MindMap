@@ -2,8 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Kysely } from 'kysely'
 import { NextRequest } from 'next/server'
 import { createDb, type Database } from '@/server/db'
-import { createTestSchema } from '@/server/db/testing'
-import { toDbBool } from '@/server/db/values'
+import { createTestSchema, testMember, testProfile } from '@/server/db/testing'
 
 // The route against the SQLite fixtures, with Supabase stubbed: who is signed
 // in, and what storage answers when asked to sign a path.
@@ -47,17 +46,17 @@ beforeAll(async () => {
   await db
     .insertInto('profiles')
     .values([
-      { id: 'u-member', approved: toDbBool(true) },
-      { id: 'u-outsider', approved: toDbBool(true) },
-      { id: 'u-unapproved', approved: toDbBool(false) },
+      testProfile('u-member', true),
+      testProfile('u-outsider', true),
+      testProfile('u-unapproved', false),
     ])
     .execute()
   await db
     .insertInto('workspace_members')
     .values([
-      { workspace_id: WS, user_id: 'u-member', role: 'player' },
-      { workspace_id: WS, user_id: 'u-unapproved', role: 'player' },
-      { workspace_id: OTHER_WS, user_id: 'u-outsider', role: 'owner' },
+      testMember(WS, 'u-member', 'player'),
+      testMember(WS, 'u-unapproved', 'player'),
+      testMember(OTHER_WS, 'u-outsider', 'owner'),
     ])
     .execute()
 })

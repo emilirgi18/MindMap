@@ -76,3 +76,34 @@ create policy "spike: claim send" on realtime.messages for insert to authenticat
 **Read-only check of live** (counts only): 9 profiles, none with an uppercase email, no duplicate emails ignoring case, none without a name. 9 Google identities, one per profile, and no profile without one. The unique email index and the account import have nothing to settle.
 
 **Effect on the plan:** none on the order or size. DL-T3 is next.
+
+## DL-T3 db foundation: done (2026-12-31)
+- **Packages:** `mysql2` ^3.27.0 and `uuid` ^14.0.3. `mysql2` is added to `serverExternalPackages`, as Next's built-in list doesn't include it; `pg` and `better-sqlite3` are already on that list.
+- **`src/server/db/index.ts`:**
+  - `DatabaseDialect` is `postgres | mysql | sqlite`, and `readDbConfig` accepts all three. `Executor` is `Kysely<Database> | Transaction<Database>`.
+  - `dialectOf(executor)` reads Kysely's adapter (`PostgresAdapter`, `MysqlAdapter`, `SqliteAdapter`), so repositories never pass the engine around. PGlite is expected to use `PostgresAdapter`; DL-T4 confirms it.
+  - **MySQL:** a `mysql2` pool with `flags: ['FOUND_ROWS']`, `timezone: 'Z'`, `dateStrings: false`, 3 connections and the same TLS rule as Postgres. Each new connection runs `set time_zone = '+00:00'`, so `NOW()` is UTC too.
+  - **SQLite:** `foreign_keys = ON` on every connection. A file database (not `:memory:`) also gets WAL and a 5-second busy timeout, because the dev server and the scripts share it.
+  - **`portableSqlite`** wraps better-sqlite3. A `Date` is bound as `toISOString()` and a boolean as 0/1, since better-sqlite3 can bind neither.
+- **`values.ts`:** `newId()` makes a UUIDv7. `toDbTime(value = now)` returns a `Date` to bind, and `fromDbTime` returns ISO 8601 in UTC from a `Date` or text. A time with no zone, such as SQLite's `CURRENT_TIMESTAMP`, is read as UTC, not local time.
+- **`sql.ts`:** `insertIgnore`, `upsert` (one row), `escapeLike`, `containsText(column, term)` and `forUpdate(executor, query)` (a no-op on SQLite).
+- **`src/server/errors.ts`:**
+  - The typed errors `BadRequest`, `Unauthorized`, `Forbidden`, `NotFound` and `Conflict`, each with a default message that is safe to show.
+  - `toActionResult` answers `{ data }` or `{ error }`. `toRouteResponse` answers JSON with `no-store`; `Forbidden` becomes 404.
+  - Both call `unstable_rethrow` (still `unstable_` in Next 16.5), so `redirect()` and `notFound()` reach Next.
+  - `logUnexpected` logs the tag, the error name, its code and the stack frames, never the message.
+- **`schema.ts`** types all nine tables as live has them, checked read-only on 2026-12-31. A timestamp is read as `Date | string` and written as a `Date`. Columns whose live default is a function (`now()`, `gen_random_uuid()`) are required on insert, because only Postgres has those defaults. Constant defaults are `Generated`. DL-T5 adds the expand columns and Better Auth's tables.
+- **Tests:** 31 new: `values`, `index` (the MySQL setup through a fake `mysql2` pool, SQLite's Date and boolean binding, foreign keys), `sql` (run on SQLite; compiled for Postgres and MySQL with a driver that answers nothing) and `errors`. The full suite passes: 259 tests. `npm run typecheck` is clean, and `next build` passes.
+- **Fixture:** `testing.ts` gains `testProfile`, `testMember` and `testNote`, which fill the newly required columns. Three existing tests use them. DL-T4 replaces `createTestSchema` with the real migrations.
+
+**Deviations from the standards file (`decisions/staff-engineer/data-layer.md`), now corrected there:**
+1. **Times are bound as a `Date`, not as text.** It isn't certain that MySQL accepts the `Z` suffix, and every engine's driver handles a `Date`, SQLite's through `portableSqlite`. SQLite then stores exactly the format Better Auth writes.
+2. **No `INSERT IGNORE` on MySQL.** It also turns foreign-key and data errors into warnings. `insertIgnore` uses `ON DUPLICATE KEY UPDATE <first key column> = <itself>` instead, so only a duplicate is skipped. It returns nothing: with `FOUND_ROWS`, MySQL reports a skipped duplicate as 1 row, the same as an insert.
+3. **The LIKE escape character is `!`, not a backslash.** A backslash in `ESCAPE` is written `'\\'` on MySQL but `'\'` on Postgres and SQLite. `!` is the same everywhere.
+4. **`forUpdate(executor, query)`** reads the engine from the executor rather than taking a dialect argument.
+
+**Notes for later tasks:**
+- **DL-T4:** a script that imports `src/server/db/index.ts` (which has `import 'server-only'`) must run with `node --conditions=react-server`, which turns `server-only` into an empty module. `values.ts` has no such import, so the seed can use `newId` directly.
+- **Counts:** `count(*)` comes back as a string from Postgres (int8) and as a number from MySQL and SQLite. Always wrap it in `Number(...)`.
+- **SQLite's `lower()`** folds ASCII letters only, so a search for "É" is case-sensitive in local development. Postgres and MySQL fold every letter.
+- The project has no ESLint config, so lint isn't a gate.

@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Kysely } from 'kysely'
 import { createDb, type Database } from '@/server/db'
-import { createTestSchema } from '@/server/db/testing'
-import { toDbBool } from '@/server/db/values'
+import { createTestSchema, testProfile, testMember } from '@/server/db/testing'
 import { canViewWorkspaceFiles, loadWorkspaceAccess } from './workspaces'
 
 describe('canViewWorkspaceFiles', () => {
@@ -27,16 +26,16 @@ describe('loadWorkspaceAccess on sqlite', () => {
     await db
       .insertInto('profiles')
       .values([
-        { id: 'u-player', approved: toDbBool(true) },
-        { id: 'u-new', approved: toDbBool(false) },
+        testProfile('u-player', true),
+        testProfile('u-new', false),
       ])
       .execute()
     await db
       .insertInto('workspace_members')
       .values([
-        { workspace_id: 'w1', user_id: 'u-player', role: 'player' },
-        { workspace_id: 'w1', user_id: 'u-new', role: 'player' },
-        { workspace_id: 'w2', user_id: 'u-ghost', role: 'owner' },
+        testMember('w1', 'u-player', 'player'),
+        testMember('w1', 'u-new', 'player'),
+        testMember('w2', 'u-ghost', 'owner'),
       ])
       .execute()
   })
