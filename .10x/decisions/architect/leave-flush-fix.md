@@ -1,5 +1,5 @@
 # Architect: leave-flush-fix (2026-12-31)
-ADR-006 (proposed). Found in platform-upgrade R1-T6 (QA report finding 1). Branch `leave-flush-fix`, stacked on `editor-deps` on top of `platform-upgrade`.
+ADR-006 (accepted). Found in platform-upgrade R1-T6 (QA report finding 1). Branch `leave-flush-fix`, stacked on `editor-deps` on top of `platform-upgrade`.
 
 ## Design
 - **Server, new module `src/server/docs/saveWithMerge.ts`:** `saveWithMerge(store, { noteId, expectedVersion, state, body, leaving })`.

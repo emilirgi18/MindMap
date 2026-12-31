@@ -1,4 +1,6 @@
 import * as Y from 'yjs'
+import type { DocStore } from '@/server/docs/docStore'
+import { saveWithMerge } from '@/server/docs/saveWithMerge'
 import { fromBase64, toBase64 } from './encoding'
 import type { CollabMessage, CollabTransport, TransportHandlers } from './transport'
 
@@ -73,11 +75,13 @@ export class TransportHub {
 }
 
 /**
- * The doc route's contract in memory: version-checked saves, seed only into
- * an empty note, 409 with the stored state on a miss. Mirrors KyselyDocStore.
+ * The doc route's contract in memory: seed only into an empty note, and
+ * saves through the route's own `saveWithMerge` (ADR-006) over a store that
+ * mirrors KyselyDocStore, so a stale save gets the same answer as in the app.
  */
 export class FakeDocServer {
   state: string | null
+  body = ''
   version: number
   requests: { payload: Record<string, unknown>; keepalive: boolean }[] = []
   /** Answer the next N requests with this status instead. */
@@ -102,6 +106,7 @@ export class FakeDocServer {
       body: string
       expectedVersion: number
       seed?: boolean
+      leaving?: boolean
     }
     this.requests.push({ payload, keepalive: Boolean(init?.keepalive) })
     await this.beforeAnswer?.()
@@ -109,11 +114,49 @@ export class FakeDocServer {
       this.failNext.count--
       return json({ error: 'boom' }, this.failNext.status)
     }
-    const fits = payload.seed ? this.version === 0 && this.state === null : payload.expectedVersion === this.version
-    if (!fits) return json({ state: this.state, version: this.version }, 409)
-    this.state = payload.state
+    if (payload.seed) {
+      if (this.version !== 0 || this.state !== null) return json({ state: this.state, version: this.version }, 409)
+      this.state = payload.state
+      this.body = payload.body
+      this.version += 1
+      return json({ version: this.version }, 200)
+    }
+    const result = await saveWithMerge(this.store, {
+      noteId: 'n1',
+      expectedVersion: payload.expectedVersion,
+      state: payload.state,
+      body: payload.body,
+      leaving: payload.leaving === true,
+    })
+    if (result.ok) return json(result.state ? { version: result.version, state: result.state } : { version: result.version }, 200)
+    if (result.reason === 'not-found') return json({ error: 'Note not found' }, 404)
+    return json({ state: result.current.state, version: result.current.version }, 409)
+  }
+
+  /** Another client's save: `value` appended to the stored document, on the stored version. */
+  otherClientSaves(value: string) {
+    const doc = this.storedDoc()
+    const t = doc.getText('t')
+    t.insert(t.length, value)
+    this.state = toBase64(Y.encodeStateAsUpdate(doc))
+    this.body = t.toString()
     this.version += 1
-    return json({ version: this.version }, 200)
+  }
+
+  private store: DocStore = {
+    load: async () => ({ state: this.state, body: this.body, version: this.version }),
+    save: async ({ expectedVersion, state, body }) => {
+      if (expectedVersion !== this.version) {
+        return { ok: false, reason: 'conflict', current: { state: this.state, body: this.body, version: this.version } }
+      }
+      this.state = state
+      this.body = body
+      this.version += 1
+      return { ok: true, version: this.version }
+    },
+    seed: async () => {
+      throw new Error('seeds are answered in fetch')
+    },
   }
 }
 

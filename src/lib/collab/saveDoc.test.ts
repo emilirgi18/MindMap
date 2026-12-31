@@ -89,10 +89,10 @@ describe('createDocSaver', () => {
   it('gives up after three conflicts in a row and tries again on the next flush', async () => {
     const server = new FakeDocServer({ state: null })
     const a = client(server)
-    // Another writer saves before every attempt.
+    // Another writer saves new text before every attempt.
     let interfere = 3
     server.beforeAnswer = () => {
-      if (interfere-- > 0) server.version += 1
+      if (interfere-- > 0) server.otherClientSaves(`other${interfere} `)
     }
     append(a.doc, 'mine')
     await a.saver.flush()
@@ -102,7 +102,106 @@ describe('createDocSaver', () => {
     server.beforeAnswer = undefined
     await a.saver.flush()
     expect(a.statuses.at(-1)).toBe('saved')
-    expect(textOf(server.storedDoc())).toBe('mine')
+    const stored = textOf(server.storedDoc())
+    for (const part of ['mine', 'other0', 'other1', 'other2']) expect(stored).toContain(part)
+  })
+
+  describe('a tab that is behind on the version (ADR-006)', () => {
+    /** Tabs A and B on one note; B saves, and A gets B's edit through the relay. */
+    async function bSavedAndRelayed() {
+      const seed = new Y.Doc()
+      append(seed, 'start ')
+      const server = new FakeDocServer({ state: Y.encodeStateAsUpdate(seed), version: 4 })
+      const a = client(server, { delayMs: 1000 })
+      const b = client(server, { delayMs: 1000 })
+      append(b.doc, 'from-b ')
+      await b.saver.flush()
+      Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc), REMOTE)
+      return { server, a, b }
+    }
+
+    it('saves in one request when it already has what is stored', async () => {
+      const { server, a } = await bSavedAndRelayed()
+      append(a.doc, 'from-a')
+      const before = server.requests.length
+      await a.saver.flush()
+      expect(server.requests.length - before).toBe(1)
+      expect(textOf(server.storedDoc())).toBe('start from-b from-a')
+      expect(a.saver.version).toBe(6)
+    })
+
+    it('stores an edit made right before leaving with one keepalive request (the R1-T6 case)', async () => {
+      const { server, a } = await bSavedAndRelayed()
+      append(a.doc, 'from-a')
+      const before = server.requests.length
+      // The page goes away: only the first request can be sent.
+      const leaving = a.saver.flush({ leaving: true })
+      a.saver.destroy()
+      await leaving
+      const sent = server.requests.slice(before)
+      expect(sent).toHaveLength(1)
+      expect(sent[0]).toMatchObject({ keepalive: true, payload: { leaving: true } })
+      expect(textOf(server.storedDoc())).toBe('start from-b from-a')
+    })
+
+    it('has a leaving save merged by the server when it lacks stored edits, then saves the body again if still open', async () => {
+      const seed = new Y.Doc()
+      append(seed, 'start ')
+      const server = new FakeDocServer({ state: Y.encodeStateAsUpdate(seed), version: 4 })
+      const a = client(server, { delayMs: 5 })
+      // B's edit never reached A.
+      server.otherClientSaves('from-b ')
+      append(a.doc, 'from-a ')
+      await a.saver.flush({ leaving: true })
+
+      const stored = textOf(server.storedDoc())
+      expect(stored).toContain('from-a')
+      expect(stored).toContain('from-b')
+      // A took the merged document, so it can never save less than is stored.
+      expect(textOf(a.doc)).toBe(stored)
+      // Still open: the body is sent again, now matching the merged document.
+      await sleep(20)
+      await a.saver.flush()
+      expect(server.body).toBe(stored)
+      expect(a.statuses.at(-1)).toBe('saved')
+    })
+
+    it('sends one request when leaving fires twice with nothing typed in between', async () => {
+      const server = new FakeDocServer({ state: null })
+      const a = client(server, { delayMs: 1000 })
+      append(a.doc, 'bye')
+      // visibilitychange, then pagehide
+      const first = a.saver.flush({ leaving: true })
+      const second = a.saver.flush({ leaving: true })
+      await Promise.all([first, second])
+      expect(server.requests).toHaveLength(1)
+      expect(server.version).toBe(1)
+    })
+
+    it('sends a leaving save even while another save is running, and keeps every edit', async () => {
+      const server = new FakeDocServer({ state: null })
+      const a = client(server, { delayMs: 1000 })
+      let release!: () => void
+      server.beforeAnswer = () => new Promise<void>((r) => (release = r))
+
+      append(a.doc, 'one ')
+      const first = a.saver.flush()
+      await sleep(0)
+      append(a.doc, 'two')
+      const releaseFirst = release
+      server.beforeAnswer = undefined
+      // Leaving now: the running save doesn't have "two".
+      void a.saver.flush({ leaving: true })
+      await sleep(0)
+      expect(server.requests).toHaveLength(2)
+      expect(server.requests[1]).toMatchObject({ keepalive: true, payload: { leaving: true } })
+      expect(textOf(server.storedDoc())).toBe('one two')
+
+      // The first request lands last; it must not take anything away.
+      releaseFirst()
+      await first
+      expect(textOf(server.storedDoc())).toBe('one two')
+    })
   })
 
   it('stays unsaved on a server error and saves on the next try', async () => {

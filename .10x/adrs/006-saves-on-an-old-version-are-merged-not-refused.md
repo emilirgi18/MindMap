@@ -1,6 +1,6 @@
 # ADR-006: A save on an old version is accepted when it already has everything, and a leaving save is merged on the server
 
-**Status:** Proposed
+**Status:** Accepted (user, 2026-12-31: "Yes, implement both", in reply to "Accept ADR-006 and ADR-007, and implement both?")
 **Date:** 2026-12-31
 **Feature:** leave-flush-fix (amends ADR-003 §5)
 **Author:** 10x-Team (Architect + SDE + QA)
