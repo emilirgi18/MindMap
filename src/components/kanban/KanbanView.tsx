@@ -1,15 +1,24 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { reorderItems, toast, type ReorderEvent } from '@emilirgi/ui'
-import { Board, type BoardCardMove } from '@/components/board/Board'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Button, EmptyState, MenuItem, PageHeader, reorderItems, toast, type ReorderEvent } from '@emilirgi/ui'
+import { Board, type BoardCardMove, type BoardColumn } from '@/components/board/Board'
 import { applyCardMove } from '@/components/board/boardMoves'
-import { RestrictedIcon } from '@/components/icons'
-import { createKanbanColumn, reorderKanbanColumns, reorderKanbanNotes } from '@/lib/actions/kanban'
+import { createDragHold } from '@/components/board/dragHold'
+import { useFocusLater, WATCH_DIALOG_MS } from '@/components/board/useFocusLater'
+import { AddIcon, RestrictedIcon } from '@/components/icons'
+import {
+  createKanbanColumn,
+  deleteKanbanColumn,
+  reorderKanbanColumns,
+  reorderKanbanNotes,
+  updateKanbanColumn,
+} from '@/lib/actions/kanban'
 import { createClient } from '@/lib/supabase/client'
 import { excerpt } from '@/lib/utils'
 import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import type { NoteListItem, KanbanColumnItem } from '@/lib/types'
+import { ColumnNameDialog, ConfirmDeleteColumnDialog } from './ColumnDialogs'
 
 interface Props {
   initialColumns: KanbanColumnItem[]
@@ -17,25 +26,50 @@ interface Props {
   workspaceId: string
 }
 
+/** The column a dialog is about, kept as it was when the dialog opened, so it reads the same while it fades out. */
+type DialogColumn = { id: string; name: string; cardCount: number }
+type OpenDialog = 'add' | 'rename' | 'delete' | null
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 export default function KanbanView({ initialColumns, initialNotes, workspaceId }: Props) {
   const [columns, setColumns] = useState(
     [...initialColumns].sort((a, b) => a.position - b.position),
   )
   const [notes, setNotes] = useState(initialNotes)
-  const [newColName, setNewColName] = useState('')
-  const [addingCol, setAddingCol] = useState(false)
+  const [openDialog, setOpenDialog] = useState<OpenDialog>(null)
+  const [dialogColumn, setDialogColumn] = useState<DialogColumn>({ id: '', name: '', cardCount: 0 })
+  const revealColumn = useRef<string | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const focusLater = useFocusLater(rootRef)
 
-  // Fetch fresh notes directly from Supabase (bypasses all Next.js caches)
-  const fetchNotes = useCallback(async () => {
+  // Changes from elsewhere wait while a card or column is being dragged, and land when it ends.
+  const [hold] = useState(createDragHold)
+  const whenIdle = hold.run
+  const onDraggingChange = hold.setDragging
+
+  // Fetch the board directly from Supabase (bypasses all Next.js caches)
+  const fetchBoard = useCallback(async () => {
     const supabase = createClient()
-    const { data } = await supabase
-      .from('notes')
-      .select('id, title, body, dm_only, updated_at, kanban_column_id, kanban_position, timeline_position, folder_id')
-      .eq('workspace_id', workspaceId)
-      .is('deleted_at', null)
-      .not('kanban_column_id', 'is', null)
+    const [{ data: freshColumns }, { data }] = await Promise.all([
+      supabase
+        .from('kanban_columns')
+        .select('id, name, position, color')
+        .eq('workspace_id', workspaceId)
+        .order('position', { ascending: true }),
+      supabase
+        .from('notes')
+        .select('id, title, body, dm_only, updated_at, kanban_column_id, kanban_position, timeline_position, folder_id')
+        .eq('workspace_id', workspaceId)
+        .is('deleted_at', null)
+        .not('kanban_column_id', 'is', null),
+    ])
+    if (freshColumns) whenIdle(() => setColumns(freshColumns as KanbanColumnItem[]))
     if (!data) return
-    if (data.length === 0) { setNotes([]); return }
+    if (data.length === 0) {
+      whenIdle(() => setNotes([]))
+      return
+    }
     const noteIds = data.map((n) => n.id)
     const { data: tagData } = await supabase.from('tags').select('note_id, name').in('note_id', noteIds)
     const tagsMap = new Map<string, string[]>()
@@ -44,18 +78,20 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
       arr.push(t.name)
       tagsMap.set(t.note_id, arr)
     }
-    setNotes(data.map((n) => ({ ...n, tags: tagsMap.get(n.id) ?? [] }) as NoteListItem))
-  }, [workspaceId])
+    const fresh = data.map((n) => ({ ...n, tags: tagsMap.get(n.id) ?? [] }) as NoteListItem)
+    whenIdle(() => setNotes(fresh))
+  }, [workspaceId, whenIdle])
 
   useEffect(() => {
-    fetchNotes()
-    const timer = setTimeout(fetchNotes, 2000)
+    fetchBoard()
+    const timer = setTimeout(fetchBoard, 2000)
     return () => clearTimeout(timer)
-  }, [workspaceId, fetchNotes])
+  }, [workspaceId, fetchBoard])
 
   // Realtime: postgres_changes + broadcast (cross-tab)
   useEffect(() => {
     const supabase = createClient()
+    const updateNotes = (update: (prev: NoteListItem[]) => NoteListItem[]) => whenIdle(() => setNotes(update))
 
     // Database changes on a channel of this view's own. Refresh broadcasts
     // use the workspace's shared channel (onWorkspaceRefresh above or below).
@@ -72,15 +108,15 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
           const oldRow = (payload.old ?? {}) as any
 
           if (eventType === 'DELETE') {
-            setNotes((prev) => prev.filter((n) => n.id !== oldRow.id))
+            updateNotes((prev) => prev.filter((n) => n.id !== oldRow.id))
             return
           }
           if (row.deleted_at || !row.kanban_column_id) {
-            setNotes((prev) => prev.filter((n) => n.id !== row.id))
+            updateNotes((prev) => prev.filter((n) => n.id !== row.id))
             return
           }
 
-          setNotes((prev) => {
+          updateNotes((prev) => {
             const exists = prev.some((n) => n.id === row.id)
             const patched: NoteListItem = exists
               ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, dm_only: row.dm_only, updated_at: row.updated_at, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position }
@@ -90,7 +126,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
 
           supabase.from('tags').select('name').eq('note_id', row.id).then(({ data }) => {
             if (!data) return
-            setNotes((prev) => prev.map((n) => n.id === row.id ? { ...n, tags: data.map((t) => t.name).sort() } : n))
+            updateNotes((prev) => prev.map((n) => n.id === row.id ? { ...n, tags: data.map((t) => t.name).sort() } : n))
           })
         },
       )
@@ -105,7 +141,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
           supabase.from('tags').select('name').eq('note_id', noteId).then(({ data }) => {
             if (!data) return
             const tagNames = data.map((t) => t.name).sort()
-            setNotes((prev) => {
+            updateNotes((prev) => {
               if (!prev.some((n) => n.id === noteId)) return prev
               return prev.map((n) => n.id === noteId ? { ...n, tags: tagNames } : n)
             })
@@ -115,9 +151,19 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
       .subscribe()
 
     return () => { void supabase.removeChannel(channel) }
-  }, [workspaceId])
+  }, [workspaceId, whenIdle])
 
-  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchNotes()), [workspaceId, fetchNotes])
+  // Another tab moved a card or changed a column: fetch the board again.
+  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchBoard()), [workspaceId, fetchBoard])
+
+  // A new column is added at the end: bring it into view, the board may be wider than the screen.
+  useEffect(() => {
+    if (!revealColumn.current) return
+    rootRef.current
+      ?.querySelector(`[data-column="${revealColumn.current}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    revealColumn.current = null
+  }, [columns])
 
   function broadcast() {
     broadcastRefresh(workspaceId)
@@ -134,6 +180,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
       })),
     [columns, notes]
   )
+  const cardCount = boardColumns.reduce((sum, c) => sum + c.cards.length, 0)
 
   // A move lands at once; the column it lands in is numbered afresh (0, 1000, 2000...), as before.
   function onMoveCard(move: BoardCardMove) {
@@ -150,7 +197,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     reorderKanbanNotes(workspaceId, updates).then((result) => {
       if (result.error) {
         toast({ title: 'The card could not be moved', tone: 'danger' })
-        void fetchNotes()
+        void fetchBoard()
         return
       }
       broadcast()
@@ -171,95 +218,146 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     })
   }
 
-  async function handleAddColumn() {
-    const name = newColName.trim()
-    if (!name) return
-    setNewColName('')
-    setAddingCol(false)
+  async function addColumn(name: string) {
     const result = await createKanbanColumn(workspaceId, name)
-    if ('id' in result) {
-      setColumns((prev) => [
-        ...prev,
-        { id: result.id, name, position: prev.length * 1000, color: null },
-      ])
-      broadcast()
+    if ('error' in result) {
+      toast({ title: `The column ${name} could not be added`, tone: 'danger' })
+      return
     }
+    setColumns((prev) => [
+      ...prev,
+      { id: result.id, name, position: (prev.at(-1)?.position ?? -1000) + 1000, color: null },
+    ])
+    revealColumn.current = result.id
+    broadcast()
+  }
+
+  function renameColumn(id: string, name: string) {
+    const before = columns.find((c) => c.id === id)?.name
+    if (before === undefined) return
+    const setName = (to: string) => setColumns((prev) => prev.map((c) => (c.id === id ? { ...c, name: to } : c)))
+    setName(name)
+    updateKanbanColumn(id, workspaceId, { name }).then((result) => {
+      if (result.error) {
+        toast({ title: `The column ${before} could not be renamed`, tone: 'danger' })
+        setName(before)
+        return
+      }
+      broadcast()
+    })
+  }
+
+  function deleteColumn(id: string) {
+    const index = columns.findIndex((c) => c.id === id)
+    if (index === -1) return
+    const { name } = columns[index]
+    const neighbour = columns[index + 1] ?? columns[index - 1]
+    setColumns((prev) => prev.filter((c) => c.id !== id))
+    setNotes((prev) => prev.filter((n) => n.kanban_column_id !== id))
+    // the dialog hands focus back to a menu that went with the column: the next column's instead
+    focusLater(
+      neighbour ? `[data-column="${neighbour.id}"] [data-column-menu]` : '[data-add-column]',
+      undefined,
+      WATCH_DIALOG_MS
+    )
+    deleteKanbanColumn(id, workspaceId).then((result) => {
+      if (result.error) {
+        toast({ title: `The column ${name} could not be deleted`, tone: 'danger' })
+        void fetchBoard()
+        return
+      }
+      broadcast()
+    })
+  }
+
+  const openColumnDialog = (kind: 'rename' | 'delete', column: BoardColumn<NoteListItem>) => {
+    setDialogColumn({ id: column.id, name: column.name, cardCount: column.cards.length })
+    setOpenDialog(kind)
+  }
+  const closeDialog = (open: boolean) => {
+    if (!open) setOpenDialog(null)
   }
 
   return (
-    <Board
-      aria-label="Board"
-      columns={boardColumns}
-      cardText={(note) => note.title || 'Untitled'}
-      cardHref={(note) => `/workspace/${workspaceId}/note/${note.id}`}
-      renderCard={(note) => {
-        const ex = excerpt(note.body)
-        return (
-          <>
-            <span className="flex items-start gap-1.5 text-small text-ink">
-              <span className="line-clamp-2 min-w-0 break-words">{note.title || 'Untitled'}</span>
-              {note.dm_only && (
-                <span className="mt-0.5 shrink-0 text-muted">
-                  <RestrictedIcon />
-                  <span className="sr-only">, restricted</span>
-                </span>
-              )}
-            </span>
-            {ex && <span className="mt-0.5 line-clamp-2 text-label text-muted">{ex}</span>}
-          </>
-        )
-      }}
-      onMoveCard={onMoveCard}
-      onReorderColumns={onReorderColumns}
-    >
-      {/* Add column (restyled with the column menus in R2-T10) */}
-      <div className="w-72 shrink-0">
-        {addingCol ? (
-          <div className="bg-[#1e293b] border border-[#334155] rounded-lg p-3 flex flex-col gap-2">
-            <input
-              value={newColName}
-              onChange={(e) => setNewColName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAddColumn()
-                if (e.key === 'Escape') { setAddingCol(false); setNewColName('') }
-              }}
-              placeholder="Column name…"
-              className="bg-[#0f172a] border border-[#334155] rounded-sm px-2 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-hidden focus:border-orange-500"
-              autoFocus
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={handleAddColumn}
-                className="flex-1 px-2 py-1 rounded-sm bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors"
-              >
-                Add
-              </button>
-              <button
-                onClick={() => { setAddingCol(false); setNewColName('') }}
-                className="px-2 py-1 rounded-sm text-slate-500 hover:text-slate-200 text-xs transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => setAddingCol(true)}
-            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-[#334155] text-slate-500 hover:text-orange-400 hover:border-orange-500/40 text-sm transition-colors"
-          >
-            <PlusIcon />
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col overflow-hidden">
+      <PageHeader
+        title="Board"
+        description={`${plural(columns.length, 'column', 'columns')} · ${plural(cardCount, 'card', 'cards')}`}
+        actions={
+          <Button variant="secondary" onPress={() => setOpenDialog('add')} data-add-column="">
+            <AddIcon />
             Add column
-          </button>
+          </Button>
+        }
+        className="shrink-0 px-4 pt-4 md:px-6 md:pt-6"
+      />
+      <div className="min-h-0 flex-1">
+        {columns.length === 0 ? (
+          <EmptyState title="No columns yet" size="page">
+            Add a column, then put notes on the board from the Board column field on each note.
+          </EmptyState>
+        ) : (
+          <Board
+            aria-label="Columns"
+            columns={boardColumns}
+            cardText={(note) => note.title || 'Untitled'}
+            cardHref={(note) => `/workspace/${workspaceId}/note/${note.id}`}
+            renderCard={(note) => {
+              const ex = excerpt(note.body)
+              return (
+                <>
+                  <span className="flex items-start gap-1.5 text-small text-ink">
+                    <span className="line-clamp-2 min-w-0 break-words">{note.title || 'Untitled'}</span>
+                    {note.dm_only && (
+                      <span className="mt-0.5 shrink-0 text-muted">
+                        <RestrictedIcon />
+                        <span className="sr-only">, restricted</span>
+                      </span>
+                    )}
+                  </span>
+                  {ex && <span className="mt-0.5 line-clamp-2 text-label text-muted">{ex}</span>}
+                </>
+              )
+            }}
+            onMoveCard={onMoveCard}
+            onReorderColumns={onReorderColumns}
+            onDraggingChange={onDraggingChange}
+            columnMenu={(column) => (
+              <>
+                <MenuItem id="rename" onAction={() => openColumnDialog('rename', column)}>
+                  Rename
+                </MenuItem>
+                <MenuItem id="delete" tone="danger" onAction={() => openColumnDialog('delete', column)}>
+                  Delete
+                </MenuItem>
+              </>
+            )}
+          />
         )}
       </div>
-    </Board>
-  )
-}
 
-function PlusIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
-    </svg>
+      <ColumnNameDialog
+        title="Add column"
+        submitLabel="Add"
+        isOpen={openDialog === 'add'}
+        onOpenChange={closeDialog}
+        onSubmit={(name) => void addColumn(name)}
+      />
+      <ColumnNameDialog
+        title="Rename column"
+        submitLabel="Save"
+        name={dialogColumn.name}
+        isOpen={openDialog === 'rename'}
+        onOpenChange={closeDialog}
+        onSubmit={(name) => renameColumn(dialogColumn.id, name)}
+      />
+      <ConfirmDeleteColumnDialog
+        name={dialogColumn.name}
+        cardCount={dialogColumn.cardCount}
+        isOpen={openDialog === 'delete'}
+        onOpenChange={closeDialog}
+        onDelete={() => deleteColumn(dialogColumn.id)}
+      />
+    </div>
   )
 }

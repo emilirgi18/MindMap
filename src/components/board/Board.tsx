@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, type HTMLAttributes, type ReactNode } from 'react'
+import { useCallback, useId, useRef, type HTMLAttributes, type ReactNode } from 'react'
 import {
   Button as RACButton,
   DropIndicator,
@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   IconButton,
   MenuItem,
+  MenuSeparator,
   MenuTrigger,
   SubmenuTrigger,
   type ReorderEvent,
@@ -29,6 +30,7 @@ import {
   type BoardCardMove,
   type BoardColumn,
 } from './boardMoves'
+import { useFocusLater } from './useFocusLater'
 
 export type { BoardCardMove, BoardColumn } from './boardMoves'
 
@@ -347,6 +349,7 @@ function ColumnHeader<T extends { id: string }>({
           >
             {left && reorderColumns ? <MenuItem id="left">{labels.moveLeft}</MenuItem> : null}
             {right && reorderColumns ? <MenuItem id="right">{labels.moveRight}</MenuItem> : null}
+            {(left || right) && reorderColumns && extra ? <MenuSeparator /> : null}
             {extra}
           </DropdownMenu>
         </MenuTrigger>
@@ -438,42 +441,4 @@ function chainProps(a: HTMLAttributes<HTMLElement>, b: HTMLAttributes<HTMLElemen
         : value
   }
   return merged as HTMLAttributes<HTMLElement>
-}
-
-/**
- * Puts focus on the moved card's or column's control once it has landed, watching for a moment:
- * while focus is nowhere (the closed menu's button or the dropped row went away with the move), or
- * on the moved card's own row, where React Aria puts it once the menu has faded out. Never from
- * anywhere else.
- *
- * A control inside a card is reached through its row: focusing the row first makes it the list's
- * focused row, or React Aria, seeing keyboard focus enter the list, moves it on to the first row.
- */
-/** Long enough for a menu to fade out and hand focus back, measured at about 160ms. */
-const WATCH_FOCUS_MS = 600
-
-function useFocusLater(rootRef: React.RefObject<HTMLElement | null>) {
-  const frame = useRef(0)
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
-  return useCallback(
-    (selector: string, card?: string) => {
-      cancelAnimationFrame(frame.current)
-      const start = performance.now()
-      const step = () => {
-        const root = rootRef.current
-        const target = root?.querySelector<HTMLElement>(selector)
-        const active = document.activeElement
-        const lost = !active || active === document.body || !active.isConnected
-        const onRow = card !== undefined && active instanceof HTMLElement && active.dataset.card === card
-        if (target && active !== target && (lost || onRow)) {
-          const row = card === undefined ? null : root?.querySelector<HTMLElement>(`[data-card="${card}"]`)
-          if (row && row !== target && active !== row) row.focus()
-          target.focus()
-        }
-        if (performance.now() - start < WATCH_FOCUS_MS) frame.current = requestAnimationFrame(step)
-      }
-      frame.current = requestAnimationFrame(step)
-    },
-    [rootRef]
-  )
 }

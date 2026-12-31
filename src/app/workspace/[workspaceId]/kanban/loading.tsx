@@ -1,20 +1,25 @@
+import { Skeleton } from '@emilirgi/ui'
+
+/** The board's shape while it loads: the header, then three columns of cards. */
 export default function KanbanLoading() {
   return (
-    <div className="flex-1 flex overflow-hidden animate-pulse">
-      <div className="flex gap-4 p-6 overflow-x-auto w-full">
-        {Array.from({ length: 4 }).map((_, col) => (
-          <div key={col} className="shrink-0 w-64 flex flex-col gap-3">
-            {/* Column header */}
-            <div className="flex items-center gap-2 px-1">
-              <div className="h-2.5 w-2.5 rounded-full bg-slate-700" />
-              <div className="h-3.5 w-24 rounded-sm bg-slate-800" />
-            </div>
-            {/* Cards */}
-            {Array.from({ length: col === 0 ? 4 : col === 1 ? 2 : col === 2 ? 3 : 1 }).map((_, card) => (
-              <div key={card} className="rounded-lg bg-[#1e293b] border border-[#334155] p-3 space-y-2">
-                <div className="h-3.5 w-4/5 rounded-sm bg-slate-700" />
-                <div className="h-3 w-full rounded-sm bg-slate-800" />
-                <div className="h-3 w-2/3 rounded-sm bg-slate-800" />
+    <div aria-busy="true" className="flex h-full min-h-0 flex-col overflow-hidden">
+      <span className="sr-only">Loading the board</span>
+      <div className="flex shrink-0 items-start justify-between gap-6 px-4 pt-4 md:px-6 md:pt-6">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-28" />
+          <Skeleton className="w-36" />
+        </div>
+        <Skeleton className="h-10 w-32" />
+      </div>
+      <div className="flex min-h-0 flex-1 items-start gap-4 overflow-hidden p-4 md:p-6">
+        {[3, 2, 1].map((cards, column) => (
+          <div key={column} className="flex w-72 shrink-0 flex-col gap-2 rounded-panel bg-surface-2 p-2">
+            <Skeleton className="mx-2 my-3 w-24" />
+            {Array.from({ length: cards }).map((_, card) => (
+              <div key={card} className="flex flex-col gap-2 rounded-box border border-line bg-surface p-3">
+                <Skeleton className="w-4/5" />
+                <Skeleton className="h-3 w-full" />
               </div>
             ))}
           </div>
