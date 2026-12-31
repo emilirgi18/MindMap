@@ -176,7 +176,7 @@ interface FolderRowProps {
   confirming: { type: 'note' | 'folder'; id: string } | null
   editingFolder: string | null
   folderName: string
-  editInputRef: React.RefObject<HTMLInputElement>
+  editInputRef: React.RefObject<HTMLInputElement | null>
   dragItem: DragItem | null
   dropTarget: DropTarget | null
   onToggle: (id: string) => void

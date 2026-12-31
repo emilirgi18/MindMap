@@ -5,15 +5,14 @@ import TopBar from '@/components/sidebar/TopBar'
 import { RouterProgress } from '@/components/RouterProgress'
 import type { WorkspaceWithRole, NoteListItem, FolderItem, UserProfile } from '@/lib/types'
 
-export default async function WorkspaceLayout({
-  children,
-  params,
-}: {
+export default async function WorkspaceLayout(props: {
   children: React.ReactNode
-  params: { workspaceId: string }
+  params: Promise<{ workspaceId: string }>
 }) {
+  const { children } = props
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },

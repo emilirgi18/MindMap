@@ -18,7 +18,8 @@ function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
-export async function PUT(request: NextRequest, { params }: { params: { noteId: string } }) {
+export async function PUT(request: NextRequest, props: { params: Promise<{ noteId: string }> }) {
+  const params = await props.params
   const { noteId } = params
   // Not found, rather than "bad id", so the route says nothing about which ids exist.
   if (!UUID.test(noteId)) return reply({ error: 'Note not found' }, 404)

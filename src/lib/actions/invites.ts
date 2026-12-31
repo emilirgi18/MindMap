@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
 export async function createInvite(workspaceId: string): Promise<{ error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -26,7 +26,7 @@ export async function createInvite(workspaceId: string): Promise<{ error?: strin
 }
 
 export async function revokeInvite(workspaceId: string, inviteId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   await supabase.from('invites').delete().eq('id', inviteId)
   revalidatePath(`/workspace/${workspaceId}/members`)
 }

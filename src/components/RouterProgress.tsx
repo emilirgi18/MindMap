@@ -9,8 +9,8 @@ export function RouterProgress() {
   const [opacity, setOpacity] = useState(0)
   const isNavigating = useRef(false)
   const startedAt = useRef(0)
-  const intervalRef = useRef<ReturnType<typeof setInterval>>()
-  const hideRef = useRef<ReturnType<typeof setTimeout>>()
+  const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined)
+  const hideRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   function start() {
     clearInterval(intervalRef.current)

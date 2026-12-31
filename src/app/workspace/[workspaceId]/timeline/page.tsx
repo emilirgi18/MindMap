@@ -5,13 +5,10 @@ import type { NoteListItem } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
-export default async function TimelinePage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function TimelinePage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: role } = await supabase.rpc('workspace_role', {
     p_workspace_id: workspaceId,

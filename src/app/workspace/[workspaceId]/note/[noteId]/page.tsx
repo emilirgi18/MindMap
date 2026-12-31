@@ -3,13 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import NoteView from '@/components/editor/NoteView'
 import type { KanbanColumnItem } from '@/lib/types'
 
-export default async function NotePage({
-  params,
-}: {
-  params: { workspaceId: string; noteId: string }
-}) {
+export default async function NotePage(props: { params: Promise<{ workspaceId: string; noteId: string }> }) {
+  const params = await props.params
   const { workspaceId, noteId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },

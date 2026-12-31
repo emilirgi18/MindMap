@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function createNote(workspaceId: string, folderId?: string, dmOnly = false) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -37,7 +37,7 @@ export async function setNoteDmOnly(
   dmOnly: boolean,
 ): Promise<{ error?: string }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: 'Not authenticated' }
 
@@ -66,7 +66,7 @@ export async function setNoteDmOnly(
 
 export async function deleteNote(noteId: string, workspaceId: string): Promise<{ error?: string }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: 'Not authenticated' }
@@ -109,7 +109,7 @@ export async function deleteNote(noteId: string, workspaceId: string): Promise<{
 }
 
 export async function setNoteFolder(noteId: string, workspaceId: string, folderId: string | null) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('notes')

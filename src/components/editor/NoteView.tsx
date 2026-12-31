@@ -174,7 +174,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     await setNoteDmOnly(note.id, note.workspace_id, next)
   }
 
-  const titleTimer      = useRef<ReturnType<typeof setTimeout>>()
+  const titleTimer      = useRef<ReturnType<typeof setTimeout>>(undefined)
   const titleEditingRef = useRef(false)
 
   async function uploadImage(file: File): Promise<string> {

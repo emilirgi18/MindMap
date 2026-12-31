@@ -3,13 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import MembersView, { type MemberRow } from '@/components/members/MembersView'
 import InvitePanel, { type InviteRow } from '@/components/members/InvitePanel'
 
-export default async function MembersPage({
-  params,
-}: {
-  params: { workspaceId: string }
-}) {
+export default async function MembersPage(props: { params: Promise<{ workspaceId: string }> }) {
+  const params = await props.params
   const { workspaceId } = params
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },

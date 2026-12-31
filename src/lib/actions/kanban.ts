@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 // ---------------------------------------------------------------------------
 
 async function assertMember(workspaceId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
   const { data: member } = await supabase

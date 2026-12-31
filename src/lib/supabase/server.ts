@@ -4,8 +4,9 @@ import type { Database } from '@/lib/database.types'
 
 // For use in Server Components, Server Actions, and Route Handlers.
 // Reads/writes session cookies; the middleware keeps the session fresh.
-export function createClient() {
-  const cookieStore = cookies()
+// Async since Next 15, where cookies() returns a promise.
+export async function createClient() {
+  const cookieStore = await cookies()
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

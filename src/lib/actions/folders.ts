@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function createFolder(workspaceId: string): Promise<{ error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('folders')
@@ -22,7 +22,7 @@ export async function renameFolder(
   workspaceId: string,
   name: string
 ): Promise<{ error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('folders')
@@ -40,7 +40,7 @@ export async function deleteFolder(
   workspaceId: string
 ): Promise<{ error?: string }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: 'Not authenticated' }
@@ -90,7 +90,7 @@ export async function setFolderParent(
   workspaceId: string,
   parentId: string | null
 ): Promise<{ error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('folders')
@@ -108,7 +108,7 @@ export async function createSubfolder(
   parentId: string,
   workspaceId: string
 ): Promise<{ error?: string }> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase
     .from('folders')

@@ -4,10 +4,10 @@ const nextConfig = {
     // Always re-fetch dynamic pages on navigation so changes made in one
     // view (note editor) immediately show up in another (kanban, timeline, graph).
     staleTimes: { dynamic: 0 },
-    // Database drivers load native code or Node built-ins; keep them out of
-    // the server bundle and require them at runtime instead.
-    serverComponentsExternalPackages: ['pg', 'better-sqlite3'],
   },
+  // Database drivers load native code or Node built-ins; keep them out of
+  // the server bundle and require them at runtime instead.
+  serverExternalPackages: ['pg', 'better-sqlite3'],
   images: {
     remotePatterns: [
       {

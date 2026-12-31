@@ -6,7 +6,7 @@
 - Database: engine-agnostic (Postgres, MySQL 8+ or SQLite); spec §11.
 - Sub-projects, in order: 1 `yjs-sync` (done) → 2 `platform-upgrade` (now includes the redesign that was `kit-screens`; user, 2026-12-31) → 3 `data-layer` → 4 `files-page`.
 - `platform-upgrade`: **Planning Complete** (2026-12-31); ADR-004 accepted by the user. Plan: `decisions/engineering-manager/platform-upgrade.md`; approach: `decisions/senior-engineer/platform-upgrade.md`. Found in planning: the tree can't reorder within a folder without a database change, so it only moves items between folders (spec corrected).
-  - Release 1: [x] T1 baseline screenshots (12 screens at two widths; test workspace `c6c70775…`; `decisions/qa/platform-upgrade.md`) · [ ] T2 Next 15 + React 19 · [ ] T3 Next 16 · [ ] T4 Tailwind 4 · [ ] T5 `@supabase/ssr` 0.12 · [ ] T6 verify · [ ] T7 ship
+  - Release 1: [x] T1 baseline screenshots (12 screens at two widths; test workspace `c6c70775…`; `decisions/qa/platform-upgrade.md`) · [x] T2 Next 15 + React 19 (15.5.31, 19.3.1) · [ ] T3 Next 16 · [ ] T4 Tailwind 4 · [ ] T5 `@supabase/ssr` 0.12 · [ ] T6 verify · [ ] T7 ship
   - Release 2: [ ] T1 kit foundation · [ ] T2 shell · [ ] T3–T4 tree · [ ] T5 command palette · [ ] T6–T7 note · [ ] T8 pilot review · [ ] T9–T10 board · [ ] T11 timeline · [ ] T12 graph · [ ] T13 members · [ ] T14 admin · [ ] T15 auth pages, dialogs, loading · [ ] T16 gates · [ ] T17 verify · [ ] T18 ship
   - Earlier: Design Complete (2026-12-31). Design: `decisions/architect/platform-upgrade.md`, `decisions/staff-engineer/platform-upgrade.md`. Earlier: Strategy Complete (2026-12-31), on branch `platform-upgrade`. Spec approved by the user: `.10x/specs/2026-12-31-platform-upgrade-design.md`. Phase 1: `decisions/cto/platform-upgrade.md`, `decisions/product-manager/platform-upgrade.md`. Two releases: (1) Next 16.5, React 19.3, Tailwind 4.3, `@supabase/ssr` 0.12 with no visible change, one version step per commit; (2) every screen on `@emilirgi/ui` in Parchment, pilot (shell and note screen) first, shipped in one merge.
 - `yjs-sync`: **Delivery Complete** (2026-12-30). PR emilirgi18/MindMap#1 merged as `4935abf` and live on production. 53 Vitest tests, `tsc` and `next build` pass. QA fixed 5 bugs found in review (`4107f67`). Security: no blockers; S1 closed. Reports are in `.10x/reviews/2026-12-30-yjs-sync-*`. Ops: `decisions/devops/yjs-sync.md`, `decisions/sre/yjs-sync.md`.
@@ -22,7 +22,7 @@
   - [x] T1 tooling · [x] T2 migrations (split 000012 and 000013; both applied) · [x] T3 db factory · [x] T4 DocStore + SQLite tests · [x] T5 policy + tests · [x] T6 route
   - [x] T7 transport + provider + tests · [x] T8 save loop + tests · [x] T9 seed · [x] T10 NoteView · [x] T11 verify (automated, local two-tab checks, and the Chrome check on production)
 
-**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: Implementation, release 1 (2026-12-31); R1-T1 done, next is R1-T2. security-hardening: shipped 2026-11-24, awaiting manual verification
+**Phase:** general-notes: Strategy Complete; yjs-sync: Delivery Complete (2026-12-30); platform-upgrade: Implementation, release 1 (2026-12-31); R1-T2 done, next is R1-T3. security-hardening: shipped 2026-11-24, awaiting manual verification
 **Last code activity:** 2026-06-30 (`3b59898 hotfix`)
 
 ## Open findings (awaiting user confirmation)

@@ -18,7 +18,7 @@ function MindMapLogo() {
 }
 
 export default async function PendingLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
