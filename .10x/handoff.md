@@ -5,7 +5,8 @@
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
 - **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels. Details: `decisions/sde/platform-upgrade.md`.
 - **State between tasks:** the shell, the notes tree, the search palette and the whole note screen are on the kit, panels included. The linked graph is in the shell's inspector (the user's choice): a resizable column from 1280px, a sheet below. Notes and folders move with the row menu's "Move to"; there is no dragging (the user's choice, R2-T4). Still dark: the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
-- **Next, R2-T8 pilot review:** the user looks at the shell, the tree, the palette and the note screen at desktop and phone width, on a preview. Then T9 to T15, in any order after the review (T10 after T9).
+- **Now, R2-T8 pilot review:** the user is reviewing the shell, the tree, the palette and the note screen at desktop and phone width, on the local production build (`mindmap-check`, port 3001), not a Vercel preview (the user's choice, 2026-12-31). The checklist, the open questions and a place for the feedback are in `reviews/2026-12-31-r2-pilot-review.md`. Record the feedback there, make the changes it asks for, then mark T8 done.
+- **After the review:** T9 to T15, in any order (T10 after T9).
 - **To raise at the pilot:**
   - The places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
   - A note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
