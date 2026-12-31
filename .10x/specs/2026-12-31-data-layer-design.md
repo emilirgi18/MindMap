@@ -227,7 +227,7 @@ The portable SQL rules from parent spec §11 apply:
 - upserts through the helper
 - `WITH RECURSIVE` allowed
 - no JSON columns, `ILIKE`, triggers, stored functions or enums. Search uses `lower(title) LIKE lower(?)` with the wildcards escaped
-- the type and role `CHECK` constraints are portable.
+- the type and role `CHECK` constraints exist on Postgres and MySQL. SQLite can't change a constraint in place, so it has none, and the app validates the values on every engine (added in planning, 2026-12-31).
 
 **Steps:**
 1. **`0001_baseline`:** today's 9 tables, built with the schema builder using the mapping above.
@@ -240,6 +240,7 @@ The portable SQL rules from parent spec §11 apply:
    - `notes.restricted boolean not null default false`, copied from `dm_only`
    - the claim-based `realtime.messages` policies (permissive, so they add to the old ones)
    - and they drop the foreign key `profiles.id → auth.users`.
+   - Added in planning (2026-12-31): in the same transaction, `000015` revokes the browser roles' grants on the new tables, turns RLS on for them, and changes the default privileges. Supabase grants every new `public` table to `anon` and `authenticated` by default, which would expose the `session` table through the REST API.
 3. **The switch,** one transaction at the cut-over: `000016_data_layer_switch` and then `0003_switch`.
    - It drops every RLS policy except the claim-based Realtime ones (leaving RLS on with none on the app tables), the 13 functions and the 6 triggers, and revokes every table grant on `public` from `anon` and `authenticated`.
    - It renames the role and type values, copies `restricted` from `dm_only` again, and replaces the `CHECK` constraints with the new values.

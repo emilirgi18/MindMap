@@ -33,7 +33,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - Indexed or unique text uses `varchar(n)` on MySQL (tag names 100, tokens 64, emails 320).
   - `body` and `yjs_state` use `longtext` on MySQL.
 - **Names:** snake_case columns everywhere, Better Auth's tables included (through its field mapping).
-- **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints.
+- **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints on Postgres and MySQL. SQLite gets none, because it can't change a constraint in place. `parseRole` validates on every engine.
+- **New tables on Supabase:** every Kysely migration that creates a table runs with a Supabase SQL step in the same transaction. That step revokes `anon` and `authenticated` and turns RLS on, because Supabase's default privileges grant new `public` tables to both.
 
 ## Errors and responses (`src/server/errors.ts`)
 - **Typed errors:** `Unauthorized`, `NotFound`, `Forbidden`, `Conflict`, `BadRequest`.

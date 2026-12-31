@@ -1,43 +1,25 @@
 # Handoff
 
-**From:** Architect + Staff Engineer (`data-layer` phase 2, 2026-12-31) → **To:** Engineering Manager + Senior Engineer (phase 3, planning)
+**From:** Engineering Manager + Senior Engineer (`data-layer` phase 3, 2026-12-31) → **To:** SDE (phase 4), starting at DL-T1
 
-- **ADR-008** (`.10x/adrs/008-portable-data-layer-and-better-auth.md`) is **accepted** (the user, 2026-12-31: "Accept ADR-008"). Code waits for the phase 3 plan.
-- **Design:**
-  - `decisions/architect/data-layer.md`: components, the interfaces (AuthPort, policy actions, `openWorkspace`, `writeWorkspace`, `openSite`, repositories, services, StoragePort, Realtime tokens, revision), data flow and failure modes.
-  - `decisions/staff-engineer/data-layer.md`: the standards every task follows.
-- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md` (approved). Product: `decisions/product-manager/data-layer.md`, including the viewer's read-only interface.
-- **For planning:**
-  1. **Task 1 is the Realtime spike.**
-     - A server-signed HS256 token (`jose`, `SUPABASE_JWT_SECRET`) joins a private `collab:` channel.
-     - A token without the topic is refused.
-     - Check whether supabase-js's `accessToken` option is re-read on reconnect.
-     - It needs the user to add `SUPABASE_JWT_SECRET` to `.env.local`, and a go-ahead for test policies on `realtime.messages`.
-     - If it fails, stop and choose a fallback with the user (ADR-008 risks).
-  2. Better Auth 1.7: confirm the Kysely adapter call (`kyselyAdapter(db, { type })` or the `database` option) and take the schema from `npx auth generate`.
-  3. Build order:
-     - `db` helpers and the MySQL dialect
-     - migrations (baseline, expand, switch)
-     - the policy matrix
-     - scopes and repositories
-     - services
-     - auth
-     - StoragePort and tokens
-     - routes and actions
-     - client views (revision polling, the viewer's read-only interface)
-     - CI (Postgres and MySQL, boundary check)
-     - scripts (drift check, export, import, per-user check, rehearsal)
-     - verify
-     - cut-over.
-  4. Every step that touches the live database or production needs the user's go-ahead at that moment: the spike's policies, the drift fix, the baseline record, expand, the import, the switch, the merge and push, and the clean-up.
+- **Plan:** `decisions/engineering-manager/data-layer.md`. 36 tasks of half a day or less, about 16 days, in seven groups. The critical path and the tasks that can run beside it are listed there.
+- **Approach per task:** `decisions/senior-engineer/data-layer.md`. Standards: `decisions/staff-engineer/data-layer.md`. Design: ADR-008 (accepted) and `decisions/architect/data-layer.md`.
+- **Start with DL-T1, the Realtime spike:**
+  - It needs the user to add `SUPABASE_JWT_SECRET` (Supabase dashboard, API settings) to `.env.local`.
+  - Part (b) creates and then drops a temporary policy on the live `realtime.messages`, so it needs a **go-ahead at that moment**.
+  - Write the results to `decisions/sde/data-layer.md`.
+  - If Realtime refuses a server-signed token, stop and bring the ADR-008 fallbacks to the user.
+- **Rules for every task:**
+  - Local work runs on SQLite only (DL-T6). The new code never runs against the live database before the switch.
+  - Don't push this branch before DL-T7 turns off its Vercel deployments, and ask before every push.
+  - Every step marked [go-ahead] in the plan needs the user's yes at that moment.
+- **Found in planning** (recorded in the spec and decision files):
+  - Supabase's default privileges grant every new `public` table to `anon` and `authenticated`. `000015` revokes them, and turns RLS on for Better Auth's tables, in the same transaction as the expand.
+  - Viewers can't send on the Yjs channel, so they don't appear in presence. They reload the stored document when their copy has gaps.
+  - SQLite gets no role or type CHECK constraints; `parseRole` validates the values.
+  - Today's sign-in callback accepts a `//host` redirect target. DL-T16 fixes it, and DL-T34 records it.
 - **Branch:** `claude/awesome-shtern-af3bba`. It carries the release 2 delivery notes (`c609f59`). Not pushed.
-- **Facts found:**
-  - The anon key is a legacy JWT.
-  - There's no Docker, `pg_dump` or `psql` on this machine.
-  - Node 22.23 strips TypeScript types, so scripts can be `.ts`.
-  - `jose`, `uuid`, `mysql2`, `better-auth` and PGlite aren't installed yet.
-  - MySQL counts changed rows unless `FOUND_ROWS` is set.
-- **Nothing has touched the live database or production** in phases 0 to 2.
+- **Nothing has touched the live database or production** in phases 0 to 3.
 
 ## Earlier: platform-upgrade delivered (DevOps, R2-T18, 2026-12-31)
 

@@ -20,6 +20,7 @@ Spec: `.10x/specs/2026-12-31-data-layer-design.md` (approved by the user, 2026-1
 - **Viewer:**
   - I see the workspace as it is: notes, the board, the timeline, the graph, tags and links. Other people's typing shows live.
   - There are no buttons or menus for changes I can't make.
+  - Found in planning: a viewer's tab can't send on the live-editing channel, so viewers don't appear in presence or cursors. When their copy has gaps from edits made before they joined, they reload the stored note.
 - **Editor:** I see other people's changes to the tree, the board, the timeline and the graph within about 5 s, and my own other tabs at once.
 - **Anyone not allowed:** a note I'm not allowed to see behaves as if it doesn't exist.
 

@@ -1,0 +1,268 @@
+# Senior Engineer: data-layer (2026-12-31)
+Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `decisions/staff-engineer/data-layer.md`
+
+## A. Proof and foundation
+**DL-T1 Realtime spike.** A throwaway script in the session scratchpad, not committed. Results go in `decisions/sde/data-layer.md`.
+- **Sign:** `new SignJWT({ role: 'authenticated', aud: 'authenticated', collab: { read, write } })`, with header `HS256`, `setSubject(userId)`, `setIssuedAt()` and `setExpirationTime('1h')`, signed with `new TextEncoder().encode(SUPABASE_JWT_SECRET)`. Supabase uses the secret's text as is, not base64-decoded.
+- **(a) Under today's policy,** which reads `auth.uid()` from `sub`:
+  - The user's own note in the test workspace `c6c70775…` must join.
+  - A token signed with another secret must be refused.
+  - An expired token must be refused.
+  - Then disconnect and reconnect, and log whether the `accessToken` callback runs again.
+- **(b) [go-ahead] Claim-based policy:** create `spike: claim receive` on `realtime.messages` for topics starting with `spike-`. A topic in `collab.read` must join, and one that isn't must be refused. Drop the policy, and confirm with `select … from pg_policies`.
+- **Rules:** never print the secret or a token. Clean up even if a step fails.
+
+**DL-T2 Better Auth schema.**
+- `npm i better-auth@~1.7`.
+- A config with `user.modelName: 'profiles'`, the field map, `approved` as an extra field, and snake_case fields for `session`, `account` and `verification`.
+- Run `npx auth generate` once per dialect, with a throwaway Kysely on SQLite or PGlite. Keep the SQL in the scratchpad.
+- Note the exact columns, including the 1.7 `issuer` on `account`, and confirm the adapter call (`kyselyAdapter(db, { type })` or `database: { db, type }`).
+
+**DL-T3 db foundation.**
+- **`src/server/db/index.ts`:**
+  - `DatabaseDialect` adds `mysql`.
+  - `mysqlDialect` uses `createPool({ uri, flags: ['FOUND_ROWS'], timezone: 'Z', dateStrings: false, connectionLimit: 3 })`. `mysql2` is added to `serverExternalPackages`.
+  - `sqliteDialect` runs `PRAGMA foreign_keys = ON` on each connection (`onCreateConnection`).
+- **Helpers:**
+  - `values.ts` gains `toDbTime`, `fromDbTime` and `newId` (`uuid` v7).
+  - `sql.ts`: `insertIgnore`, `upsert`, `escapeLike`, and `lockForUpdate(qb, dialect)`, which is a no-op on SQLite.
+  - `errors.ts` holds the typed errors, `toActionResult` and `toRouteResponse`.
+- **`schema.ts`:** every table and column, with the Better Auth tables added in T5.
+- **Tricky:**
+  - `numUpdatedRows` is a bigint; always wrap it in `Number(...)`.
+  - mysql2 takes `flags` as an array or a comma string. Prove it with the same-values update test in T4's harness on CI.
+
+**DL-T4 Baseline and harness.**
+- **`migrations/_types.ts`:**
+  - `col.id()`, `col.time()`, `col.bool()`, `col.longText()`, `col.shortText(n)`
+  - `checkIn(name, column, values)`, which does nothing on SQLite
+  - `pgDefault(sqlExpr)`, which applies only on Postgres, to match the live `gen_random_uuid()` and `now()` defaults.
+- **`0001_baseline.ts`:** builds the 9 tables exactly as the live database has them: names, nullability, primary keys, foreign keys with their `on delete` actions, unique constraints, indexes and CHECKs.
+  - Leave out the foreign key to `auth.users`; it is Supabase-only.
+  - Take the truth from `supabase/migrations/*` plus the drift check (T29). If T29 finds drift, fix the baseline or the live database before T32.
+- **Migrator:** `migrations/index.ts` is the static list, and `scripts/db-migrate.ts` wraps Kysely's `Migrator`, with `--apply` and printing what's pending.
+- **The harness** (`src/server/db/testing/engines.ts`) lists the engines: SQLite in memory, PGlite (through `kysely-pglite-dialect` or similar, chosen here), Postgres and MySQL. Each test file gets a fresh schema from the real migrations: a new database per file on SQLite and PGlite, and a random schema or database name on Postgres and MySQL.
+- `docStore.test.ts` moves onto the harness, and `createTestSchema` is deleted.
+
+**DL-T5 Expand, switch and clean-up.**
+- **`0002_expand`:**
+  - `profiles` gains `email_verified` (default `false`), `image` (nullable) and `updated_at` (with a Postgres default of `now()`), plus a unique index on `email`.
+  - The tables `session`, `account` and `verification`, from T2, with a unique `(provider_id, account_id)` plus `issuer` if 1.7 needs it.
+  - `workspaces.revision` (default 0), `invites.role` (default `editor`, with a CHECK), and `notes.restricted` (default `false`), with `update notes set restricted = dm_only`.
+  - The role and type CHECKs are widened to allow both the old and new values.
+- **`000015` (Supabase), run in the same transaction:**
+  - `alter table … enable row level security` and `revoke all … from anon, authenticated` on `session`, `account` and `verification`.
+  - `alter default privileges in schema public revoke all on tables from anon, authenticated`.
+  - Drop the constraint `profiles_id_fkey` (to `auth.users`).
+  - Two claim-based policies on `realtime.messages` for `authenticated`. Receive: `extension = 'broadcast' and realtime.topic() in (select jsonb_array_elements_text(auth.jwt() -> 'collab' -> 'read'))`. Send uses `write`.
+  - `scripts/db-migrate.ts --with-supabase 000015` runs both inside one Postgres transaction.
+- **`000016` (switch, Supabase part):**
+  - Drop every policy on the app tables (by name, from the drift check's list), plus the storage policies and the old collab policies.
+  - Drop the 13 functions and 6 triggers. Revoke all on every `public` table from `anon` and `authenticated`.
+- **`0003_switch` (Kysely part):**
+  - Rename values: `dm` → `admin`, `player` → `editor`, `campaign` → `shared`.
+  - `update notes set restricted = dm_only`.
+  - Replace the CHECKs with only the new values.
+  - It runs after `000016` in the same transaction.
+- **`0004_cleanup` and `000017`:** drop `notes.dm_only`.
+- **Reverse switch SQL:** values back; recreate the functions, triggers, policies and grants by replaying the relevant parts of `000000`–`000014`; and `dm_only` from `restricted`. It refuses to run if a workspace has two admins or a viewer exists, and lists them first.
+- **Tricky:**
+  - The drift check's names have to match `000016` exactly.
+  - `drop policy if exists` keeps the switch safe to run again.
+
+**DL-T6 Seed.**
+- `scripts/seed-local.ts` refuses unless `DATABASE_DIALECT=sqlite` and the file path is under `.local/`. `.local/` is added to `.gitignore`.
+- It runs the migrations (through `0003`), then inserts fixtures with `newId()`. The site admin's id is taken from `ADMIN_USER_ID`, so the admin pages work locally.
+- Dev sessions arrive in T16.
+
+**DL-T7 CI and safety.**
+- **`ci.yml`:** add `services: postgres:17` and `mysql:8.4` with health checks, and `TEST_POSTGRES_URL` and `TEST_MYSQL_URL` on the test step.
+- **Boundary check:** `scripts/check-boundaries.mjs` with `scripts/boundary-allowlist.json`, listing today's offenders. It fails on an offender that isn't listed, and on a listed file that is now clean but still listed, so the list only shrinks.
+- **`vercel.json`:** `{ "git": { "deploymentEnabled": { "claude/awesome-shtern-af3bba": false } } }`. Check that Vercel honours it on the first push. [go-ahead] to push.
+
+## B. Rules and data
+**DL-T8 Policy.**
+- `src/lib/data/roles.ts`: `ROLES`, `WORKSPACE_TYPES`, `INVITE_ROLES` and `parseRole`.
+- `src/server/policy/can.ts`: one `switch` over the action, with one helper per rule family.
+- `matrix.test.ts`: about 120 rows, generated from a compact table of actions against roles plus the special cases: restricted notes, the owner's own role, a personal workspace, an unknown role, unapproved users and the site admin.
+
+**DL-T9 Scopes.**
+- **The facts query:** `profiles.approved`, `workspace_members.role`, and `workspaces.type` and `owner_id`, in one statement.
+- **`writeWorkspace` order:**
+  1. In the transaction, `update workspaces set revision = revision + 1 where id = ?`. Zero matched rows means `NotFound`.
+  2. Load the facts.
+  3. Run `fn`.
+
+  Bumping first takes the row lock on Postgres and MySQL, which serializes the position re-indexing per workspace. SQLite serializes writes anyway.
+- **Tests:** an error inside `fn` rolls back the revision too, and two concurrent writes on PGlite both land.
+
+**DL-T10 Notes and folders.**
+- **Notes:**
+  - The tree list: `id`, `title`, `folder_id`, `restricted`, `updated_at`, ordered as today.
+  - `create` checks `note.create`, plus `note.restrict` when restricted.
+  - `rename` and `move`: the folder must be in the same workspace and not deleted. `move` and `restrict` follow the same pattern.
+  - `softDelete` sets `deleted_at`.
+  - Every write sets `updated_at`.
+- **Folders:**
+  - `setParent` refuses cycles: walk up from the new parent with `WITH RECURSIVE`, and refuse if the folder itself is reached.
+  - `softDelete` marks the folder and its descendants, exactly as `deleteFolder` does today (read it first).
+
+**DL-T11 Links, tags, search.**
+- **Links:** join `notes` twice, both ends filtered. The graph returns visible notes plus the links between them.
+- **Tags:** names are normalized as today (read `TagsPanel`), and added with `insertIgnore` on `(note_id, name)`.
+- **Search:** `lower(title) like lower(?) escape '\'` with a limit of 20.
+
+**DL-T12 Board and timeline.**
+- **Port** the S-R2-1 fixes from `kanban.ts`: columns are checked against the workspace, and every update matches `workspace_id`.
+- **Reorders:** update each id, and count the matched rows. If one is short, throw `NotFound`, so the transaction rolls back.
+- **Deleting a column** unassigns its notes within the workspace only.
+
+**DL-T13 Members, invites, site.**
+- **Members:**
+  - The list joins `profiles` for name and email.
+  - Role changes are owner-only. The target can't be the owner, and the new role is `admin`, `editor` or `viewer`.
+  - Removal is owner-only and never the owner. Leaving is for non-owners only.
+- **Invites:**
+  - The token is `crypto.randomUUID()`, keeping the `uuid` column.
+  - Expiry is 7 days (the copy says 7; the old policy allowed 8).
+  - The role is `editor` or `viewer`.
+- **Site:** the users list, approval, the workspaces list with counts, and the invites list and revoke.
+
+**DL-T14 Services.**
+- **`redeem`** runs in one transaction:
+  1. `lockForUpdate` the invite by token, where `used_at is null` and `expires_at > now` (a time compared with `toDbTime(new Date())`, not `now()`).
+  2. Check the workspace is shared.
+  3. Approve the user.
+  4. `insertIgnore` the membership with `invite.role`.
+  5. Set `used_at`.
+- **`deleteWorkspace`** deletes the row and relies on cascades. SQLite needs the pragma from T3. After the commit, it calls `StoragePort.removePrefix(id + '/images')`.
+- **`deleteAccount`:** the personal workspace, then the profile. Memberships and ownership follow the baseline's foreign-key actions.
+
+## C. Sign-in, storage and Realtime
+**DL-T15 Better Auth.**
+- **`src/server/auth/betterAuth.ts`:**
+  - `betterAuth({ database: <T2's adapter call with getDb()>, user: { modelName: 'profiles', fields, additionalFields: { approved: { type: 'boolean', defaultValue: false, input: false } } }, … })`
+  - `session.cookieCache` set to `{ enabled: true, maxAge: 300 }`
+  - `socialProviders.google`
+  - `advanced.database.generateId: () => newId()`
+  - `databaseHooks.user.create.after: ({ id }) => createPersonalWorkspace(getDb(), id)`
+  - `trustedOrigins: [BETTER_AUTH_URL]`
+  - the `nextCookies()` plugin.
+- **The handler:** `src/app/api/auth/[...all]/route.ts`, which exports `toNextJsHandler(auth)`.
+- **The AuthPort:** `getCurrentUser` calls `auth.api.getSession({ headers: await headers() })`, then reads `approved` from the session's user.
+- **Tests, on SQLite:**
+  - `auth.api.updateUser` with `approved: true` leaves it `false`.
+  - The sign-up hook creates "My Notes".
+
+**DL-T16 Sign-in UI and proxy.**
+- **The client:** `src/lib/auth-client.ts` calls `createAuthClient()`. `GoogleSignIn` calls `authClient.signIn.social({ provider: 'google', callbackURL: safeNext(next) })`.
+- **`safeNext`** accepts only a path starting with a single `/`. It refuses `//`, `/\`, and anything that parses to another origin. Today's callback accepts `//host`, which T34 records.
+- **The proxy:** `getSessionCookie(request)` decides the redirect to `/login?next=…`. The admin gate moves wholly into `openSite`.
+- **Removed:** `src/app/auth/callback/route.ts`.
+- **Dev sessions:** `scripts/seed-local.ts --sessions` creates a session per seeded user through Better Auth's internal adapter. It prints signed cookie values for the browser pane, and only for SQLite.
+- **Check:** a real Google round trip on localhost.
+
+**DL-T17 Storage.**
+- **`storage.supabase.ts`:** `createSignedUploadUrl(path)` and `createSignedUrl(path, 3600)` with the service role. `removePrefix` is today's `removeWorkspaceImages`.
+- **The upload:**
+  1. The `createImageUpload` action checks `image.upload` and the type allow-list (ADR-007), makes the path `<ws>/images/<newId>.<ext>`, and returns the signed URL.
+  2. The browser runs `fetch(url, { method: 'PUT', headers: { 'content-type': file.type }, body: file })`.
+  3. The note stores `/api/images/<ws>/<file>`.
+- **Tricky:** confirm the signed upload URL accepts a plain `PUT` with a raw body, which is what storage-js does under the hood. That is the one live test: [go-ahead], then remove the object.
+
+**DL-T18 Realtime.**
+- **The route:** `GET /api/realtime/token?notes=a,b` (at most 5 ids):
+  - It finds each note's workspace with `locateNote(db, id)`, then `openWorkspace` and a visibility check.
+  - `read` lists every visible topic, and `write` those the user can edit.
+  - It answers `{ token, expiresAt }` with `no-store`.
+- **The transport:** `transport.supabase.ts` creates its client with `accessToken: () => tokenSource.get(noteIds)`.
+  - The token is cached until 10 minutes before expiry.
+  - On `CHANNEL_ERROR` it invalidates the token and rejoins with backoff.
+  - If T1 shows `accessToken` isn't re-read, it calls `supabase.realtime.setAuth(token)` before each join and on renewal.
+- **Viewers:**
+  - `CollabProvider` gets `canSend: false`: it never broadcasts updates, awareness or `sync-step-1`.
+  - When `doc.store.pendingStructs` or `pendingDs` is set, a viewer GETs the stored document (`/api/notes/[id]/doc`, which gains a GET) after 3 s. It applies it with the `STORE` origin, and repeats while gaps remain.
+  - Test: two editors and one viewer on the in-memory hub; the viewer joins late and converges after the reload.
+  - Viewers don't appear in presence.
+
+## D. Server entry points
+**DL-T19 to T21 Actions.**
+- **Each action:**
+  - `'use server'` and parse every argument
+  - `return toActionResult(() => writeWorkspace(getDb(), await requireUser(), ws, (w) => w.notes.rename(id, title)))`
+  - keep `revalidatePath` where it exists today.
+- **New actions** replace each browser write. Map them from the 14 `.insert`, `.update` and `.delete` calls in `src/components` before writing them.
+- **Tests:**
+  - `vi.mock('@/server/auth')` to set the acting user.
+  - `setDbForTests(sqliteDb)` comes from the harness.
+  - The old supabase-mocking tests are deleted with the code they cover.
+
+**DL-T22 GET routes.**
+- `src/app/api/w/[workspaceId]/<view>/route.ts`. Each one calls `toRouteResponse(async () => { const r = await openWorkspace(getDb(), await requireUser(), id); return r.board.load() })` with `Cache-Control: no-store`.
+- `revision` uses `readRevision`, a single query.
+
+**DL-T23 Pages.**
+- **Replace the Supabase server client in every page:**
+  - `requireUser`, then `openWorkspace` or `openSite`
+  - `NotFound` leads to `notFound()`, and an unapproved user is redirected to `/pending`.
+- **The invite page** uses `invites.peek` and the `redeem` action.
+- **The doc route** resolves `note.edit` through the scope. Its GET returns the stored document to users with `note.view`.
+- **Delete** `currentUser.supabase.ts` and the policy wrappers.
+
+## E. Client
+**DL-T24 Client kit.**
+- **`src/lib/data/revision.ts`:**
+  - A module-level registry per workspace, holding listeners, a timer, the last revision and a `BroadcastChannel`.
+  - It polls every 5 s only while `document.visibilityState === 'visible'`. `visibilitychange` and `focus` trigger an immediate poll.
+  - It backs off on errors (5, 10, 20, 40, then 60 s) and resets on success.
+  - `notifyWorkspaceChanged` posts on the channel and calls the local listeners.
+- **Tests** run in jsdom with fake timers.
+
+**DL-T25 and T26 Views and panels.**
+- In each component, replace the Supabase query with `fetchJson` of its route, and the change listener with `useWorkspaceRevision`.
+- Writes call the T19–T21 actions, then `notifyWorkspaceChanged`.
+- The board keeps queuing refetches during a drag (`decisions/senior-engineer/platform-upgrade.md`).
+
+**DL-T27 Viewer interface.**
+- `WorkspaceAccessProvider` sits in the workspace layout, with `{ role, canWrite, canSeeRestricted, canInvite, canManageMembers }` computed by `can()` on the server.
+- Components read it to hide write controls.
+- The TipTap editor sets `editable: !canWrite`.
+- The board and timeline turn off drag and drop and the keyboard moves.
+
+**DL-T28 Leftovers.** Delete the files and the package, and run the boundary check with an empty allowlist. The build must pass with no Supabase environment variables except the two the browser's Realtime client needs.
+
+## F. Scripts and rehearsal
+**DL-T29 Drift and export.**
+- **`scripts/drift-check.ts`:**
+  - On live: one `begin read only` transaction reading `information_schema.columns`, `pg_constraint`, `pg_indexes`, `pg_policies`, `pg_proc` (name and a hash of the body), `pg_trigger` and `information_schema.role_table_grants`.
+  - On PGlite: replay `supabase/migrations/000000`–`000014`, with stub `auth`, `storage` and `realtime` schemas, and the roles `anon`, `authenticated` and `service_role`.
+  - It prints the differences.
+- **`scripts/export-live.ts`:**
+  - Read-only.
+  - Exports every `public` table, plus `auth.users` (`id`, `email`, `raw_user_meta_data`) and `auth.identities` (`user_id`, `provider`, `provider_id`, `identity_data`).
+  - Writes gzip JSON to a path the user picks outside the repository, with file mode 600. Its row counts are checked against the live counts.
+
+**DL-T30 Import and access check.**
+- **`scripts/import-supabase-accounts.ts`:**
+  - Reads Google identities read-only.
+  - With `--apply`, it inserts `account` rows with `insertIgnore` on `(provider_id, account_id)`, and fills `profiles.image` and `email_verified`, all in one transaction.
+- **`scripts/access-check.ts`:**
+  - `--before`, on live, read-only: for each approved user, `set local role authenticated` and `set_config('request.jwt.claims', …, true)`, then `select id from notes`. The editable set is `select id from notes where <the update policy's USING expression>`.
+  - `--after`: the same lists through `openWorkspace` and `can()`.
+  - `--compare a b` compares two runs.
+  - The output files hold ids only, written outside the repository.
+
+**DL-T31 Rehearsal.** `scripts/rehearse-cutover.ts` runs the whole sequence on PGlite from the export, and stops at the first difference. Run it until it passes from start to end, and record the run in `decisions/qa/data-layer.md`.
+
+## G. Prepare, verify, ship
+**DL-T32 to T36** follow the EM table. Notes:
+- **Expand** runs with `scripts/db-migrate.ts --apply --with-supabase 000015`, one transaction.
+- **The cut-over's after list** runs from this branch on the local machine against live, once the switch has run. The new code and the new values then match.
+- **Production checks:**
+  - sign in with your existing account and see your workspaces
+  - an unapproved account sees `/pending`
+  - two tabs: typing, and the board within 5 s
+  - a viewer: read-only, sees edits live, no presence
+  - image upload and view
+  - an invite as a viewer
+  - the admin pages.
