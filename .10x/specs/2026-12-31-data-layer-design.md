@@ -1,6 +1,6 @@
 # Data layer (sub-project 3, `data-layer`)
 
-**Date:** 2026-12-31 · **Status:** design approved section by section in brainstorming; waiting for the user's review of this document
+**Date:** 2026-12-31 · **Status:** approved by the user (2026-12-31: "Spec approved"), after approving each section in brainstorming
 **Parent spec:** `.10x/specs/2026-12-30-general-notes-direction.md` (§4 model mapping, §8 order, §10 success criteria, §11 database agnosticism)
 **Builds on:** ADR-003 (`yjs-sync`: the `db` factory, `DocStore`, the first policy rule), ADR-005 (the proxy), ADR-007 (private images)
 

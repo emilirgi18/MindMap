@@ -1,10 +1,10 @@
 # Handoff
 
-**From:** brainstorming (`data-layer`, 2026-12-31) → **To:** the user's review of the spec, then Phase 1 (CTO + PM) and Phase 2 (architect + staff engineer, ADR-008)
+**From:** brainstorming (`data-layer`, 2026-12-31) → **To:** Phase 1 (CTO + PM), then Phase 2 (architect + staff engineer, ADR-008)
 
-- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`. The user approved its four sections in chat (architecture and data flow; sign-in; rules and roles; schema and cut-over) and still has to review the written document. Its §1 lists the ten decisions; nothing is open except what §16 leaves to planning.
+- **Spec:** `.10x/specs/2026-12-31-data-layer-design.md`. Approved by the user on 2026-12-31 ("Spec approved"), after approving its four sections in chat (architecture and data flow; sign-in; rules and roles; schema and cut-over). Its §1 lists the ten decisions; nothing is open except what §16 leaves to planning.
 - **Branch:** `claude/awesome-shtern-af3bba`, fast-forwarded onto `c609f59` (release 2 delivery notes from `platform-redesign`), so it carries those notes to `main` with the next merge.
-- **Next, once the user approves the spec:**
+- **Next:**
   1. Write `decisions/cto/data-layer.md`, `decisions/product-manager/data-layer.md`, and their index lines.
   2. Write ADR-008 and `decisions/architect/data-layer.md` and `decisions/staff-engineer/data-layer.md`.
   3. Plan, with the Realtime token spike (spec §6) as the first task. If Realtime refuses a server-signed token, stop and choose a fallback with the user.
