@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T8, 2026-12-31) → **To:** SDE, DL-T9 (scopes and revision)
+**From:** SDE (`data-layer` DL-T9, 2026-12-31) → **To:** SDE, DL-T10 (notes and folders repositories)
+
+- **DL-T9 done** (`decisions/sde/data-layer.md`):
+  - **`repos/facts.ts`:** the one facts query.
+  - **`repos/scope.ts`:**
+    - `openWorkspace` → `WorkspaceReader`.
+    - `writeWorkspace` → `fn(WorkspaceWriter)` in one transaction that bumps the revision first.
+    - `openSite` → `SiteScope`.
+  - **`events/revision.ts`:** `bumpRevision`, `readRevision`.
+  - **`src/lib/data/ids.ts`:** `parseId`.
+  - **What a scope holds:** `{ db, actor, workspaceId, ownerId, can(), require() }`.
+- **Not verified yet:** whether bumping first really orders concurrent writes on Postgres and MySQL. The test is in place; it needs the branch pushed [go-ahead] so CI runs it on Postgres 17 and MySQL 8.4.
+- **DL-T10 next:**
+  - **The repositories:** `src/server/repos/notes.ts` and `folders.ts`, taking a reader or writer: the tree list, create, rename, move, restrict and soft delete. The folder parent gets a cycle check and a recursive soft delete.
+  - **Every write** calls `w.require(...)`, then `UPDATE … WHERE id = ? AND workspace_id = ?` (plus `restricted = false` for editors), counted in matched rows.
+  - **Inside `fn`,** use only `w.db`.
+- **Pushed:** up to DL-T7 (`cb7c37f`). The DL-T7 record, DL-T8 and DL-T9 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T8 (2026-12-31)
 
 - **DL-T8 done** (`decisions/sde/data-layer.md`):
   - **`src/lib/data/roles.ts`:** the role and type lists, with a parse function for each.
@@ -9,12 +28,6 @@
   - **Typed resources:** a note action needs `{ restricted }`.
   - **Tests:** the matrix has 388 rows, and the CHECK contract test proves the migrations' constraints match `roles.ts`.
   - **Wrappers:** `canEditNote` and `canViewWorkspaceFiles` call `can()` until DL-T23.
-- **DL-T9 next:**
-  - **The functions:** `openWorkspace`, `writeWorkspace` (bumps the revision first), `openSite` and `readRevision`, in `src/server/repos/scope.ts`.
-  - **The facts query** (approved, role, type, owner_id) builds the `MemberActor`. Throw `NotFound` for non-members and unapproved users, then let writers call `can()`.
-  - **Once `loadNoteAccess` and `loadWorkspaceAccess` read through the scopes,** take `src/server/policy/notes.ts` and `workspaces.ts` off the `db` list in `scripts/boundary-allowlist.json`.
-- **Pushed:** up to DL-T7 (`cb7c37f`). The DL-T7 record and DL-T8 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T7 (2026-12-31)
 

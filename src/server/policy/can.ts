@@ -100,7 +100,8 @@ interface ResourceOf {
   'site.admin': undefined
 }
 
-type ResourceArgs<A extends Action> = undefined extends ResourceOf[A] ? [resource?: ResourceOf[A]] : [resource: ResourceOf[A]]
+/** can()'s resource argument for an action: required, optional or none. */
+export type ResourceArgs<A extends Action> = undefined extends ResourceOf[A] ? [resource?: ResourceOf[A]] : [resource: ResourceOf[A]]
 type AnyResource = Partial<NoteFacts & MemberTarget & InviteFacts & WorkspaceFacts>
 
 /** May do it on every note, restricted ones included. */

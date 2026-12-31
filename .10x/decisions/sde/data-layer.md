@@ -438,3 +438,45 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **DL-T9:** `openWorkspace` builds a `MemberActor` from its facts query and still throws `NotFound` for non-members. `can()` refusing them as well is a second line.
   - **Repositories pass the note's real `restricted`.** For a link, pass whether either end is restricted; for a board move, the card's note. The SQL still adds `restricted = false` for editors and viewers.
+
+## DL-T9 Scopes and revision: done (2026-12-31)
+- **`src/server/repos/facts.ts`, `loadWorkspaceFacts(db, userId, workspaceId)`:** the facts query, one statement. It reads `profiles.approved`, `workspace_members.role`, and `workspaces.type`, `owner_id` and `revision`, and returns `{ actor: MemberActor, ownerId, revision }`.
+  - **Null** when the workspace doesn't exist, or when either id isn't a UUID.
+  - **Shared:** the scopes, `readRevision` and `loadWorkspaceAccess` all use this one query.
+- **`src/server/repos/scope.ts`:**
+  - **`openWorkspace(db, user, workspaceId)`** returns a `WorkspaceReader`: `{ db, actor, workspaceId, ownerId, can(), require() }`.
+    - The actor is narrowed to `WorkspaceActor`: approved, with a known `Role` and `WorkspaceType`.
+    - Everyone else gets `NotFound`: non-members, unapproved users, unknown users, retired roles (only possible on SQLite), missing workspaces and malformed ids.
+    - `require()` throws `Forbidden`.
+  - **`writeWorkspace(db, user, workspaceId, fn)`** runs one transaction:
+    1. `bumpRevision`; zero rows means `NotFound`.
+    2. The facts, loaded on the transaction.
+    3. `fn(writer)`, whose `db` is the transaction.
+
+    Any error rolls back everything, the revision included. That covers `Forbidden` from `require()` and `NotFound` for a non-member, which is found after the bump and rolls it back.
+  - **`openSite(db, user, adminUserId = process.env.ADMIN_USER_ID)`** returns a `SiteScope` with a `SiteActor`. The value is trimmed; unset or empty lets nobody in, and an empty id never matches an empty setting. No approval check, as today's admin pages.
+- **`src/server/events/revision.ts`:**
+  - **`bumpRevision(trx, workspaceId)`** is `revision = revision + 1`, counted in matched rows. Only `writeWorkspace` calls it.
+  - **`readRevision(db, user, workspaceId)`** is the facts query plus `can(…, 'workspace.view')`, and answers `NotFound` otherwise.
+- **`src/lib/data/ids.ts`, `parseId`:** accepts a UUID of any version and returns it in lower case; anything else is null. This way a malformed id is "not found" on every engine; on Postgres it would otherwise be a uuid syntax error.
+- **`can.ts`** exports `ResourceArgs`, so the scopes' `can`/`require` keep the per-action resource types.
+- **`loadWorkspaceAccess`** now returns the facts query's actor. `policy/workspaces.ts` no longer imports `@/server/db/values`, so it is off the `db` list in `scripts/boundary-allowlist.json` (db: 3 left).
+  - One visible change: a non-member's facts now carry the workspace type. They are still refused, because the role is null.
+- **Tests:**
+  - **`scope.contract.test.ts`:** 18 cases per engine.
+    - Each role is let in with its facts, and so is a personal workspace; upper-case ids are accepted; everyone else gets `NotFound`.
+    - `can`/`require`.
+    - The bump: once, committed, returning `fn`'s value. It rolls back on a throw, on `Forbidden`, and on `NotFound` without running `fn`.
+    - Four concurrent read-wait-write calls all land, with the revision up 4.
+    - `readRevision` for members, `NotFound` for others, and moving with writes.
+    - `openSite`.
+  - **`ids.test.ts`:** 14 cases. `workspaces.test.ts` adds missing workspaces and malformed ids.
+  - **Six deliberate breaks of `scope.ts`:**
+    - **Four failed the tests:** no bump, no membership check, `require` that never refuses, and facts read outside the transaction.
+    - **The empty-setting guard** was missed at first. An empty-id case was added, and it now fails.
+    - **Bump after `fn`** passes locally, because SQLite and PGlite run one transaction at a time (the PGlite dialect queues connections). Only Postgres and MySQL, in CI, can show it: the concurrent test would lose letters there.
+  - **Totals:** 825 tests pass (1 skipped: the retired role is SQLite-only), in 43 files. Typecheck, `next build` and `check:boundaries` (189 files) pass.
+- **Not verified yet:** the concurrent-write test on real Postgres 17 and MySQL 8.4. It needs the next push [go-ahead].
+- **For later tasks:**
+  - **Repositories (DL-T10 on)** take a `WorkspaceReader` or `WorkspaceWriter` and use `scope.db`. Inside `fn`, never use the outer `db`: on SQLite and PGlite that waits forever for the connection the transaction holds.
+  - **Writers call `scope.require(action, facts)`** before they write.

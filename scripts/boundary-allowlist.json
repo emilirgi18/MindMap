@@ -47,8 +47,7 @@
   "db": [
     "src/app/api/images/[workspaceId]/[file]/route.ts",
     "src/app/api/notes/[noteId]/doc/route.ts",
-    "src/server/policy/notes.ts",
-    "src/server/policy/workspaces.ts"
+    "src/server/policy/notes.ts"
   ],
   "client-server": [],
   "copy": [

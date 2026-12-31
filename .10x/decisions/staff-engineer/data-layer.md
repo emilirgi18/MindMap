@@ -22,6 +22,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 ## Writes and transactions
 - **Every write** runs through `writeWorkspace(db, user, workspaceId, fn)` or a service, and so inside `db.transaction().execute(...)`. Nothing writes outside a transaction.
 - **Repositories** take an `Executor`, which is `Kysely<Database> | Transaction<Database>`, and never open their own transactions.
+- **Inside `writeWorkspace`'s `fn`,** use only `w.db`, the transaction. SQLite and PGlite have one connection, which the transaction holds, so a query on the outer `db` waits forever (DL-T9).
+- **Ids from outside** (URL, form, body) go through `parseId` (`src/lib/data/ids.ts`) before a query. The scopes and the facts query do this already (DL-T9).
 - **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
   - The `mysql2` pool sets the `FOUND_ROWS` client flag.
   - A contract test updates a row to its own values and expects 1 on all three engines.

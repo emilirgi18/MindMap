@@ -54,14 +54,20 @@ for (const engine of testEngines()) {
         workspaceType,
       })
       expect(await loadWorkspaceAccess(t.db, EDITOR, W1)).toEqual(facts(EDITOR, W1, true, 'editor', 'shared'))
-      expect(await loadWorkspaceAccess(t.db, EDITOR, W2)).toEqual(facts(EDITOR, W2, true, null, null))
+      expect(await loadWorkspaceAccess(t.db, EDITOR, W2)).toEqual(facts(EDITOR, W2, true, null, 'shared'))
       expect(await loadWorkspaceAccess(t.db, NEW, W1)).toEqual(facts(NEW, W1, false, 'viewer', 'shared'))
     })
 
     // A membership can't outlive its profile: the foreign key cascades. So
     // the case left to cover is a user the database has never seen.
     it('treats a user without a profile as not approved and not a member', async () => {
-      expect(await loadWorkspaceAccess(t.db, testId('u-ghost'), W2)).toMatchObject({ approved: false, role: null, workspaceType: null })
+      expect(await loadWorkspaceAccess(t.db, testId('u-ghost'), W2)).toMatchObject({ approved: false, role: null })
+    })
+
+    it('gives nothing for a workspace that does not exist, or an id that is not one', async () => {
+      expect(await loadWorkspaceAccess(t.db, EDITOR, testId('w-missing'))).toMatchObject({ approved: false, role: null, workspaceType: null })
+      expect(await loadWorkspaceAccess(t.db, EDITOR, 'not-a-uuid')).toMatchObject({ approved: false, role: null, workspaceType: null })
+      expect(canViewWorkspaceFiles(await loadWorkspaceAccess(t.db, EDITOR, 'not-a-uuid'))).toBe(false)
     })
   })
 }

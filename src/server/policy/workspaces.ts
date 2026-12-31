@@ -1,7 +1,7 @@
 import 'server-only'
 import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
-import { fromDbBool } from '@/server/db/values'
+import { loadWorkspaceFacts } from '@/server/repos/facts'
 import { can, type MemberActor } from './can'
 
 /** What the rules need to know about one user and one workspace. */
@@ -16,26 +16,16 @@ export function canViewWorkspaceFiles(facts: WorkspaceAccessFacts): boolean {
   return can(facts, 'workspace.view')
 }
 
-/** Loads the facts in one query. A user without a profile is not approved; a non-member has no role and no type. */
+/**
+ * The scopes' facts query (`repos/facts.ts`). A user without a profile is
+ * not approved and a non-member has no role; a workspace that doesn't exist,
+ * or an id that isn't one, gives neither.
+ */
 export async function loadWorkspaceAccess(
   db: Kysely<Database>,
   userId: string,
   workspaceId: string,
 ): Promise<WorkspaceAccessFacts> {
-  const row = await db
-    .selectFrom('profiles as p')
-    .leftJoin('workspace_members as m', (join) =>
-      join.on('m.workspace_id', '=', workspaceId).onRef('m.user_id', '=', 'p.id'),
-    )
-    .leftJoin('workspaces as w', 'w.id', 'm.workspace_id')
-    .select(['p.approved', 'm.role', 'w.type'])
-    .where('p.id', '=', userId)
-    .executeTakeFirst()
-  return {
-    userId,
-    workspaceId,
-    approved: fromDbBool(row?.approved),
-    role: row?.role ?? null,
-    workspaceType: row?.type ?? null,
-  }
+  const facts = await loadWorkspaceFacts(db, userId, workspaceId)
+  return facts?.actor ?? { userId, workspaceId, approved: false, role: null, workspaceType: null }
 }
