@@ -1,5 +1,5 @@
 # SDE: workspace-image-cleanup (2026-12-31)
-Branch `claude/upbeat-lovelace-fa0605`, cut from `main` at `5a4cdb1`. Not merged, not pushed. Separate from `platform-redesign`; only the delete action changes, not the UI.
+Branch `claude/upbeat-lovelace-fa0605`, cut from `main` at `5a4cdb1`. Merged into `main` as `046dcfc` (`--no-ff`) and pushed, 2026-12-31 (user: "Merge and push"). Separate from `platform-redesign`; only the delete action changes, not the UI.
 
 ## Why
 - The site admin's `deleteWorkspace` deleted the `workspaces` row. Notes, folders, members and the board go by cascade; storage has none, so the objects at `<workspace id>/images/<uuid>.<ext>` (ADR-007) stayed.
