@@ -106,7 +106,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 
   Bumping first takes the row lock on Postgres and MySQL, which serializes the position re-indexing per workspace. SQLite serializes writes anyway.
 - **Tests:** an error inside `fn` rolls back the revision too, and two concurrent writes on PGlite both land.
-- **Done in DL-T9 (2026-12-31):** `repos/facts.ts` (the one facts query), `repos/scope.ts`, `events/revision.ts` and `parseId`. Concurrent writes land on SQLite and PGlite; the row-lock ordering itself needs CI's Postgres and MySQL. Details are in `decisions/sde/data-layer.md`.
+- **Done in DL-T9 (2026-12-31):** `repos/facts.ts` (the one facts query), `repos/scope.ts`, `events/revision.ts` and `parseId`. Concurrent writes land on all four engines, Postgres 17 and MySQL 8.4 in CI included. Details are in `decisions/sde/data-layer.md`.
 
 **DL-T10 Notes and folders.**
 - **Notes:**

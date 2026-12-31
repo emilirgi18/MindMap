@@ -11,12 +11,12 @@
   - **`events/revision.ts`:** `bumpRevision`, `readRevision`.
   - **`src/lib/data/ids.ts`:** `parseId`.
   - **What a scope holds:** `{ db, actor, workspaceId, ownerId, can(), require() }`.
-- **Not verified yet:** whether bumping first really orders concurrent writes on Postgres and MySQL. The test is in place; it needs the branch pushed [go-ahead] so CI runs it on Postgres 17 and MySQL 8.4.
+- **Pushed** (user: "Push and check CI"): CI run [53007738970](https://github.com/emilirgi18/MindMap/actions/runs/53007738970) passed. Concurrent writes landed on Postgres 17 and MySQL 8.4, and Vercel built nothing.
 - **DL-T10 next:**
   - **The repositories:** `src/server/repos/notes.ts` and `folders.ts`, taking a reader or writer: the tree list, create, rename, move, restrict and soft delete. The folder parent gets a cycle check and a recursive soft delete.
   - **Every write** calls `w.require(...)`, then `UPDATE … WHERE id = ? AND workspace_id = ?` (plus `restricted = false` for editors), counted in matched rows.
   - **Inside `fn`,** use only `w.db`.
-- **Pushed:** up to DL-T7 (`cb7c37f`). The DL-T7 record, DL-T8 and DL-T9 are local commits.
+- **On GitHub:** everything up to `60777c9`. This record's commit is local only.
 - **Nothing live changed.**
 
 ## Earlier: DL-T8 (2026-12-31)

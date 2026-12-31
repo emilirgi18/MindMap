@@ -476,7 +476,13 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
     - **The empty-setting guard** was missed at first. An empty-id case was added, and it now fails.
     - **Bump after `fn`** passes locally, because SQLite and PGlite run one transaction at a time (the PGlite dialect queues connections). Only Postgres and MySQL, in CI, can show it: the concurrent test would lose letters there.
   - **Totals:** 825 tests pass (1 skipped: the retired role is SQLite-only), in 43 files. Typecheck, `next build` and `check:boundaries` (189 files) pass.
-- **Not verified yet:** the concurrent-write test on real Postgres 17 and MySQL 8.4. It needs the next push [go-ahead].
+- **CI** (user: "Push and check CI"): `cb7c37f..60777c9` pushed, and run [53007738970](https://github.com/emilirgi18/MindMap/actions/runs/53007738970) passed in 1 min 53 s.
+  - **940 tests:** 937 passed and 3 were skipped.
+  - **`scope.contract.test.ts` ran 72 tests,** 18 on each of the four engines. The three skips are the SQLite-only retired-role case.
+  - **The four concurrent writes landed on real Postgres 17 and MySQL 8.4,** each seeing the others, with the revision up by 4.
+  - **No lock errors:** the log has no serialization failure, deadlock or lock-wait timeout.
+  - **Vercel built nothing** for the branch.
+  - **Not observed:** the test failing with the bump moved after `fn`. That would need a deliberately broken push, and a new branch would get a Vercel preview against the live database, so the failure case rests on how row locks work.
 - **For later tasks:**
   - **Repositories (DL-T10 on)** take a `WorkspaceReader` or `WorkspaceWriter` and use `scope.db`. Inside `fn`, never use the outer `db`: on SQLite and PGlite that waits forever for the connection the transaction holds.
   - **Writers call `scope.require(action, facts)`** before they write.
