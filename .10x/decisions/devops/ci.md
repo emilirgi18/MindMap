@@ -66,7 +66,7 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
   - The image route gives 401 on a well-formed path and 404 on a malformed one.
   - Script chunks give 200.
 - No app code changed, so there was nothing new to see on production.
-- This section was written on 2026-12-31 and went into `main` with the next merge, so no docs-only deploy was needed (user: "With the next merge").
+- This section was written on 2026-12-31 to go into `main` with the next merge (user: "With the next merge"). That merge (`046dcfc`, workspace image cleanup) went out without it, so it was merged on its own as `71c2d77` the same day, a docs-only deploy (user: "Merge the CI notes branch into main too").
 
 ## Rollback
 - Delete `.github/workflows/ci.yml`, or disable the workflow in the repository's Actions tab.
