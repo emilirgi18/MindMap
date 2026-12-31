@@ -6,4 +6,5 @@
 - Active: [editor-deps](editor-deps.md) (in-range editor library updates for the audit findings; branch `editor-deps`)
 - Active: [leave-flush-fix](leave-flush-fix.md) (ADR-006: stale saves that cover the stored document land; leaving saves merge on the server; branch `leave-flush-fix`)
 - Active: [private-images](private-images.md) (ADR-007: images through `/api/images/...` and 1-hour signed URLs; migration 000014 written, not applied; branch `private-images`)
+- Active: [data-layer](data-layer.md) (ADR-008): DL-T1 Realtime spike passed. Server-signed HS256 tokens join private channels; claim-based policies allow and refuse as designed; use `realtime.setAuth()`, not supabase-js's `accessToken`
 - Active: [workspace-image-cleanup](workspace-image-cleanup.md) (deleting a workspace also removes its stored images; read-only orphan count: 0; merged into `main` as `046dcfc`, 2026-12-31)

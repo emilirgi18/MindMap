@@ -64,7 +64,7 @@ browser ──► Supabase Storage (PUT to a signed upload URL only)
   - `notifyWorkspaceChanged(workspaceId)` runs after a successful action.
   - `fetchJson(path)` adds error mapping.
   - It replaces `src/lib/workspaceSync.ts` and the broadcast parts of `src/lib/boardSync.ts`.
-- **CollabTransport:** the interface is unchanged (ADR-003). The Supabase adapter gets its token from `/api/realtime/token` through supabase-js's `accessToken` option, or through `realtime.setAuth()` if the spike shows Realtime doesn't re-read it.
+- **CollabTransport:** the interface is unchanged (ADR-003). The Supabase adapter gets its token from `/api/realtime/token` and sets it with `realtime.setAuth()` before each join and on renewal. DL-T1 settled this.
 
 ## Data flow
 - **First render:** the page calls `requireUser`, then `openWorkspace`, then a reader. It returns props. `NotFound` leads to `notFound()`, and an unapproved user is redirected to `/pending`.

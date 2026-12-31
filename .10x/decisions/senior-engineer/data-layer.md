@@ -175,10 +175,9 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - It finds each note's workspace with `locateNote(db, id)`, then `openWorkspace` and a visibility check.
   - `read` lists every visible topic, and `write` those the user can edit.
   - It answers `{ token, expiresAt }` with `no-store`.
-- **The transport:** `transport.supabase.ts` creates its client with `accessToken: () => tokenSource.get(noteIds)`.
+- **The transport:** `transport.supabase.ts` calls `await supabase.realtime.setAuth(await tokenSource.get(noteIds))` before each join and on renewal. DL-T1 showed that supabase-js's `accessToken` option sends the first join before the token is set (`decisions/sde/data-layer.md`).
   - The token is cached until 10 minutes before expiry.
   - On `CHANNEL_ERROR` it invalidates the token and rejoins with backoff.
-  - If T1 shows `accessToken` isn't re-read, it calls `supabase.realtime.setAuth(token)` before each join and on renewal.
 - **Viewers:**
   - `CollabProvider` gets `canSend: false`: it never broadcasts updates, awareness or `sync-step-1`.
   - When `doc.store.pendingStructs` or `pendingDs` is set, a viewer GETs the stored document (`/api/notes/[id]/doc`, which gains a GET) after 3 s. It applies it with the `STORE` origin, and repeats while gaps remain.

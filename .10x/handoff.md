@@ -1,6 +1,15 @@
 # Handoff
 
-**From:** Engineering Manager + Senior Engineer (`data-layer` phase 3, 2026-12-31) → **To:** SDE (phase 4), starting at DL-T1
+**From:** SDE (`data-layer` DL-T1, 2026-12-31) → **To:** SDE, DL-T2 (the Better Auth schema check)
+
+- **DL-T1 passed** (`decisions/sde/data-layer.md`):
+  - Realtime accepts HS256 tokens signed with `SUPABASE_JWT_SECRET`, used as text.
+  - Claim-based `realtime.messages` policies allow and refuse joins and sends as designed.
+  - The temporary `spike:` policies were dropped and checked gone.
+  - Use `realtime.setAuth()` before each join and on renewal, not supabase-js's `accessToken` option.
+- **DL-T2 next:** it installs `better-auth@~1.7`, the first package change on this branch.
+
+## Earlier: planning (phase 3, 2026-12-31)
 
 - **Plan:** `decisions/engineering-manager/data-layer.md`. 36 tasks of half a day or less, about 16 days, in seven groups. The critical path and the tasks that can run beside it are listed there.
 - **Approach per task:** `decisions/senior-engineer/data-layer.md`. Standards: `decisions/staff-engineer/data-layer.md`. Design: ADR-008 (accepted) and `decisions/architect/data-layer.md`.
