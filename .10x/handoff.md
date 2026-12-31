@@ -1,18 +1,19 @@
 # Handoff
 
-**From:** SDE (R2-T13 members, 2026-12-31) → **To:** SDE, for R2-T14 and R2-T15
+**From:** SDE (R2-T14 site admin, 2026-12-31) → **To:** SDE, for R2-T15
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview at T18.
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels, R2-T8 pilot review (approved as it is), R2-T9 and R2-T10 board, R2-T11 timeline, R2-T12 graph, R2-T13 members and invites. Details: `decisions/sde/platform-upgrade.md`.
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels, R2-T8 pilot review (approved as it is), R2-T9 and R2-T10 board, R2-T11 timeline, R2-T12 graph, R2-T13 members and invites, R2-T14 site admin. Details: `decisions/sde/platform-upgrade.md`.
 - **The board is done:** `src/components/board/` (the generic `Board`, its moves, `dragHold`, `useFocusLater`) and `src/components/kanban/` (`KanbanView`, `ColumnDialogs`). Column colours are dropped (the user's choice); `kanban_columns.color` is left as stored.
 - **The timeline is done:** `src/components/timeline/TimelineView.tsx` on the kit's `ListView`. dnd-kit is gone from the project.
 - **For T17:** by hand, a pointer drag on the board (into an empty column too) and on the timeline: the browser tool's mouse can't drive native drag and drop. Also the empty board. Focus after deleting a column is checked (R2-T11).
 - **S-R2-1 is fixed and live** (merged into `main` as `a117767`, 2026-12-31) and merged into this branch (`c0baa3b`), with CI.
-- **State between tasks:** the shell, notes tree, search palette, note screen, board, timeline, graph and members are on the kit. Still dark: admin and auth pages (login, pending, invite). The v3 palette block stays until T16.
-- **Next:** T14 admin, T15 auth pages, dialogs and loading, in either order.
+- **State between tasks:** the shell, notes tree, search palette, note screen, board, timeline, graph, members and site admin are on the kit. Still dark: the auth pages (login, pending, invite). The v3 palette block stays until T16.
+- **Next:** T15 auth pages, dialogs and loading.
+- **Site admin is done:** `src/components/admin/` (kit `DataTable` in client components, `AdminHeader` tabs, `AdminShell`). In a kit table, focus a control through its cell (`focusAfterRemoving`), and anchor any `sr-only` text inside a cell (`actionsHeader`). Known and not new: a deleted workspace's images stay in storage.
 - **Members are done:** `src/components/members/` (kit `MemberList` through `changeMember`; invite links on kit parts). `useFocusLater` now lives in `src/components/`. For T17: check a role change, a removal and the Admin and Editor views with a second person.
 - **Left for later, outside release 2:** an open linked graph doesn't redraw when this tab adds or removes a link (the refresh signal only reaches other tabs). Keeping the inspector's width in a cookie is a possible later change.
-- **Still to check at T17:** member role changes and removal with a second account; two people typing at once (cursor labels in the new colours) and an image upload's toast.
+- **Still to check at T17:** member role changes and removal with a second account; on the site admin, focus after a real delete or revoke (only with the user's go-ahead, since it changes live data); two people typing at once (cursor labels in the new colours) and an image upload's toast.
 - **The graph is done:** `src/components/graph/` reads the theme's colours through `src/lib/roleColors.ts`; folders filter through kit checkboxes. Folder hues are gone (spec), so mention it at the T17 preview in case the user misses them.
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`. In the browser, take each click's element reference from a search in an earlier step, never the same message. Before focusing something in the page from a script, press a key in the page first: a page without focus doesn't fire focus events, and React Aria then moves focus on the next key. With the Browser pane hidden, pages run in the background: dialogs and menus don't finish fading out, so check them only with the pane showing.
 - Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001, next to `mindmap-prod` on 3000. Run `rm -rf .next && npx next build` first, and restart any running `next start` after a build.
