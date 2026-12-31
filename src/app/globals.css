@@ -87,9 +87,14 @@ body {
   scrollbar-color: var(--color-line-strong) transparent;
 }
 
-/* The note text: Tailwind Typography on the role colours, at a line length that reads well. */
+/* The note's column: a line length that reads well. The panels under the text share it (`max-w-note`). */
+@theme {
+  --container-note: 72ch;
+}
+
+/* The note text: Tailwind Typography on the role colours, in the note's column. */
 .prose {
-  max-width: 72ch;
+  max-width: var(--container-note);
   --tw-prose-body: var(--color-ink);
   --tw-prose-headings: var(--color-ink);
   --tw-prose-lead: var(--color-muted);
@@ -227,6 +232,17 @@ body {
 
 .wikilink-missing:disabled {
   cursor: progress;
+}
+
+/* The graphs' hover label (react-force-graph's float-tooltip), drawn as the kit's Tooltip. `:root` outweighs the style the library adds at run time. */
+:root .float-tooltip-kap {
+  max-width: 16rem;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-ink);
+  color: var(--color-bg);
+  font: var(--text-small) / 1.4 var(--font-sans);
+  box-shadow: var(--shadow-overlay);
 }
 
 /* Collaboration cursors: the caret and name in the peer's colour (set inline by TipTap). */

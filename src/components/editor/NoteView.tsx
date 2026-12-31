@@ -27,9 +27,10 @@ import TagsPanel from './TagsPanel'
 import BoardPanel from './BoardPanel'
 import NoteGraphPanel from './NoteGraphPanel'
 import { setNoteDmOnly } from '@/lib/actions/notes'
-import { Button, Switch, ToggleButton, toast } from '@emilirgi/ui'
+import { Button, Switch, toast } from '@emilirgi/ui'
 import { GraphIcon, RestrictedIcon } from '@/components/icons'
 import { RESTRICTED_HELP } from '@/lib/labels'
+import { useShellInspector } from '@/components/shell/shellInspector'
 import type { KanbanColumnItem } from '@/lib/types'
 
 class UnsupportedImageError extends Error {}
@@ -170,7 +171,16 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
 
   const [title, setTitle] = useState(note.title)
   const [dmOnly, setDmOnly] = useState(note.dm_only)
-  const [showGraph, setShowGraph] = useState(false)
+  // The linked graph lives in the shell's inspector: a column on the right, or a sheet on smaller screens.
+  const inspector = useShellInspector()
+  const showInInspector = inspector?.show
+  useEffect(() => {
+    showInInspector?.({
+      label: 'Linked graph',
+      content: <NoteGraphPanel noteId={note.id} workspaceId={note.workspace_id} />,
+    })
+    return () => showInInspector?.(null)
+  }, [showInInspector, note.id, note.workspace_id])
 
   const canToggleDm = role === 'owner' || role === 'dm'
 
@@ -335,9 +345,17 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
               </span>
             )}
             <PresenceBar provider={collab?.provider ?? null} />
-            <ToggleButton variant="ghost" size="sm" icon={<GraphIcon />} isSelected={showGraph} onChange={setShowGraph}>
-              Linked graph
-            </ToggleButton>
+            {inspector && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={inspector.open}
+                onPress={() => inspector.setOpen(!inspector.open)}
+              >
+                <GraphIcon />
+                Linked graph
+              </Button>
+            )}
             <span className={`text-small tabular-nums ${saveStatus === 'unsaved' ? 'text-danger' : 'text-muted'}`}>
               {saveWords}
             </span>
@@ -353,9 +371,10 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         />
       )}
 
-      {/* Editor + bottom panels, with an optional right-side linked-graph panel */}
-      <div className="flex min-h-0 flex-1 gap-4 px-4 py-4 md:px-10">
-        <div className="min-w-0 flex-1 overflow-y-auto">
+      {/* Editor and the panels under it */}
+      <div className="flex min-h-0 flex-1 flex-col px-4 py-4 md:px-10">
+        {/* relative: hidden inputs (the switches' checkboxes) stay inside this scroll area, not below the page */}
+        <div className="relative min-w-0 flex-1 overflow-y-auto">
           {collab ? (
             <EditorContent editor={editor} />
           ) : loadError ? (
@@ -368,11 +387,12 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
           ) : (
             <p className="py-1 text-body text-muted" aria-busy="true">Opening note</p>
           )}
-          <div className="mt-6 flex flex-col gap-6 border-t border-line pt-5 md:flex-row md:gap-10">
+          {/* Under the text, as wide as it: links on the left, tags and where it shows on the right */}
+          <div className="mt-8 flex max-w-note flex-col gap-8 border-t border-line pt-6 pb-4 md:flex-row md:gap-10">
             <div className="min-w-0 flex-1">
               <NoteLinksPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
             </div>
-            <div className="flex shrink-0 flex-col gap-6 md:w-56">
+            <div className="flex shrink-0 flex-col gap-6 md:w-64">
               <TagsPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
               <BoardPanel
                 noteId={note.id}
@@ -384,7 +404,6 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             </div>
           </div>
         </div>
-        {showGraph && <NoteGraphPanel noteId={note.id} workspaceId={note.workspace_id} />}
       </div>
     </div>
   )

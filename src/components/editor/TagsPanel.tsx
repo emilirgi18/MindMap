@@ -1,18 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { TagInput, toast } from '@emilirgi/ui'
 import { createClient } from '@/lib/supabase/client'
 
 interface Props { noteId: string; workspaceId: string; canEdit: boolean }
+
+/** Tags are stored trimmed and in lower case, so "Work" and "work" are one tag. */
+const normalise = (tag: string) => tag.trim().toLowerCase()
 
 export default function TagsPanel({ noteId, workspaceId, canEdit }: Props) {
   const supabase = createClient()
   const [tags, setTags] = useState<string[]>([])
   const [pool, setPool] = useState<string[]>([])
-  const [input, setInput] = useState('')
-  const [open, setOpen] = useState(false)
-  const inputRef   = useRef<HTMLInputElement>(null)
-  const dropdownRef = useRef<HTMLDivElement>(null)
 
   async function fetchTags() {
     const { data } = await supabase.from('tags').select('name').eq('note_id', noteId)
@@ -23,6 +23,7 @@ export default function TagsPanel({ noteId, workspaceId, canEdit }: Props) {
     fetchTags()
   }, [noteId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Every tag in the workspace, offered as you type.
   useEffect(() => {
     async function loadPool() {
       const { data: notesData } = await supabase.from('notes').select('id').eq('workspace_id', workspaceId).is('deleted_at', null)
@@ -34,83 +35,42 @@ export default function TagsPanel({ noteId, workspaceId, canEdit }: Props) {
     loadPool()
   }, [workspaceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node) && !inputRef.current?.contains(e.target as Node))
-        setOpen(false)
+  async function change(next: string[]) {
+    const wanted = Array.from(new Set(next.map(normalise).filter(Boolean))).sort()
+    const added = wanted.filter((t) => !tags.includes(t))
+    const removed = tags.filter((t) => !wanted.includes(t))
+    setTags(wanted)
+
+    const results = await Promise.all([
+      ...added.map((name) =>
+        supabase.from('tags').upsert({ note_id: noteId, name }, { onConflict: 'note_id,name', ignoreDuplicates: true }),
+      ),
+      ...removed.map((name) => supabase.from('tags').delete().eq('note_id', noteId).eq('name', name)),
+    ])
+    if (results.some((r) => r.error)) {
+      toast({ title: 'The tags could not be saved', description: 'They are shown as they are stored', tone: 'danger' })
+    } else if (added.length > 0) {
+      setPool((prev) => Array.from(new Set([...prev, ...added])).sort())
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [])
-
-  const suggestions = pool.filter((t) => !tags.includes(t) && t.toLowerCase().includes(input.toLowerCase()))
-  const trimmed = input.trim().toLowerCase()
-  const isNew = trimmed.length > 0 && !pool.includes(trimmed)
-
-  async function addTag(name: string) {
-    const n = name.trim().toLowerCase()
-    if (!n || tags.includes(n)) return
-    setTags((prev) => [...prev, n].sort())
-    setInput(''); setOpen(false)
-    await supabase.from('tags').upsert({ note_id: noteId, name: n }, { onConflict: 'note_id,name', ignoreDuplicates: true })
-    if (!pool.includes(n)) setPool((prev) => [...prev, n].sort())
     fetchTags()
   }
 
-  async function removeTag(name: string) {
-    setTags((prev) => prev.filter((t) => t !== name))
-    await supabase.from('tags').delete().eq('note_id', noteId).eq('name', name)
-    fetchTags()
+  if (!canEdit) {
+    return (
+      <section aria-labelledby={`tags-${noteId}`} className="flex flex-col gap-2">
+        <h2 id={`tags-${noteId}`} className="font-sans text-small font-medium text-ink">Tags</h2>
+        <p className="text-small text-muted">{tags.length > 0 ? tags.join(', ') : 'No tags'}</p>
+      </section>
+    )
   }
 
   return (
-    <div>
-      <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-2">Tags</p>
-
-      <div className="flex flex-wrap gap-1.5 mb-2 min-h-[22px]">
-        {tags.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/25 text-xs text-orange-300">
-            {tag}
-            {canEdit && (
-              <button onClick={() => removeTag(tag)} className="rounded-full p-0.5 text-orange-400/50 hover:text-red-400 hover:bg-red-400/10 transition-colors">
-                <svg className="h-2.5 w-2.5" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                </svg>
-              </button>
-            )}
-          </span>
-        ))}
-        {tags.length === 0 && <span className="text-xs text-slate-600">No tags yet.</span>}
-      </div>
-
-      {canEdit && (
-        <div className="relative">
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => { setInput(e.target.value); setOpen(true) }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && trimmed) { e.preventDefault(); addTag(input) } if (e.key === 'Escape') setOpen(false) }}
-            placeholder="Add a tag…"
-            className="w-full max-w-[200px] bg-[#293548] border border-[#334155] rounded-md px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-hidden focus:ring-1 focus:ring-orange-500 focus:border-orange-500"
-          />
-          {open && (isNew || suggestions.length > 0) && (
-            <div ref={dropdownRef} className="absolute z-10 mt-1 w-full max-w-[200px] bg-[#1e293b] border border-[#334155] rounded-lg shadow-lg overflow-hidden">
-              {isNew && (
-                <button onMouseDown={(e) => { e.preventDefault(); addTag(input) }} className="w-full text-left px-3 py-2 text-xs text-orange-400 hover:bg-slate-700/40 transition-colors">
-                  Create &ldquo;{trimmed}&rdquo;
-                </button>
-              )}
-              {suggestions.map((tag) => (
-                <button key={tag} onMouseDown={(e) => { e.preventDefault(); addTag(tag) }} className="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-slate-700/40 hover:text-white transition-colors">
-                  {tag}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+    <TagInput
+      label="Tags"
+      value={tags}
+      onChange={change}
+      suggestions={pool.filter((t) => !tags.includes(t))}
+      placeholder="Add a tag"
+    />
   )
 }

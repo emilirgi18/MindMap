@@ -4,16 +4,15 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
+import { SegmentedControl } from '@emilirgi/ui'
 import { onWorkspaceRefresh } from '@/lib/workspaceSync'
-import type { NodeObject, LinkObject } from 'react-force-graph-2d'
+import { readRoleColor, withAlpha } from '@/lib/roleColors'
+import { useInspectorIsColumn, useShellInspector } from '@/components/shell/shellInspector'
+import type { NodeObject } from 'react-force-graph-2d'
 
 const ForceGraph2D = dynamic(() => import('react-force-graph-2d'), {
   ssr: false,
-  loading: () => (
-    <div className="flex items-center justify-center h-full text-slate-500 text-xs">
-      Loading…
-    </div>
-  ),
+  loading: () => <p className="grid h-full place-items-center text-small text-muted">Drawing the graph</p>,
 })
 
 interface Props {
@@ -35,7 +34,10 @@ interface EgoLink {
 
 const DEPTH_OPTIONS = [2, 3, 4] as const
 
-const HOP_COLORS = ['#f97316', '#fb923c', '#fbbf24', '#94a3b8']
+// Every note is a rust dot (the signature), fainter the further it is from this one.
+const HOP_OPACITY = [1, 0.8, 0.55, 0.35]
+
+type GraphColors = { line: string; dot: string }
 
 // BFS over the undirected link graph, capped at `depth` hops from `rootId`.
 function buildEgoGraph(
@@ -80,13 +82,24 @@ function buildEgoGraph(
   return { nodes, links }
 }
 
+/**
+ * The notes linked to this one, a few links away, drawn in the shell's inspector. In the column it
+ * carries its own heading; the sheet on smaller screens has the title already.
+ */
 export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
   const router = useRouter()
+  const inspector = useShellInspector()
+  const inColumn = useInspectorIsColumn()
   const containerRef = useRef<HTMLDivElement>(null)
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 })
   const [depth, setDepth] = useState<number>(DEPTH_OPTIONS[0])
   const [noteTitles, setNoteTitles] = useState<Map<string, string>>(new Map())
   const [adjacency, setAdjacency] = useState<Map<string, Set<string>>>(new Map())
+  const [colors, setColors] = useState<GraphColors | null>(null)
+
+  useEffect(() => {
+    setColors({ line: readRoleColor('line-strong'), dot: readRoleColor('action') })
+  }, [])
 
   const fetchGraph = useCallback(async () => {
     const supabase = createClient()
@@ -117,14 +130,15 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
 
   useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchGraph()), [workspaceId, fetchGraph])
 
+  // The panel changes size with the window and between the phone and desktop layouts.
   useEffect(() => {
-    function update() {
-      if (!containerRef.current) return
-      setDimensions({ width: containerRef.current.clientWidth, height: containerRef.current.clientHeight })
-    }
+    const el = containerRef.current
+    if (!el) return
+    const update = () => setDimensions({ width: el.clientWidth, height: el.clientHeight })
     update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [])
 
   const { nodes, links } = buildEgoGraph(noteId, noteTitles, adjacency, depth)
@@ -132,51 +146,56 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
   const handleNodeClick = useCallback(
     (node: NodeObject) => {
       if (node.id === noteId) return
+      // A sheet covers the page, so it closes to show the note; the column stays.
+      if (!inColumn) inspector?.setOpen(false)
       router.push(`/workspace/${workspaceId}/note/${node.id as string}`)
     },
-    [router, workspaceId, noteId],
+    [router, workspaceId, noteId, inColumn, inspector],
   )
 
   const nodeColor = useCallback(
-    (node: NodeObject) => HOP_COLORS[Math.min(node.hop as number, HOP_COLORS.length - 1)],
-    [],
+    (node: NodeObject) =>
+      colors ? withAlpha(colors.dot, HOP_OPACITY[Math.min(node.hop as number, HOP_OPACITY.length - 1)]) : '',
+    [colors],
   )
 
   const nodeLabel = useCallback((node: NodeObject) => node.name as string, [])
 
+  const alone = nodes.length <= 1
+
   return (
-    <aside className="w-72 shrink-0 flex flex-col bg-[#1a2332] border border-[#334155] rounded-lg overflow-hidden">
-      <div className="flex items-center justify-between px-3 h-10 border-b border-[#334155] shrink-0">
-        <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Linked graph</span>
-        <div className="flex items-center gap-0.5">
-          {DEPTH_OPTIONS.map((d) => (
-            <button
-              key={d}
-              onClick={() => setDepth(d)}
-              className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
-                depth === d ? 'bg-orange-500/20 text-orange-400' : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
+    <div className={`flex h-full min-h-80 flex-col gap-3 ${inColumn ? 'p-4' : ''}`}>
+      {inColumn && <h2 className="font-sans text-small font-medium text-ink">Linked graph</h2>}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <span id={`depth-${noteId}`} className="text-small text-muted">Links away</span>
+        <SegmentedControl
+          aria-labelledby={`depth-${noteId}`}
+          size="sm"
+          items={DEPTH_OPTIONS.map((d) => ({ id: d, label: String(d) }))}
+          selectedKey={depth}
+          onSelectionChange={(key) => setDepth(Number(key))}
+        />
       </div>
-      <div ref={containerRef} className="flex-1 min-h-0">
-        {dimensions.width > 0 && (
+      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden rounded-box border border-line bg-surface">
+        {dimensions.width > 0 && colors && (
           <ForceGraph2D
             graphData={{ nodes, links }}
             width={dimensions.width}
             height={dimensions.height}
-            backgroundColor="#1a2332"
+            backgroundColor="rgba(0, 0, 0, 0)"
             nodeLabel={nodeLabel}
             nodeColor={nodeColor}
             nodeVal={(node: NodeObject) => node.val as number}
             onNodeClick={handleNodeClick}
-            linkColor={() => 'rgba(51, 65, 85, 0.7)'}
+            linkColor={() => colors.line}
           />
         )}
+        {alone && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-4 px-4 text-center text-small text-muted">
+            No links yet. Linked notes show here
+          </p>
+        )}
       </div>
-    </aside>
+    </div>
   )
 }
