@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -27,6 +27,9 @@ import TagsPanel from './TagsPanel'
 import BoardPanel from './BoardPanel'
 import NoteGraphPanel from './NoteGraphPanel'
 import { setNoteDmOnly } from '@/lib/actions/notes'
+import { Button, Switch, ToggleButton, toast } from '@emilirgi/ui'
+import { GraphIcon, RestrictedIcon } from '@/components/icons'
+import { RESTRICTED_HELP } from '@/lib/labels'
 import type { KanbanColumnItem } from '@/lib/types'
 
 class UnsupportedImageError extends Error {}
@@ -167,7 +170,6 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
 
   const [title, setTitle] = useState(note.title)
   const [dmOnly, setDmOnly] = useState(note.dm_only)
-  const [imageError, setImageError] = useState<string | null>(null)
   const [showGraph, setShowGraph] = useState(false)
 
   const canToggleDm = role === 'owner' || role === 'dm'
@@ -198,13 +200,15 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }
 
   function addImage(file: File, pos?: number) {
-    setImageError(null)
     uploadImage(file)
       .then((src) => insertImageUrl(src, pos))
       .catch((err) => {
-        if (err instanceof UnsupportedImageError) return setImageError(`Use a ${IMAGE_TYPES_LABEL} image`)
+        if (err instanceof UnsupportedImageError) {
+          toast({ title: 'That image can’t go in a note', description: `Use a ${IMAGE_TYPES_LABEL} image`, tone: 'danger' })
+          return
+        }
         console.error(err)
-        setImageError('Image upload failed')
+        toast({ title: 'The image could not be uploaded', tone: 'danger' })
       })
   }
 
@@ -237,7 +241,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     ],
     editorProps: {
       attributes: {
-        class: 'prose max-w-none focus:outline-hidden min-h-[60vh] py-1',
+        class: 'prose focus:outline-hidden min-h-[60vh] py-1',
         'data-workspace-id': note.workspace_id,
         'data-note-id': note.id,
       },
@@ -292,14 +296,17 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }
 
   const canEdit = role !== 'player' || !note.dm_only
+  const restrictedHelpId = useId()
+  const saveWords = saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Unsaved'
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      {/* Title + meta bar */}
-      <div className="px-10 pt-8 pb-3 shrink-0">
-        <div className="flex items-start gap-3">
+    <div className="flex h-full flex-col overflow-hidden">
+      {/* Title and the note's controls */}
+      <div className="shrink-0 px-4 pt-6 pb-3 md:px-10 md:pt-8">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
           <input
             type="text"
+            aria-label="Title"
             value={title}
             onChange={handleTitleChange}
             onKeyDown={handleTitleKeyDown}
@@ -307,41 +314,32 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             onBlur={handleTitleBlur}
             disabled={!canEdit}
             placeholder="Untitled"
-            className="flex-1 min-w-0 bg-transparent text-3xl font-bold text-ink placeholder:text-muted focus:outline-hidden disabled:cursor-default"
+            className="min-w-0 flex-1 basis-72 bg-transparent font-display text-h2 font-medium text-ink outline-none placeholder:text-muted disabled:cursor-default"
           />
-          <div className="flex items-center gap-3 pt-2.5 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pt-2">
+            {canToggleDm ? (
+              <span title={RESTRICTED_HELP}>
+                <Switch isSelected={dmOnly} onChange={handleDmToggle} aria-describedby={restrictedHelpId}>
+                  Restricted
+                </Switch>
+              </span>
+            ) : dmOnly ? (
+              <span className="flex items-center gap-1.5 text-small text-muted" title={RESTRICTED_HELP} aria-describedby={restrictedHelpId}>
+                <RestrictedIcon />
+                Restricted
+              </span>
+            ) : null}
             {(canToggleDm || dmOnly) && (
-              <div className="flex items-center gap-1.5" title={canToggleDm ? (dmOnly ? 'DM only — click to make visible to all' : 'Click to make DM-only') : 'DM only'}>
-                <LockIcon className={`h-3 w-3 shrink-0 ${dmOnly ? 'text-orange-400' : 'text-slate-600'}`} />
-                <span className={`text-xs ${dmOnly ? 'text-orange-400' : 'text-slate-600'}`}>DM only</span>
-                {canToggleDm && (
-                  <button
-                    role="switch"
-                    aria-checked={dmOnly}
-                    onClick={handleDmToggle}
-                    className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus:outline-hidden ${
-                      dmOnly ? 'bg-orange-500' : 'bg-slate-700'
-                    }`}
-                  >
-                    <span className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-150 ${dmOnly ? 'translate-x-3' : 'translate-x-0'}`} />
-                  </button>
-                )}
-              </div>
+              <span id={restrictedHelpId} className="sr-only">
+                {RESTRICTED_HELP}
+              </span>
             )}
             <PresenceBar provider={collab?.provider ?? null} />
-            <button
-              onClick={() => setShowGraph((v) => !v)}
-              title={showGraph ? 'Hide linked graph' : 'Show linked graph'}
-              className={`p-1.5 rounded-md transition-colors ${
-                showGraph ? 'text-orange-400 bg-slate-700/40' : 'text-slate-600 hover:text-orange-400 hover:bg-slate-700/40'
-              }`}
-            >
-              <GraphIcon className="h-4 w-4" />
-            </button>
-            <span className={`text-xs tabular-nums transition-colors ${
-              saveStatus === 'saved' ? 'text-slate-600' : saveStatus === 'saving' ? 'text-slate-500' : 'text-orange-500/80'
-            }`}>
-              {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Unsaved'}
+            <ToggleButton variant="ghost" size="sm" icon={<GraphIcon />} isSelected={showGraph} onChange={setShowGraph}>
+              Linked graph
+            </ToggleButton>
+            <span className={`text-small tabular-nums ${saveStatus === 'unsaved' ? 'text-danger' : 'text-muted'}`}>
+              {saveWords}
             </span>
           </div>
         </div>
@@ -355,33 +353,26 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         />
       )}
 
-      {imageError && (
-        <div className="mx-10 mb-2 px-3 py-2 rounded-md bg-red-900/40 text-red-300 text-xs flex items-center justify-between shrink-0">
-          {imageError}
-          <button onClick={() => setImageError(null)} className="ml-2 hover:text-red-100">✕</button>
-        </div>
-      )}
-
       {/* Editor + bottom panels, with an optional right-side linked-graph panel */}
-      <div className="flex-1 min-h-0 flex gap-4 px-10 py-4">
-        <div className="flex-1 min-w-0 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 gap-4 px-4 py-4 md:px-10">
+        <div className="min-w-0 flex-1 overflow-y-auto">
           {collab ? (
             <EditorContent editor={editor} />
           ) : loadError ? (
-            <div role="alert" className="flex items-center gap-3 py-1 text-sm text-slate-400">
+            <div role="alert" className="flex items-center gap-3 py-1 text-body text-muted">
               <span>{loadError}</span>
-              <button onClick={() => setLoadAttempt((n) => n + 1)} className="text-orange-400 hover:text-orange-300">
+              <Button variant="secondary" size="sm" onPress={() => setLoadAttempt((n) => n + 1)}>
                 Try again
-              </button>
+              </Button>
             </div>
           ) : (
-            <p className="py-1 text-sm text-slate-500" aria-busy="true">Opening note</p>
+            <p className="py-1 text-body text-muted" aria-busy="true">Opening note</p>
           )}
-          <div className="mt-6 pt-5 border-t border-[#334155] flex gap-10">
-            <div className="flex-1 min-w-0">
+          <div className="mt-6 flex flex-col gap-6 border-t border-line pt-5 md:flex-row md:gap-10">
+            <div className="min-w-0 flex-1">
               <NoteLinksPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
             </div>
-            <div className="w-56 shrink-0 flex flex-col gap-6">
+            <div className="flex shrink-0 flex-col gap-6 md:w-56">
               <TagsPanel noteId={note.id} workspaceId={note.workspace_id} canEdit={canEdit} />
               <BoardPanel
                 noteId={note.id}
@@ -396,24 +387,5 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         {showGraph && <NoteGraphPanel noteId={note.id} workspaceId={note.workspace_id} />}
       </div>
     </div>
-  )
-}
-
-function GraphIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <circle cx="4" cy="10" r="2" />
-      <circle cx="16" cy="5" r="2" />
-      <circle cx="16" cy="15" r="2" />
-      <path d="M5.7 9.1l8.6-3.5M5.7 10.9l8.6 3.5" stroke="currentColor" strokeWidth="1.3" fill="none" />
-    </svg>
-  )
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-    </svg>
   )
 }

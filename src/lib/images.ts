@@ -18,6 +18,9 @@ const EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 }
 
+/** The image types a note takes, for a file picker's `accept`. */
+export const IMAGE_TYPES = Object.keys(EXTENSIONS)
+
 /** The kinds of image a note can hold, for messages. */
 export const IMAGE_TYPES_LABEL = 'JPEG, PNG, GIF or WebP'
 

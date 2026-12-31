@@ -111,24 +111,21 @@ function WikilinkView({ node, updateAttributes }: NodeViewProps) {
   return (
     <NodeViewWrapper as="span" className="wikilink-wrapper">
       {resolving ? (
-        <span className="text-slate-500 cursor-default animate-pulse">[[{title}]]</span>
+        <span className="text-muted">{title}</span>
       ) : !href ? (
         <button
+          type="button"
           onClick={handleCreate}
           disabled={creating}
-          title="Note not found — click to create it"
-          className="text-slate-500 hover:text-orange-400 underline decoration-dashed underline-offset-2 cursor-pointer transition-colors disabled:opacity-50"
+          title={`No note called “${title}” yet. Click to make it`}
+          className="wikilink-missing"
         >
-          [[{title}]]
+          {title}
         </button>
       ) : (
-        <a
-          href={href}
-          onClick={handleClick}
-          className="text-orange-400 hover:text-orange-300 hover:underline cursor-pointer"
-          data-wikilink={title}
-        >
-          [[{title}]]
+        <a href={href} onClick={handleClick} className="wikilink" data-wikilink={title}>
+          <span className="note-dot" aria-hidden="true" />
+          {title}
         </a>
       )}
     </NodeViewWrapper>

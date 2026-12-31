@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Avatar, AvatarGroup } from '@emilirgi/ui'
 import type { CollabProvider } from '@/lib/collab/CollabProvider'
+
+const MAX_SHOWN = 4
 
 interface AwarenessUser {
   name: string
@@ -49,18 +52,27 @@ export default function PresenceBar({ provider }: Props) {
   // Only show when someone else is in the note
   if (users.length === 0) return null
 
+  // Each ring is the person's cursor colour, so an avatar and a cursor in the text can be matched.
+  // The group's own "+N" is sized for larger avatars, so the count is drawn here.
+  const shown = users.slice(0, MAX_SHOWN)
+  const rest = users.length - shown.length
   return (
-    <div className="flex items-center gap-1.5 px-3" title="Viewing this note">
-      {users.map((user, i) => (
-        <div
+    <AvatarGroup label="Also in this note">
+      {shown.map((user, i) => (
+        <span
           key={i}
           title={user.name}
-          className="h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white ring-2 ring-[#0f172a] select-none"
-          style={{ backgroundColor: user.color }}
+          className="inline-flex rounded-full"
+          style={{ '--tw-ring-color': user.color } as React.CSSProperties}
         >
-          {user.name?.[0]?.toUpperCase() ?? '?'}
-        </div>
+          <Avatar name={user.name || 'Someone'} size="sm" />
+        </span>
       ))}
-    </div>
+      {rest > 0 && (
+        <span className="inline-grid size-8 place-items-center rounded-full bg-surface-2 text-label font-medium text-ink">
+          +{rest}
+        </span>
+      )}
+    </AvatarGroup>
   )
 }
