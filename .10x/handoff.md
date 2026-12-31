@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T5, 2026-12-31) → **To:** SDE, DL-T6 (local SQLite seed)
+**From:** SDE (`data-layer` DL-T6, 2026-12-31) → **To:** DevOps/SDE, DL-T7 (CI and safety)
+
+- **DL-T6 done** (`decisions/sde/data-layer.md`):
+  - **The command:**
+
+    ```
+    DATABASE_DIALECT=sqlite DATABASE_URL=file:.local/dev.db npm run seed:local [-- --reset]
+    ```
+
+  - **What it writes:** every role, two shared workspaces with something of everything in them, and a personal workspace each.
+  - **Safety:** it refuses anything but a SQLite file under the git-ignored `.local/`, so a `.env.local` pointing at live is refused.
+  - **New rule:** in a multi-row insert, every row names the same columns, because SQLite fills a missing one with NULL.
+- **DL-T7 next:**
+  - Postgres 17 and MySQL 8.4 service containers, so the harness runs all four engines. The MySQL DDL has only been checked in compiled form so far.
+  - The boundary check as a ratchet.
+  - `vercel.json` stops Vercel deploying this branch.
+  - **[go-ahead]** before pushing the branch.
+- **Nothing live changed.**
+
+## Earlier: DL-T5 (2026-12-31)
 
 - **DL-T5 done** (`decisions/sde/data-layer.md`, `decisions/dba/data-layer.md`):
   - Kysely `0002_expand`, `0003_switch` and `0004_cleanup`.

@@ -34,6 +34,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - `body` and `yjs_state` use `longtext` on MySQL.
   - MySQL tables use `utf8mb4_bin`, so text compares exactly (case and accents count), as on Postgres and SQLite. The default `utf8mb4_0900_ai_ci` would make "Lore" and "lore" clash in a unique key (found in DL-T4).
   - MySQL 8.0.19 or later: TEXT columns take defaults only as expressions (8.0.13), and a CHECK is replaced with `ALTER TABLE … DROP CONSTRAINT` (8.0.19; DL-T5).
+  - A multi-row insert names the same columns in every row. Kysely fills a missing one with `DEFAULT` on Postgres and MySQL, but with `NULL` on SQLite, which breaks a NOT NULL column with a default (found in DL-T6).
   - On Postgres, Kysely's `kysely_migration` and `kysely_migration_lock` live in the schema `app_migrations` (`migrationTableSchema` in `createMigrator`), which Supabase's browser roles can't use. Elsewhere they sit beside the app tables (DL-T5).
 - **Names:** snake_case columns everywhere, Better Auth's tables included (through its field mapping).
 - **Enum values** (roles, workspace types, invite roles) are listed once in `src/lib/data/roles.ts`. Migrations copy them into `CHECK` constraints on Postgres and MySQL. SQLite gets none, because it can't change a constraint in place. `parseRole` validates on every engine.

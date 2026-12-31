@@ -307,3 +307,57 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **DL-T32 and DL-T35, Supabase's permissions.** `postgres` on live is not a superuser and owns no Supabase table. `supautils` (4.0.1) lets it manage policies on `storage.objects` and `realtime.messages`, and drop triggers on `auth.users` (`policy_grants`, `drop_trigger_grants`). It holds TRIGGER on `auth.users`, so the reverse can recreate `on_auth_user_created`. The rehearsal can't check this on PGlite, which runs as superuser. If live refuses a statement, the whole transaction rolls back.
 - **The reverse switch's known limit:** someone who first signs in after the cut-over has a profile but no Supabase Auth user, so the old app can't sign them in after a rollback.
 - **DL-T7:** the MySQL DDL has been checked in compiled form only. Its first real run is in CI.
+
+## DL-T6 Local SQLite seed: done (2026-12-31)
+- **`npm run seed:local`** (`scripts/seed-local.ts`, with the fixtures in `src/server/db/seedLocal.ts`):
+  - **Usage:**
+
+    ```
+    DATABASE_DIALECT=sqlite DATABASE_URL=file:.local/dev.db npm run seed:local [-- --reset]
+    ```
+
+    Variables on the command line win over `.env.local`.
+  - **`seedTarget` refuses:**
+    - any engine but SQLite, naming the dialect and never the URL
+    - `:memory:`, an empty path, `.local` itself, and anything that resolves outside `<root>/.local/` (such as `./mindmap.db`, `.local/../x.db`, `/tmp/x.db` or `.localx/`).
+
+    A relative path resolves from where the script runs, as better-sqlite3 opens it. So a `.env.local` that points at live is refused.
+  - **`--reset`** deletes the file and its `-wal` and `-shm` before seeding. This happens only after the target has passed `seedTarget`.
+  - **Without `--reset`,** a database that already has profiles is refused, and nothing is written.
+  - **The run:** it creates `.local/`, runs every migration (`migrateToLatest`, so 0001–0004), then writes the fixtures in one transaction.
+  - **Output:** the fixture users (emails and names, all made up) and the counts. When `ADMIN_USER_ID` is set, the site admin takes that id. When it isn't, the script prints the new id to set, so `/admin` works locally.
+- **Fixtures:**
+  - **Users:** owner, admin, editor, viewer, an unapproved user and the site admin, all `…@example.test`. Each has a personal "My Notes".
+  - **Project Atlas:**
+    - Members: owner, admin, editor and viewer.
+    - Folders: Research with Interviews nested inside it, and Planning.
+    - The restricted note "Budget".
+    - A note in the trash.
+    - A board with three columns and three cards, and a timeline of four notes.
+    - Tags, and links including Roadmap → Budget (a link to a restricted note, for DL-T11).
+    - A pending editor invite, a pending viewer invite and a used invite.
+  - **Reading group:**
+    - Owned by the admin user. The editor user is an admin there and the owner user a viewer, so each person also has a second role.
+    - An archive folder and a folder in the trash, plus a board column and a timeline note.
+  - **The site admin** belongs to no shared workspace.
+  - **Ids** come from `newId()`. Positions step by 1000, as the app's own actions do. Note bodies are markdown with no Yjs state, so DocStore converts them the first time they open.
+- **Housekeeping:**
+  - `.local/` is added to `.gitignore`.
+  - `.env.local.example` suggests `file:.local/dev.db` for SQLite.
+- **Tests:** `seedLocal.contract.test.ts`, on every engine:
+  - The target rules.
+  - Users and approval, with the site admin from `ADMIN_USER_ID`.
+  - One personal workspace each.
+  - The roles in both shared workspaces.
+  - The restricted note, trash, nested folders, board, timeline, the restricted link and the invites.
+  - The rules on the seed: restricted for owner and admin only; viewers and the site admin can't edit; the unapproved user sees no files.
+  - A second seed is refused.
+
+  348 tests pass in 37 files, `npm run typecheck` is clean, and `next build` passes. The script was tried on `.local/dev.db`: the refusals, a seed, a refused repeat, `--reset`, and `ADMIN_USER_ID`.
+- **Deviations from the plan:**
+  - **It runs every migration,** not "through 0003": the harness and the app use the latest schema since DL-T5.
+  - **The fixtures live in `src/server/db/seedLocal.ts`,** so the tests run them; the script is a thin wrapper.
+
+**Found here:** in a multi-row insert, Kysely fills a column that some rows leave out with `DEFAULT` on Postgres and MySQL, but with `NULL` on SQLite, which breaks NOT NULL columns. Every row of a multi-row insert must name the same columns. Added to the staff-engineer file.
+
+**For later tasks:** DL-T16 adds dev sessions, so these users can sign in locally without Google.

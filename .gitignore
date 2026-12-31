@@ -1,4 +1,6 @@
 .env.local
+# Local SQLite databases (npm run seed:local)
+.local/
 node_modules
 .next
 dist

@@ -82,6 +82,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - `scripts/seed-local.ts` refuses unless `DATABASE_DIALECT=sqlite` and the file path is under `.local/`. `.local/` is added to `.gitignore`.
 - It runs the migrations (through `0003`), then inserts fixtures with `newId()`. The site admin's id is taken from `ADMIN_USER_ID`, so the admin pages work locally.
 - Dev sessions arrive in T16.
+- **Done in DL-T6 (2026-12-31):** `npm run seed:local`, with the fixtures in `src/server/db/seedLocal.ts`. It runs every migration. Details are in `decisions/sde/data-layer.md`.
 
 **DL-T7 CI and safety.**
 - **`ci.yml`:** add `services: postgres:17` and `mysql:8.4` with health checks, and `TEST_POSTGRES_URL` and `TEST_MYSQL_URL` on the test step.
