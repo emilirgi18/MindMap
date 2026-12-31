@@ -63,3 +63,23 @@
 - `next-env.d.ts` and `tsconfig.tsbuildinfo` are no longer tracked (`.gitignore`), as Next's docs advise: `next dev`, `next build` and `next typegen` rewrite them, so the committed copies kept showing up as changed. New script `npm run typecheck` (`next typegen && tsc --noEmit`) generates the route types a clean checkout needs before `tsc` can run.
 - T5's follow-up on the editor channel: a quick note switch (A → B → A in about 1 s) kept the relay working. A switch faster than the channel's leave round trip wasn't reproduced.
 - Found, not fixed in release 1: an edit made right before leaving a page is lost when another tab saved in the meantime (QA finding 1). It's in the yjs-sync save loop, which release 1 doesn't touch.
+
+## Release 2 (branch `platform-redesign`, from `main` at `7f544f8`)
+
+### R2-T1 kit foundation (2026-12-31)
+- **Packages:** `@emilirgi/ui` 1.0.0, `react-aria-components` ~1.23.0 (one copy, deduped under the kit: `npm ls react-aria-components`), `lucide-react` 1.97. `npm audit --omit=dev`: 0.
+- **`globals.css`:** `tailwindcss`, then the kit's `styles.css`, then `theme.css`, then `@source '../../node_modules/@emilirgi/ui/dist'` (without it the kit's parts render unstyled), then the typography plugin.
+  - The font variables are set in an unlayered `:root`, so they win over the kit's and Tailwind's `@theme` values: `--font-sans` Inter, `--font-display` Newsreader, `--font-mono` JetBrains Mono. The kit itself has no mono font.
+  - Gone: the dark `html, body` colours, `color-scheme: dark`, `prose-invert` on the editor. The kit's base sets the body ground, ink and font.
+  - The editor's prose, code, quote, placeholder, scrollbar and cursor-label rules now use role tokens. The real note screen is R2-T6.
+- **`theme.css`** (Parchment, checked with `npm run contrast`, which runs `ui-contrast src/app/theme.css`): every pair passes in light and dark. Two values differ from the spec on purpose:
+  - `--color-surface-2` is 3.5% ink, not the kit's 5%: at 5% on the warmer surface, success and warning text in a filled card fell to 4.40:1.
+  - Five chart colours are 2–3% darker than the kit's (same hues), so they hold 3:1 on the warmer ground. MindMap draws no kit charts; this keeps the check a real gate.
+  - Lines are 10% ink (the spec's 8–12% range).
+  - The rules are unlayered, so they would also replace the kit's dark values. A `.dark, [data-theme='dark']` block puts the kit's own dark theme back. It is never rendered today: `<html data-theme="light">`.
+- **`layout.tsx`:** Newsreader added, `data-theme="light"` in place of `class="dark"`, `<ToastRegion />` in the body, and `Providers` (`providers.tsx`, client) giving the kit `RouterProvider navigate={router.push}`. Description now: "Linked notes you write alone or together, live".
+- **`src/components/icons.ts`:** the only icon source. Each icon is a lucide drawing at 16px, stroke 1.5, `aria-hidden`, named by meaning (`BoardIcon`, `RestrictedIcon`, `NewNoteIcon`…). Plain function components, so Server Components can render them.
+- **`src/lib/labels.ts`:** `roleLabel` (owner→Owner, dm/admin→Admin, player/editor→Editor, viewer→Viewer, anything else→Member), `visibilityLabel(restricted)` (Restricted / All members), `RESTRICTED_HELP`, `workspaceTypeLabel` (personal→Personal, anything else→Shared). Takes today's stored values and the data-layer ones. 9 tests.
+- **Deviation from the plan: `@tailwindcss/forms` removed now, not in T16.** Its blue focus rings and field resets would fight the kit's fields from T2 on. The screens not yet moved show native inputs until their task.
+- **Between tasks, on this branch only:** the workspace area's ground is `bg-bg` (was `#0f1117`) and the note title is `text-ink`, so notes stay readable. The top bar, sidebar, toolbar and note panels stay dark until T2 and T6. The v3 palette block stays until T16; its comment says so.
+- Checks: 143 tests (was 134), `npm run typecheck` clean, clean `next build`, contrast passes. Production build in the pane, on the test note: body `#f7f4ee` ground, `#1f1b16` ink in Inter, Newsreader and JetBrains Mono variables set, `--color-action #b4501c`, toast region present, title and note text in ink, no console errors. The test note's text is unchanged.

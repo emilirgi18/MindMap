@@ -1,6 +1,15 @@
 # Handoff
 
-**From:** DevOps (release 1 and follow-ups live, migration 000014 applied, 2026-12-31) → **To:** release 2 (R2-T1)
+**From:** SDE (R2-T1 kit foundation, 2026-12-31) → **To:** SDE (R2-T2 shell)
+
+- Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
+- **R2-T1 done:** `@emilirgi/ui` 1.0.0 wired in (`globals.css`, `theme.css`, `providers.tsx`, `ToastRegion`), Parchment passes `npm run contrast`, `icons.ts` and `labels.ts` in place. Details and the two deliberate value changes: `decisions/sde/platform-upgrade.md`, "R2-T1".
+- **State between tasks:** the note text sits on Parchment, while the top bar, sidebar, toolbar and note panels are still dark. `@tailwindcss/forms` is already gone (moved up from T16). The v3 palette block stays until T16.
+- **Next, R2-T2 shell:** a `WorkspaceShell` client component around the kit's `AppShell`/`AppHeader`, with the account menu (Site admin), the workspace switcher and the phone collapse. It replaces `TopBar` and `Sidebar`, and the workspace layout stays a Server Component. Approach: `decisions/senior-engineer/platform-upgrade.md`.
+- Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
+- Separate session "Run tests, typecheck and build in CI on every push" works on its own branch. Its `.10x/status.md` change may conflict with this branch's; keep both.
+
+## Earlier: release 1 and follow-ups live (2026-12-31)
 
 - **Live on production** (merged into `main` without pull requests, as the user asked; one merge commit per branch so each can be reverted alone):
   - Release 1: Next 16.5.3, React 19.3.1, Tailwind 4.3.5, `@supabase/ssr` 0.12.7; the proxy now runs (ADR-005).
