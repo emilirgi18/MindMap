@@ -46,4 +46,13 @@ The user reviews the redesigned shell, notes tree, search and note screen before
 
 ## The user's feedback
 
-To be filled in from the review.
+**Approved as it is (2026-12-31, "Looks good").** The look is settled: Parchment, Newsreader headings, Inter for the rest, one rust accent, and the rust dot only on links to other notes. R2-T9 to R2-T15 follow it.
+
+The user made no change to any of the five questions, so what is built stays:
+- The places stay in the sidebar.
+- Search doesn't say which tag matched, for now.
+- Links to other notes show the dot and the title, without `[[ ]]`.
+- The inspector's width resets on reload. Keeping it is a possible later change.
+- An open linked graph still doesn't redraw on a link change in the same tab (as before release 2). This is left for later, not part of release 2.
+
+Still to check at R2-T17: two people typing at once, and an image upload.

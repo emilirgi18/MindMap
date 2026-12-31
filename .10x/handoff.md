@@ -1,19 +1,14 @@
 # Handoff
 
-**From:** SDE (R2-T7 note panels, 2026-12-31) → **To:** the user, for the pilot review (R2-T8)
+**From:** SDE (R2-T8 pilot review, 2026-12-31) → **To:** SDE, for R2-T9 to R2-T15
 
-- Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels. Details: `decisions/sde/platform-upgrade.md`.
-- **State between tasks:** the shell, the notes tree, the search palette and the whole note screen are on the kit, panels included. The linked graph is in the shell's inspector (the user's choice): a resizable column from 1280px, a sheet below. Notes and folders move with the row menu's "Move to"; there is no dragging (the user's choice, R2-T4). Still dark: the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
-- **Now, R2-T8 pilot review:** the user is reviewing the shell, the tree, the palette and the note screen at desktop and phone width, on the local production build (`mindmap-check`, port 3001), not a Vercel preview (the user's choice, 2026-12-31). The checklist, the open questions and a place for the feedback are in `reviews/2026-12-31-r2-pilot-review.md`. Record the feedback there, make the changes it asks for, then mark T8 done.
-- **After the review:** T9 to T15, in any order (T10 after T9).
-- **To raise at the pilot:**
-  - The places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
-  - A note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
-  - Links to other notes no longer show `[[ ]]` in the text, only the dot and the title. The stored text keeps the brackets.
-  - The inspector's width isn't kept across reloads (a cookie, like the sidebar's, would keep it).
-  - An open linked graph doesn't redraw when this tab adds or removes a link (the refresh signal only reaches other tabs). This was already so before release 2.
-  - Not yet seen in the browser: two people typing at once (cursor labels in the new colours) and an image upload's toast.
+- Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview at T18.
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels, R2-T8 pilot review. Details: `decisions/sde/platform-upgrade.md`.
+- **The pilot was approved as it is (2026-12-31, "Looks good"), on the local build.** The look is settled; the other screens follow it. The user changed none of the open questions, so what is built stays: places in the sidebar, no tag shown in search results, links to notes without `[[ ]]`, the inspector's width not kept. Record: `reviews/2026-12-31-r2-pilot-review.md`.
+- **State between tasks:** the shell, the notes tree, the search palette and the whole note screen are on the kit, panels included. The linked graph is in the shell's inspector: a resizable column from 1280px, a sheet below. Notes and folders move with the row menu's "Move to"; there is no dragging (the user's choice, R2-T4). Still dark: the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
+- **Next:** T9 to T15, in any order (T10 after T9). The plan's order is T9 board part 1, T10 board part 2, T11 timeline, T12 graph, T13 members, T14 admin, T15 auth pages, dialogs and loading.
+- **Left for later, outside release 2:** an open linked graph doesn't redraw when this tab adds or removes a link (the refresh signal only reaches other tabs; already so before release 2). Keeping the inspector's width in a cookie is a possible later change.
+- **Still to check at T17:** two people typing at once (cursor labels in the new colours) and an image upload's toast.
 - For R2-T12 (graph): `src/lib/roleColors.ts` reads the theme's colours for a canvas, and the hover label is already styled in globals.css.
 - Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`. In the browser, take each click's element reference from a search in an earlier step, never the same message.
 - Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001, next to `mindmap-prod` on 3000. Run `rm -rf .next && npx next build` first, and restart any running `next start` after a build.

@@ -214,3 +214,14 @@
   - A mistake during the check: a click went to a stale element reference and typed "Review" and Enter into Weekly plan's text, which saved. One undo put the text back exactly, and a reload showed the stored text was the original. Since then each click uses a reference from a fresh search.
   - The link field's full width on phones came last; the type check and tests cover it, not the browser.
 - Still open, from before: an open graph doesn't redraw when this tab adds or removes a link, because the refresh signal (`broadcastRefresh`) only reaches other tabs. It redraws on the next note, or when another tab changes links.
+
+### R2-T8 pilot review (2026-12-31)
+- **On the local production build, not a Vercel preview (the user's choice).** `mindmap-check`, `next start` on port 3001, in the Browser pane, in the test workspace. Checklist and record: `reviews/2026-12-31-r2-pilot-review.md`.
+- **Approved as it is ("Looks good").** The look is settled for R2-T9 to R2-T15: Parchment, Newsreader headings, Inter for the rest, one rust accent, the rust dot only on links to other notes.
+- The user changed none of the five open questions, so what is built stays:
+  - The places stay in the sidebar, not in the header as the spec says.
+  - Search results don't say which tag matched.
+  - Links to other notes show without `[[ ]]`.
+  - The inspector's width isn't kept across reloads.
+  - The same-tab graph refresh is left for later, outside release 2.
+- No code changed in this task.
