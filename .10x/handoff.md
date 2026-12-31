@@ -1,17 +1,20 @@
 # Handoff
 
-**From:** SDE (R2-T6 note screen, 2026-12-31) → **To:** SDE (R2-T7 note panels)
+**From:** SDE (R2-T7 note panels, 2026-12-31) → **To:** the user, for the pilot review (R2-T8)
 
 - Branch `platform-redesign` (not pushed). Release 2 ships in one merge after the user approves a preview (T8 pilot, T18 ship).
-- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen. Details: `decisions/sde/platform-upgrade.md`.
-- **State between tasks:** the shell, the notes tree, the search palette and the note screen (title, toolbar, Restricted, presence, text and cursor styles, links to other notes) are on the kit. Notes and folders move with the row menu's "Move to"; there is no dragging, as the user chose (R2-T4 notes say why). Still dark: the panels under the note and the linked graph panel, the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
-- **Next, R2-T7 note panels:** `NoteLinksPanel` (backlinks and linked notes, each with `LinkDot` from `src/components/LinkDot.tsx`, and a kit `ComboBox` to link a note), `TagsPanel` (kit `TagInput`), `BoardPanel` (kit `Select` for the column, and the timeline add), and `NoteGraphPanel` (light, until R2-T12 does the full graph). Approach: `decisions/senior-engineer/platform-upgrade.md`.
-- **To raise at the pilot (T8):**
+- **Done:** R2-T1 kit foundation, R2-T2 shell, R2-T3 and R2-T4 notes tree, R2-T5 search palette, R2-T6 note screen, R2-T7 note panels. Details: `decisions/sde/platform-upgrade.md`.
+- **State between tasks:** the shell, the notes tree, the search palette and the whole note screen are on the kit, panels included. The linked graph is in the shell's inspector (the user's choice): a resizable column from 1280px, a sheet below. Notes and folders move with the row menu's "Move to"; there is no dragging (the user's choice, R2-T4). Still dark: the board, timeline, graph, members, admin and auth pages. The v3 palette block stays until T16.
+- **Next, R2-T8 pilot review:** the user looks at the shell, the tree, the palette and the note screen at desktop and phone width, on a preview. Then T9 to T15, in any order after the review (T10 after T9).
+- **To raise at the pilot:**
   - The places (Graph, Board, Timeline, Members) are in the sidebar, not the header as the spec says; the reason is in the R2-T2 notes.
   - A note found in the palette by a tag doesn't say which tag matched (the kit's palette items have no second line).
   - Links to other notes no longer show `[[ ]]` in the text, only the dot and the title. The stored text keeps the brackets.
+  - The inspector's width isn't kept across reloads (a cookie, like the sidebar's, would keep it).
+  - An open linked graph doesn't redraw when this tab adds or removes a link (the refresh signal only reaches other tabs). This was already so before release 2.
   - Not yet seen in the browser: two people typing at once (cursor labels in the new colours) and an image upload's toast.
-- Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`.
+- For R2-T12 (graph): `src/lib/roleColors.ts` reads the theme's colours for a canvas, and the hover label is already styled in globals.css.
+- Use icons only from `src/components/icons.ts` and role words only from `src/lib/labels.ts`. In the browser, take each click's element reference from a search in an earlier step, never the same message.
 - Preview: `.claude/launch.json` (untracked) has `mindmap-check`, `next start` on port 3001, next to `mindmap-prod` on 3000. Run `rm -rf .next && npx next build` first, and restart any running `next start` after a build.
 - CI: the CI session pushed `.github/workflows/ci.yml` to `main` (`86d8d14`), after this branch's base. CI passed on `main` (run 52899557781). The CI branch `claude/quizzical-panini-61327f` has one more commit, `ed3c9c1` (its production check in `decisions/devops/ci.md`), not pushed: bring it along at the next merge into `main`. Merge `main` into this branch before T17; its `.10x/status.md` change may conflict with this branch's, keep both.
 

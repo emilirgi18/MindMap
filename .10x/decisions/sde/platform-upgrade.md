@@ -184,3 +184,33 @@
   - Not checked: two people typing at once (cursor labels) and an image upload.
 - `LinkDot` came in a second commit, checked by the type check and tests only; it draws the same element the browser check saw.
 - Still dark until later tasks: the linked graph panel and the panels under the note (R2-T7).
+
+### R2-T7 note panels (2026-12-31)
+- **Linked graph in the inspector, the user's choice (2026-12-31, "just show it like side menu").** The graph moved out of the note page into the kit's inspector, `AppShell`'s right-hand twin of the side menu: a column under the header from 1280px (320px, resizable 280 to 560 with the handle, by pointer, arrow keys or its Narrower/Wider/Reset menu) and a sheet from the side below that.
+  - `src/components/shell/shellInspector.tsx`: `ShellInspectorContext` (`show(panel | null)`, `open`, `setOpen`) and `useInspectorIsColumn()` (the kit's 1280px breakpoint). The package doesn't export the kit's own `InspectorContext`, so `WorkspaceShell` controls the inspector (`inspectorOpen`, `onInspectorOpenChange`) and shares it through this context. Pages without a panel have no inspector.
+  - `NoteView` gives its `NoteGraphPanel` to the inspector while it is shown. The "Linked graph" button is a kit `Button` with `aria-expanded`, its icon and its words. It stays open from one note to the next.
+  - Narrowing the window past 1280px shuts the inspector. Otherwise the column's "open" carried over as an unseen sheet, and the first press only closed it.
+  - In a sheet, a tap on a note closes the sheet, so the note shows. The column stays open.
+  - The panel shows its own "Linked graph" heading only in the column; the sheet has the title already.
+  - Not kept: the inspector's width across reloads. It could go in a cookie like the sidebar's.
+- **`NoteGraphPanel`:** a transparent canvas on a `bg-surface` box with a hairline border. Every note is a rust dot, fainter by distance (opacity 1, 0.8, 0.55, 0.35); lines are `line-strong`. Depth is a kit `SegmentedControl` labelled "Links away". With no links, it says "No links yet. Linked notes show here". A `ResizeObserver` sizes the graph, so it follows the column's handle.
+  - `src/lib/roleColors.ts` (`readRoleColor`, `withAlpha`, 2 tests) reads the theme's colours for the canvas, which can't use CSS variables. R2-T12's full graph can use it.
+  - The graphs' hover label (`.float-tooltip-kap`, from react-force-graph) is drawn as the kit's Tooltip, in globals.css, for R2-T12 too.
+- **`NoteLinksPanel`:** "Linked notes" and "Mentioned in" list each note as a link after `LinkDot`. Linked ones have a remove button ("Remove the link to …"). The kit `ComboBox` "Link a note" searches the server as before (title contains, 200ms after typing, up to 8, linked ones left out).
+  - The list opens while there is text, saying "Searching" until the results come and "No note by that name" after. With nothing typed it stays shut; otherwise it opened again, empty, after a pick.
+  - Adding or removing a link shows at once and undoes itself with a toast if the server refuses. Before, a failure went unnoticed.
+- **`TagsPanel`:** the kit `TagInput` labelled "Tags", with every tag in the workspace as suggestions. Tags are still stored trimmed and in lower case ("Review" is kept as "review"). A failed save shows a toast and reloads the stored tags. People who can't edit see the tags as text.
+- **`BoardPanel`:** a kit `Select` "Board column" ("Not on the board" and the columns), disabled with "Add a column on the board first" when there are none, and a `Switch` "On the timeline". The positions are worked out as before.
+  - Failures now show a toast. A failed column change goes back to the column it had, not the one the page opened with.
+  - The debug `console.log` is gone.
+- **Layout:** the panels under the note share the text's width (`max-w-note`, a new `--container-note: 72ch` in globals.css, which `.prose` uses too). Links are on the left; tags and the board on the right, at 256px from `md`. On a phone they stack.
+  - The kit draws every heading in Newsreader, so the panels' small headings are `font-sans`, to match the field labels.
+- **Fixed: the whole page could scroll.** A switch's hidden checkbox (React Aria's `VisuallyHidden`, absolutely positioned) sat inside the note's scroll area, which was not a positioned box, so the hidden checkbox counted toward the page's height. Here it made the page 153px taller than the window, and focusing a field scrolled the page. The scroll area is now `relative`.
+- Checks: 164 tests (was 162), type check, clean build, contrast passes, one `react-aria-components`, no palette classes, hex, uppercase, italic or `transition-all` in the changed files. Production build in the pane, test workspace only, and every change undone afterwards (checked in the database, read-only):
+  - Weekly plan: added the tag "Review" (stored as "review") and removed it; linked Ideas through the combobox by keyboard (the list closed and the field cleared) and removed the link; moved it from "To do" to "Doing" and back by keyboard (position 0 again).
+  - Reading list: timeline off and on (position 1000 again).
+  - Inspector at 1440×900: the column opens, resizes from 280 to 384px with the graph following, and the hover label is in the kit's style. At 390×844: the sheet fills the screen, Escape returns focus to the button, a tap on Reading list's dot closed the sheet and opened the note, and narrowing with the column open shuts it.
+  - No document scroll at either width after the fix. No console errors.
+  - A mistake during the check: a click went to a stale element reference and typed "Review" and Enter into Weekly plan's text, which saved. One undo put the text back exactly, and a reload showed the stored text was the original. Since then each click uses a reference from a fresh search.
+  - The link field's full width on phones came last; the type check and tests cover it, not the browser.
+- Still open, from before: an open graph doesn't redraw when this tab adds or removes a link, because the refresh signal (`broadcastRefresh`) only reaches other tabs. It redraws on the next note, or when another tab changes links.
