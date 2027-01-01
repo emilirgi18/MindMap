@@ -258,6 +258,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - **`placeKanbanCards(columnId, ws, noteIds)`** replaces `reorderKanbanNotes`: the board sends ids in order, and the server numbers them.
   - **`renameWorkspace`** needed a service function (`workspace.rename`, owners only), which no task had planned.
   - Details are in `decisions/sde/data-layer.md`.
+- **Done in DL-T21 (2027-01-01):** the member, invite and site-admin actions. Changes from this plan:
+  - **The admin actions go through `siteAsCurrentUser` and `deleteWorkspaceForCurrentUser`,** in the services, as actions can't import `getDb` or start the store.
+  - **Sign-out** was already done in DL-T16.
+  - **The store's paging tests** moved from `deleteWorkspace.test.ts` to `storage.supabase.test.ts`.
+  - **No leave action:** no screen offers leaving yet.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T22 GET routes.**
 - `src/app/api/w/[workspaceId]/<view>/route.ts`. Each one calls `toRouteResponse(async () => { const r = await openWorkspace(getDb(), await requireUser(), id); return r.board.load() })` with `Cache-Control: no-store`.

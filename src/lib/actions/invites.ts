@@ -1,40 +1,22 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import type { ActionResult } from '@/server/errors'
+import * as invites from '@/server/repos/invites'
+import { actionWrite } from '@/server/services/writes'
 
-export async function createInvite(workspaceId: string): Promise<{ error?: string }> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { error: 'Not authenticated' }
+// Invite links (DL-T21), one transaction as the signed-in user, for owners
+// and admins (`invite.manage`). A link lets one person join with its role,
+// editor unless another is named, for 7 days. Each write refreshes the
+// workspace's pages, the members page among them.
 
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + 7)
-
-  const { error } = await supabase.from('invites').insert({
-    workspace_id: workspaceId,
-    created_by: user.id,
-    expires_at: expiresAt.toISOString(),
+/** A new link for this workspace. Its token shows on the members page once it refreshes. */
+export async function createInvite(workspaceId: unknown, role?: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, async (w) => {
+    await invites.create(w, role === undefined ? undefined : (role as string))
   })
-
-  if (error) return { error: error.message }
-
-  revalidatePath(`/workspace/${workspaceId}/members`)
-  return {}
 }
 
-export async function revokeInvite(workspaceId: string, inviteId: string): Promise<{ error?: string }> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('invites')
-    .delete()
-    .eq('id', inviteId)
-    .eq('workspace_id', workspaceId)
-    .select('id')
-  if (error) return { error: error.message }
-  if (!data?.length) return { error: 'Not found' }
-  revalidatePath(`/workspace/${workspaceId}/members`)
-  return {}
+/** Deletes one of this workspace's links, so it stops working. */
+export async function revokeInvite(inviteId: unknown, workspaceId: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => invites.revoke(w, inviteId as string))
 }

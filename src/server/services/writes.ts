@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/server/auth'
 import { getDb } from '@/server/db'
 import { BadRequest, NotFound, toActionResult, type ActionResult } from '@/server/errors'
-import { writeWorkspace, type WorkspaceWriter } from '@/server/repos/scope'
+import { openSite, writeWorkspace, type SiteScope, type WorkspaceWriter } from '@/server/repos/scope'
 
 // How a server action writes (DL-T19): as the signed-in user, in one
 // writeWorkspace transaction on the workspace it names. Actions can't reach
@@ -25,6 +25,11 @@ export interface WriteOptions {
 export async function writeAsCurrentUser<T>(workspaceId: unknown, fn: (w: WorkspaceWriter) => Promise<T>): Promise<T> {
   const user = await requireUser()
   return writeWorkspace(getDb(), user, typeof workspaceId === 'string' ? workspaceId : '', fn)
+}
+
+/** Runs `fn` on the site admin's pages as the signed-in user (DL-T21). NotFound for anyone but ADMIN_USER_ID. */
+export async function siteAsCurrentUser<T>(fn: (s: SiteScope) => Promise<T>): Promise<T> {
+  return fn(await openSite(getDb(), await requireUser()))
 }
 
 /**

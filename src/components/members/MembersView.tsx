@@ -20,10 +20,10 @@ interface Props {
   isOwner: boolean
 }
 
-/** The roles the owner can give, in the order offered. */
+/** The roles the owner can give, in the order offered: the values changeMember takes. Viewer comes with DL-T27. */
 const ROLES = [
-  { id: 'dm', label: roleLabel('dm') },
-  { id: 'player', label: roleLabel('player') },
+  { id: 'admin', label: roleLabel('admin') },
+  { id: 'editor', label: roleLabel('editor') },
 ]
 
 export default function MembersView({ members, workspaceId, currentUserId, isOwner }: Props) {

@@ -40,7 +40,7 @@ export default function InvitePanel({ invites, workspaceId }: Props) {
     const index = invites.findIndex((i) => i.id === id)
     const neighbour = invites[index + 1] ?? invites[index - 1]
     setRevoking(id)
-    const result = await revokeInvite(workspaceId, id)
+    const result = await revokeInvite(id, workspaceId)
     setRevoking(null)
     if (result.error) {
       toast({ title: 'The invite link could not be revoked', tone: 'danger' })

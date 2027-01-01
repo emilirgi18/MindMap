@@ -1,74 +1,37 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { removeWorkspaceImages, type ImageCleanup } from '@/server/storage/workspaceImages'
+import { toActionResult, type ActionResult } from '@/server/errors'
+import * as site from '@/server/repos/site'
+import { deleteWorkspaceForCurrentUser, type WorkspaceDeleted } from '@/server/services/workspaces'
+import { flagArg, siteAsCurrentUser } from '@/server/services/writes'
 
-/** What a site-admin action reports: nothing when it worked. */
-export type AdminResult = { error?: string }
+// The site admin's writes (DL-T21). openSite lets in only ADMIN_USER_ID:
+// anyone else is told the item doesn't exist, and nothing changes. Each
+// refreshes its admin page once the write has landed.
 
-/** The caller's id when they are the site's admin, or null. Every action below asks first. */
-async function siteAdminId(): Promise<string | null> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const adminId = process.env.ADMIN_USER_ID
-  return user && adminId && user.id === adminId ? user.id : null
+async function siteWrite<T>(page: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
+  const result = await toActionResult(fn)
+  if (result.error === undefined) revalidatePath(page)
+  return result
 }
 
-/** Lets someone in (or takes it back). The site admin never takes their own access away. */
-export async function setUserApproved(userId: string, approved: boolean): Promise<AdminResult> {
-  const adminId = await siteAdminId()
-  if (!adminId) return { error: 'Forbidden' }
-  if (userId === adminId && !approved) return { error: 'The site admin keeps their access' }
-  const { data, error } = await createAdminClient()
-    .from('profiles')
-    .update({ approved })
-    .eq('id', userId)
-    .select('id')
-  if (error) return { error: error.message }
-  if (!data?.length) return { error: 'Not found' }
-  revalidatePath('/admin/users')
-  return {}
+/** Lets someone in, or takes it back. The site admin never takes their own access away. */
+export async function setUserApproved(userId: unknown, approved: unknown): Promise<ActionResult<void>> {
+  return siteWrite('/admin/users', () => siteAsCurrentUser((s) => site.setApproved(s, userId as string, flagArg(approved))))
 }
-
-/** What deleting a workspace reports. `images` is set once the row is gone. */
-export type DeleteWorkspaceResult = AdminResult & { images?: ImageCleanup }
 
 /**
- * Deletes a shared workspace: its notes, folders, board and members by cascade, then its
- * stored images. Never a personal one.
+ * Deletes a shared workspace, never a personal one: its members, folders,
+ * board, notes and invites by cascade, then its stored images once the
+ * delete has committed (services/workspaces.ts). A storage failure keeps the
+ * delete and is reported in `images.error`.
  */
-export async function deleteWorkspace(workspaceId: string): Promise<DeleteWorkspaceResult> {
-  if (!(await siteAdminId())) return { error: 'Forbidden' }
-  const admin = createAdminClient()
-  const { data, error } = await admin
-    .from('workspaces')
-    .delete()
-    .eq('id', workspaceId)
-    .eq('type', 'campaign')
-    .select('id')
-  if (error) return { error: error.message }
-  if (!data?.length) return { error: 'Not found' }
-
-  // Storage has no cascade. Only now that the row is gone, so a failed delete
-  // keeps its images. A storage failure doesn't bring the workspace back:
-  // the images stay, unreachable, until someone removes them.
-  const images = await removeWorkspaceImages(admin, workspaceId)
-  if (images.error) {
-    console.error('[deleteWorkspace] images left in storage', { workspaceId, removed: images.removed, error: images.error })
-  }
-  revalidatePath('/admin/workspaces')
-  return { images }
+export async function deleteWorkspace(workspaceId: unknown): Promise<ActionResult<WorkspaceDeleted>> {
+  return siteWrite('/admin/workspaces', () => deleteWorkspaceForCurrentUser(workspaceId))
 }
 
-export async function adminRevokeInvite(inviteId: string): Promise<AdminResult> {
-  if (!(await siteAdminId())) return { error: 'Forbidden' }
-  const { data, error } = await createAdminClient().from('invites').delete().eq('id', inviteId).select('id')
-  if (error) return { error: error.message }
-  if (!data?.length) return { error: 'Not found' }
-  revalidatePath('/admin/invites')
-  return {}
+/** Deletes any workspace's invite link. */
+export async function adminRevokeInvite(inviteId: unknown): Promise<ActionResult<void>> {
+  return siteWrite('/admin/invites', () => siteAsCurrentUser((s) => site.revokeInvite(s, inviteId as string)))
 }

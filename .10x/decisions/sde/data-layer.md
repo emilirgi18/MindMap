@@ -1011,3 +1011,35 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - 1245 passed and 1 skipped (86 files); typecheck 0 errors; boundaries 269 files; `git diff --check` clean.
   - Build exit 0.
 - **Deliberate breaks:** all 19 caught, across the board actions (lists reversed, the note always off the board, a fixed name, refreshes added or left out), the timeline actions, the workspace actions (the redirect, throwing) and the service (renaming for anyone, unchecked names, every workspace the owner has, no session).
+
+## DL-T21 Actions for members, invites and the site admin: done (2027-01-01)
+- **`src/lib/actions/members.ts`:** `changeMember(ws, previous, form)` keeps the kit's form (`intent=role` with `member` and `role`, or `intent=remove` with `member`) and writes through `members.changeRole` and `members.remove` on `actionWrite`. `member.manage` decides: the owner of a shared workspace, on anyone but themself. The layer's sentence shows under the list.
+- **`src/lib/actions/invites.ts`:** `createInvite(ws, role?)` makes an editor's link unless a viewer's is asked; `revokeInvite(inviteId, ws)` takes the house order (the link, then the workspace). Both are for owners and admins (`invite.manage`).
+- **`src/lib/actions/admin.ts`:** `setUserApproved(userId, approved)`, `deleteWorkspace(ws)` and `adminRevokeInvite(inviteId)`. Each refreshes its admin page only after a write that landed.
+  - They reach the site scope through **`siteAsCurrentUser(fn)`** (`services/writes.ts`: `openSite` as the signed-in user), and the delete through **`deleteWorkspaceForCurrentUser(ws)`** (`services/workspaces.ts`, on `getStorage()`), as actions can't import `getDb`.
+- **Sign-out** has been on Better Auth since DL-T16 (`lib/actions/auth.ts`); nothing changed.
+- **Callers:**
+  - `InvitePanel`: `revokeInvite(id, workspaceId)`.
+  - `MembersView`: the role menu sends `admin` and `editor`, the values `changeMember` takes, in place of `dm` and `player`.
+  - The invite page still redeems through Supabase until DL-T23. The members page's Viewer option and its copy ("one Admin at a time") wait for DL-T27.
+- **Removed:**
+  - `server/storage/workspaceImages.ts` (`removeWorkspaceImages`), whose only caller was the old delete.
+  - The old `members.test.ts`, `admin.test.ts` and `deleteWorkspace.test.ts`, which ran on Supabase stand-ins. The store's paging and failure cases from `deleteWorkspace.test.ts` moved to `storage.supabase.test.ts`, against a bucket stand-in.
+- **Changes from today:**
+  - **Anyone but the site admin is told the item doesn't exist** (`openSite`'s `NotFound`), where the old admin actions answered "Forbidden". The admin tables show their own message either way.
+  - **The owner may delete their own shared workspace through `deleteWorkspace`,** as the DL-T14 service allows (`workspace.delete`). No screen offers it yet.
+  - **Errors are the layer's sentences,** such as "You don't have permission to do that.", in place of "The role could not be changed".
+  - **A role change refreshes the whole workspace,** where today only the members page.
+  - **A post of `dm` or `player` is refused** ("A member can be an admin, an editor or a viewer.").
+  - **No action for leaving a workspace:** `members.leave` exists, but no screen offers it.
+- **`src/lib/supabase/admin.ts`** now serves only the admin pages, until DL-T23.
+- **The boundary allowlist:** Supabase 28 → 25.
+- **Tests:**
+  - `changeMember` on SQLite with the fixture's roles: each role given, the owner's, retired and missing roles refused, the owner untouchable, admins, editors and viewers refused, a non-member, a missing member, another workspace, an unknown intent, signed out, and the refresh.
+  - `createInvite` and `revokeInvite`: the default and viewer roles, 7 days, one use, refused roles, a personal workspace, editors and viewers, a stranger, another workspace's link, and the arguments swapped.
+  - The admin actions with a fake store: approving and taking back, the admin's own access, a bad flag, the delete and its images, a store failure that keeps the delete, a personal or missing workspace with no store call, the owner's delete and another member's, revoking any link, and everyone but the site admin (with `ADMIN_USER_ID` unset or empty too).
+  - `removePrefix` against a bucket stand-in: every file and nothing else, paging before removing, a full page, an empty folder, folder entries, a failed list, a part-way failure, files left behind, and a throw.
+- **Checks:**
+  - 1244 passed and 1 skipped (86 files); typecheck 0 errors; boundaries 268 files; `git diff --check` clean.
+  - Build exit 0.
+- **Deliberate breaks:** all 20 caught, across the member form (a removal made a role change, no message, a fixed role, an unknown intent that removes, no refresh), the invite actions (the role ignored or fixed, refreshes left out), the admin actions (a refresh after a failure, an unchecked flag, the wrong page), `siteAsCurrentUser` letting anyone in, the delete on another store or as the site admin for everyone, and the store adapter (one page only, folders removed, files left unreported, nothing removed).

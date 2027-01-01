@@ -1,102 +1,186 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { testEngine, testId, testMember, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
+import { fromDbBool, newId, toDbTime } from '@/server/db/values'
+import { repoFixture, type RepoFixture } from '@/server/repos/testing/fixture'
+import { fakeStorage, type FakeStorage } from '@/server/storage/testing'
 
-// The site-admin actions run against an in-memory stand-in for the service-role
-// client, which skips row-level security: the actions' own checks are all there is.
+// The site admin's actions against the SQLite fixtures, with the AuthPort
+// stubbed, the store faked and revalidatePath recorded. They replace
+// admin.test.ts and deleteWorkspace.test.ts, which ran on Supabase stand-ins;
+// the store's paging and failures are tested in storage.supabase.test.ts.
+const h = vi.hoisted(() => ({
+  db: undefined as unknown,
+  userId: null as string | null,
+  revalidated: [] as unknown[][],
+  storage: undefined as unknown,
+}))
+vi.mock('@/server/db', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/server/db')>()), getDb: () => h.db }))
+vi.mock('@/server/auth/currentUser.betterAuth', () => ({
+  getCurrentUser: async () => (h.userId ? { id: h.userId, email: `${h.userId}@example.test`, name: null, approved: true } : null),
+}))
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => void h.revalidated.push(args) }))
+vi.mock('@/server/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/storage')>()),
+  getStorage: () => h.storage,
+}))
 
-type Row = Record<string, unknown>
-type Query = { table: string; action?: 'update' | 'delete'; patch?: Row; filters: [string, unknown][] }
+const { adminRevokeInvite, deleteWorkspace, setUserApproved } = await import('./admin')
 
-let tables: Record<string, Row[]>
-let queries: Query[]
-let user: { id: string } | null
+const GONE = { error: "That item doesn't exist or was removed." }
+const REFUSED = { error: "You don't have permission to do that." }
 
-function run(q: Query) {
-  const hit = (tables[q.table] ?? []).filter((r) => q.filters.every(([c, v]) => r[c] === v))
-  if (q.action === 'update') hit.forEach((r) => Object.assign(r, q.patch))
-  if (q.action === 'delete') tables[q.table] = tables[q.table].filter((r) => !hit.includes(r))
-  return { data: hit.map((r) => ({ id: r.id })), error: null }
+let t: TestDb
+let f: RepoFixture
+let storage: FakeStorage
+let logged: ReturnType<typeof vi.spyOn>
+const SITE = testId('admin-actions-site')
+const WAITING = testId('admin-actions-waiting')
+const PERSONAL = testId('admin-actions-personal')
+
+const approved = async (id: string) => fromDbBool((await t.db.selectFrom('profiles').select('approved').where('id', '=', id).executeTakeFirstOrThrow()).approved)
+const exists = async (ws: string) => (await t.db.selectFrom('workspaces').select('id').where('id', '=', ws).executeTakeFirst()) !== undefined
+const inviteExists = async (id: string) => (await t.db.selectFrom('invites').select('id').where('id', '=', id).executeTakeFirst()) !== undefined
+
+/** A shared workspace of the owner's, with a note, to delete. */
+async function addShared(): Promise<string> {
+  const ws = newId()
+  await t.db.insertInto('workspaces').values(testWorkspace(ws, f.U.owner)).execute()
+  await t.db.insertInto('workspace_members').values([testMember(ws, f.U.owner, 'owner'), testMember(ws, f.U.admin, 'admin')]).execute()
+  await f.addNote({ id: newId(), workspaceId: ws })
+  return ws
+}
+async function addInvite(ws: string): Promise<string> {
+  const id = newId()
+  await t.db
+    .insertInto('invites')
+    .values({ id, workspace_id: ws, token: newId(), created_by: f.U.owner, role: 'editor', expires_at: toDbTime('2030-01-01T00:00:00.000Z'), used_at: null, created_at: toDbTime() })
+    .execute()
+  return id
 }
 
-vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) } }),
-}))
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: () => ({
-    storage: { from: () => ({ list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) },
-    from: (table: string) => {
-      const q: Query = { table, filters: [] }
-      queries.push(q)
-      const builder = {
-        update: (patch: Row) => ((q.action = 'update'), (q.patch = patch), builder),
-        delete: () => ((q.action = 'delete'), builder),
-        eq: (column: string, value: unknown) => (q.filters.push([column, value]), builder),
-        select: () => builder,
-        then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
-          Promise.resolve().then(() => run(q)).then(resolve, reject),
-      }
-      return builder
-    },
-  }),
-}))
-
-const { setUserApproved, deleteWorkspace, adminRevokeInvite } = await import('./admin')
-
-/** A shared workspace's id: a UUID, as the image cleanup after a delete expects. */
-const SHARED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-
-beforeEach(() => {
-  vi.stubEnv('ADMIN_USER_ID', 'site-admin')
-  user = { id: 'site-admin' }
-  queries = []
-  tables = {
-    profiles: [
-      { id: 'site-admin', approved: true },
-      { id: 'ana', approved: false },
-    ],
-    workspaces: [
-      { id: SHARED, type: 'campaign' },
-      { id: 'mine', type: 'personal' },
-    ],
-    invites: [{ id: 'link' }],
-  }
+beforeAll(async () => {
+  t = await testEngine('sqlite').open()
+  h.db = t.db
+  f = await repoFixture(t, 'admin-actions')
+  await t.db.insertInto('profiles').values([testProfile(SITE, true), testProfile(WAITING, false)]).execute()
+  await t.db.insertInto('workspaces').values(testWorkspace(PERSONAL, f.U.owner, 'personal')).execute()
+  await t.db.insertInto('workspace_members').values(testMember(PERSONAL, f.U.owner, 'owner')).execute()
 })
 
-describe('site-admin actions', () => {
-  it('refuse anyone but the site admin, and touch nothing', async () => {
-    for (const caller of [null, { id: 'ana' }]) {
-      user = caller
-      expect(await setUserApproved('ana', true)).toEqual({ error: 'Forbidden' })
-      expect(await deleteWorkspace(SHARED)).toEqual({ error: 'Forbidden' })
-      expect(await adminRevokeInvite('link')).toEqual({ error: 'Forbidden' })
+afterAll(async () => {
+  await t?.close()
+})
+
+beforeEach(() => {
+  vi.stubEnv('ADMIN_USER_ID', SITE)
+  h.userId = SITE
+  h.revalidated.length = 0
+  storage = fakeStorage()
+  h.storage = storage
+  logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  logged.mockRestore()
+})
+
+describe('setUserApproved', () => {
+  it('lets someone in and takes it back, refreshing the users page', async () => {
+    expect(await setUserApproved(WAITING, true)).toEqual({ data: undefined })
+    expect(await approved(WAITING)).toBe(true)
+    expect(await setUserApproved(WAITING, false)).toEqual({ data: undefined })
+    expect(await approved(WAITING)).toBe(false)
+    expect(h.revalidated).toEqual([['/admin/users'], ['/admin/users']])
+  })
+
+  it('never takes the site admin’s own access away, and wants a yes or no for someone who exists', async () => {
+    expect(await setUserApproved(SITE, false)).toEqual({ error: 'The site admin keeps their access.' })
+    expect(await setUserApproved(WAITING, 'yes')).toEqual({ error: 'Expected yes or no.' })
+    expect(await setUserApproved(newId(), true)).toEqual(GONE)
+    expect(await setUserApproved(3, true)).toEqual(GONE)
+    expect([await approved(SITE), await approved(WAITING)]).toEqual([true, false])
+    expect(h.revalidated).toEqual([])
+  })
+})
+
+describe('deleteWorkspace', () => {
+  it('deletes a shared workspace and what is in it, then its images, refreshing the workspaces page', async () => {
+    const ws = await addShared()
+    expect(await deleteWorkspace(ws)).toEqual({ data: { images: { removed: 0 } } })
+    expect(await exists(ws)).toBe(false)
+    expect((await t.db.selectFrom('notes').select('id').where('workspace_id', '=', ws).execute()).length).toBe(0)
+    expect(storage.calls).toEqual([`${ws}/images`])
+    expect(h.revalidated).toEqual([['/admin/workspaces']])
+    expect(logged).not.toHaveBeenCalled()
+  })
+
+  it('keeps the delete and reports the images a store failure left', async () => {
+    h.storage = fakeStorage(async () => ({ removed: 1, error: 'StorageApiError 500' }))
+    const ws = await addShared()
+    expect(await deleteWorkspace(ws)).toEqual({ data: { images: { removed: 1, error: 'StorageApiError 500' } } })
+    expect(await exists(ws)).toBe(false)
+    expect(logged).toHaveBeenCalledOnce()
+  })
+
+  it('never deletes a personal workspace, nor one that isn’t there, and then asks the store nothing', async () => {
+    expect(await deleteWorkspace(PERSONAL)).toEqual(REFUSED)
+    expect(await deleteWorkspace(newId())).toEqual(GONE)
+    expect(await deleteWorkspace('../')).toEqual(GONE)
+    expect(await exists(PERSONAL)).toBe(true)
+    expect(storage.calls).toEqual([])
+    expect(h.revalidated).toEqual([])
+  })
+
+  it('lets the owner delete their own shared workspace, and no other member', async () => {
+    const ws = await addShared()
+    h.userId = f.U.admin
+    expect(await deleteWorkspace(ws)).toEqual(REFUSED)
+    h.userId = f.U.editor
+    expect(await deleteWorkspace(f.OTHER)).toEqual(GONE)
+    expect(storage.calls).toEqual([])
+    h.userId = f.U.owner
+    expect(await deleteWorkspace(ws)).toEqual({ data: { images: { removed: 0 } } })
+    expect(await exists(ws)).toBe(false)
+    expect(storage.calls).toEqual([`${ws}/images`])
+  })
+})
+
+describe('adminRevokeInvite', () => {
+  it('deletes any workspace’s link, refreshing the invites page', async () => {
+    const [a, b] = [await addInvite(f.W), await addInvite(f.OTHER)]
+    expect(await adminRevokeInvite(a)).toEqual({ data: undefined })
+    expect(await adminRevokeInvite(b)).toEqual({ data: undefined })
+    expect([await inviteExists(a), await inviteExists(b)]).toEqual([false, false])
+    expect(await adminRevokeInvite(a)).toEqual(GONE)
+    expect(h.revalidated).toEqual([['/admin/invites'], ['/admin/invites']])
+  })
+})
+
+describe('anyone but the site admin', () => {
+  it('is told nothing is there, and nothing changes', async () => {
+    const ws = await addShared()
+    const invite = await addInvite(f.W)
+    const everyone: [string | null, string | undefined][] = [
+      [f.U.owner, SITE],
+      [f.U.admin, SITE],
+      [SITE, undefined],
+      [SITE, ''],
+    ]
+    for (const [who, adminId] of everyone) {
+      h.userId = who
+      if (adminId === undefined) vi.unstubAllEnvs()
+      else vi.stubEnv('ADMIN_USER_ID', adminId)
+      expect(await setUserApproved(WAITING, true)).toEqual(GONE)
+      expect(await adminRevokeInvite(invite)).toEqual(GONE)
     }
-    vi.stubEnv('ADMIN_USER_ID', '')
-    user = { id: 'site-admin' }
-    expect(await setUserApproved('ana', true)).toEqual({ error: 'Forbidden' })
-    expect(queries).toHaveLength(0)
-  })
-
-  it('approve someone, and take access back', async () => {
-    expect(await setUserApproved('ana', true)).toEqual({})
-    expect(tables.profiles[1].approved).toBe(true)
-    expect(await setUserApproved('ana', false)).toEqual({})
-    expect(tables.profiles[1].approved).toBe(false)
-  })
-
-  it('never take the site admin’s own access away', async () => {
-    expect((await setUserApproved('site-admin', false)).error).toBeTruthy()
-    expect(tables.profiles[0].approved).toBe(true)
-    expect(queries).toHaveLength(0)
-  })
-
-  it('delete a shared workspace, never a personal one', async () => {
-    expect(await deleteWorkspace('mine')).toEqual({ error: 'Not found' })
-    expect(await deleteWorkspace(SHARED)).toEqual({ images: { removed: 0 } })
-    expect(tables.workspaces.map((w) => w.id)).toEqual(['mine'])
-  })
-
-  it('revoke an invite link, and say when there was none', async () => {
-    expect(await adminRevokeInvite('link')).toEqual({})
-    expect(await adminRevokeInvite('link')).toEqual({ error: 'Not found' })
+    h.userId = null
+    vi.stubEnv('ADMIN_USER_ID', SITE)
+    expect(await setUserApproved(WAITING, true)).toEqual({ error: 'Please sign in again.' })
+    expect(await deleteWorkspace(ws)).toEqual({ error: 'Please sign in again.' })
+    expect(await adminRevokeInvite(invite)).toEqual({ error: 'Please sign in again.' })
+    expect([await approved(WAITING), await exists(ws), await inviteExists(invite)]).toEqual([false, true, true])
+    expect(storage.calls).toEqual([])
+    expect(h.revalidated).toEqual([])
   })
 })

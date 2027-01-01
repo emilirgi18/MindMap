@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T20, 2027-01-01) → **To:** SDE, DL-T21 (actions for members, invites, admin and sign-out)
+**From:** SDE (`data-layer` DL-T21, 2027-01-01) → **To:** SDE, DL-T22 (the GET routes)
+
+- **DL-T21 done** (`decisions/sde/data-layer.md`):
+  - **`lib/actions/members.ts`:** `changeMember`, the members list's form, on `members.changeRole` and `members.remove`.
+  - **`lib/actions/invites.ts`:** `createInvite(ws, role?)` and `revokeInvite(inviteId, ws)`.
+  - **`lib/actions/admin.ts`:** `setUserApproved`, `deleteWorkspace` and `adminRevokeInvite`, through `siteAsCurrentUser` (`services/writes.ts`) and `deleteWorkspaceForCurrentUser` (`services/workspaces.ts`).
+  - **Removed:** `server/storage/workspaceImages.ts` and the Supabase-mocking `members.test.ts`, `admin.test.ts` and `deleteWorkspace.test.ts`. The store's paging cases are in `storage.supabase.test.ts`.
+  - **Callers:** the invite panel (argument order) and the members view (the role menu sends `admin` and `editor`). The invite page redeems through Supabase until DL-T23; the Viewer option and the members page's copy wait for DL-T27.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the pages (the invite and admin pages among them), the note panels and the workspace reads, until DL-T22 to DL-T26.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T21. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T22 next** (`decisions/engineering-manager/data-layer.md`): the GET routes `revision`, `tree`, `board`, `timeline`, `graph`, `tags` and `notes/search`, and the note's `links`, `tags` and `board`, on `openWorkspace` and the DL-T10 to DL-T13 repositories, with tests.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T21 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T20 (2027-01-01)
 
 - **DL-T20 done** (`decisions/sde/data-layer.md`):
   - **`lib/actions/board.ts`:** `createKanbanColumn`, `renameKanbanColumn`, `deleteKanbanColumn`, `reorderKanbanColumns`, `placeKanbanCards` and `setNoteColumn`.
@@ -11,13 +30,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the note panels, until DL-T21 to DL-T26.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T20. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T21 next** (`decisions/engineering-manager/data-layer.md`): actions for members, invites (with a role), admin and sign-out on the DL-T13 repositories and the DL-T14 services; their tests replace `members.test.ts`, `admin.test.ts` and `deleteWorkspace.test.ts`. `removeWorkspaceImages` goes with the admin's delete.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T20 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T19 (2027-01-01)
 

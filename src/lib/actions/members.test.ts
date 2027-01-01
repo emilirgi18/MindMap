@@ -1,99 +1,104 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { testEngine, testId, testMember, testProfile, type TestDb } from '@/server/db/testing'
+import { repoFixture, type RepoFixture } from '@/server/repos/testing/fixture'
 
-// changeMember runs against an in-memory stand-in for Supabase. Row-level
-// security is modelled only as `refused`: a refused update or delete matches no
-// rows and returns none, as PostgREST does.
-
-type Row = { workspace_id: string; user_id: string; role: string }
-type Query = { action?: 'update' | 'delete'; patch?: Partial<Row>; filters: [string, unknown][] }
-
-let members: Row[]
-let queries: Query[]
-let refused: boolean
-
-function run(q: Query) {
-  const hit = refused ? [] : members.filter((r) => q.filters.every(([c, v]) => r[c as keyof Row] === v))
-  if (q.action === 'update') hit.forEach((r) => Object.assign(r, q.patch))
-  if (q.action === 'delete') members = members.filter((r) => !hit.includes(r))
-  return { data: hit.map((r) => ({ user_id: r.user_id })), error: null }
-}
-
-vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({
-    from: () => {
-      const q: Query = { filters: [] }
-      queries.push(q)
-      const builder = {
-        update: (patch: Partial<Row>) => ((q.action = 'update'), (q.patch = patch), builder),
-        delete: () => ((q.action = 'delete'), builder),
-        eq: (column: string, value: unknown) => (q.filters.push([column, value]), builder),
-        select: () => builder,
-        then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
-          Promise.resolve().then(() => run(q)).then(resolve, reject),
-      }
-      return builder
-    },
-  }),
+// The members page's form against the SQLite fixtures, as each role, with
+// the AuthPort stubbed and revalidatePath recorded. It replaces the old
+// members.test.ts, which ran on a Supabase stand-in.
+const h = vi.hoisted(() => ({ db: undefined as unknown, userId: null as string | null, revalidated: [] as unknown[][] }))
+vi.mock('@/server/db', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/server/db')>()), getDb: () => h.db }))
+vi.mock('@/server/auth/currentUser.betterAuth', () => ({
+  getCurrentUser: async () => (h.userId ? { id: h.userId, email: `${h.userId}@example.test`, name: null, approved: true } : null),
 }))
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => void h.revalidated.push(args) }))
 
 const { changeMember } = await import('./members')
 
-const form = (fields: Record<string, string>) => {
-  const data = new FormData()
-  for (const [k, v] of Object.entries(fields)) data.set(k, v)
-  return data
+const REFUSED = { message: "You don't have permission to do that." }
+const GONE = { message: "That item doesn't exist or was removed." }
+const NO_SUCH_ROLE = { message: 'A member can be an admin, an editor or a viewer.' }
+
+let t: TestDb
+let f: RepoFixture
+const [ANNA, BEN, NOBODY] = [testId('members-anna'), testId('members-ben'), testId('members-nobody')]
+
+const post = (fields: Record<string, string>) => {
+  const form = new FormData()
+  for (const [k, v] of Object.entries(fields)) form.set(k, v)
+  return changeMember(f.W, {}, form)
 }
+const roleOf = async (userId: string, ws = f.W) =>
+  (await t.db.selectFrom('workspace_members').select('role').where('workspace_id', '=', ws).where('user_id', '=', userId).executeTakeFirst())?.role ?? null
+
+beforeAll(async () => {
+  t = await testEngine('sqlite').open()
+  h.db = t.db
+  f = await repoFixture(t, 'members-actions')
+  await t.db.insertInto('profiles').values([testProfile(ANNA, true), testProfile(BEN, true), testProfile(NOBODY, true)]).execute()
+  await t.db.insertInto('workspace_members').values([testMember(f.W, ANNA, 'editor'), testMember(f.W, BEN, 'viewer')]).execute()
+})
+
+afterAll(async () => {
+  await t?.close()
+})
 
 beforeEach(() => {
-  members = [
-    { workspace_id: 'ws', user_id: 'owner', role: 'owner' },
-    { workspace_id: 'ws', user_id: 'ana', role: 'player' },
-    { workspace_id: 'other', user_id: 'ana', role: 'player' },
-  ]
-  queries = []
-  refused = false
+  h.userId = f.U.owner
+  h.revalidated.length = 0
 })
 
 describe('changeMember', () => {
-  it('gives a member a role in this workspace only', async () => {
-    expect(await changeMember('ws', {}, form({ intent: 'role', member: 'ana', role: 'dm' }))).toEqual({})
-    expect(members.map((m) => `${m.workspace_id}/${m.user_id}=${m.role}`)).toEqual([
-      'ws/owner=owner',
-      'ws/ana=dm',
-      'other/ana=player',
-    ])
+  it('gives the owner’s choice of role, refreshing the workspace', async () => {
+    expect(await post({ intent: 'role', member: ANNA, role: 'admin' })).toEqual({})
+    expect(await roleOf(ANNA)).toBe('admin')
+    expect(await post({ intent: 'role', member: ANNA, role: 'viewer' })).toEqual({})
+    expect(await post({ intent: 'role', member: BEN, role: 'editor' })).toEqual({})
+    expect([await roleOf(ANNA), await roleOf(BEN)]).toEqual(['viewer', 'editor'])
+    expect(h.revalidated).toEqual(Array(3).fill([`/workspace/${f.W}`, 'layout']))
   })
 
-  it('never gives the owner role, or one it does not know, and asks nothing of the database', async () => {
-    for (const role of ['owner', 'superuser', '']) {
-      const result = await changeMember('ws', {}, form({ intent: 'role', member: 'ana', role }))
-      expect(result.message).toBe('That role can’t be given here')
+  it('never gives the owner’s role, a retired one or none, and never touches the owner', async () => {
+    for (const role of ['owner', 'dm', 'player', '']) expect(await post({ intent: 'role', member: ANNA, role })).toEqual(NO_SUCH_ROLE)
+    expect(await post({ intent: 'role', member: ANNA })).toEqual(NO_SUCH_ROLE)
+    expect(await post({ intent: 'role', member: f.U.owner, role: 'viewer' })).toEqual(REFUSED)
+    expect(await post({ intent: 'remove', member: f.U.owner })).toEqual(REFUSED)
+    expect([await roleOf(ANNA), await roleOf(f.U.owner)]).toEqual(['viewer', 'owner'])
+    expect(h.revalidated).toEqual([])
+  })
+
+  it('is the owner’s alone: admins, editors and viewers are refused', async () => {
+    for (const who of [f.U.admin, f.U.editor, f.U.viewer]) {
+      h.userId = who
+      expect(await post({ intent: 'role', member: ANNA, role: 'editor' })).toEqual(REFUSED)
+      expect(await post({ intent: 'remove', member: BEN })).toEqual(REFUSED)
     }
-    expect(queries).toHaveLength(0)
+    expect([await roleOf(ANNA), await roleOf(BEN)]).toEqual(['viewer', 'editor'])
   })
 
-  it('says so when the database refuses a role change', async () => {
-    refused = true
-    const result = await changeMember('ws', {}, form({ intent: 'role', member: 'ana', role: 'dm' }))
-    expect(result.message).toBe('The role could not be changed')
+  it('answers that the member is gone for someone not in this workspace, or no one', async () => {
+    expect(await post({ intent: 'role', member: NOBODY, role: 'editor' })).toEqual(GONE)
+    expect(await post({ intent: 'remove', member: 'not-an-id' })).toEqual(GONE)
+    expect(await post({ intent: 'remove' })).toEqual(GONE)
+    // ANNA is a member of W, not of OTHER: a post for OTHER can't reach her row in W.
+    const form = new FormData()
+    form.set('intent', 'remove')
+    form.set('member', ANNA)
+    expect(await changeMember(f.OTHER, {}, form)).toEqual(GONE)
+    expect(await roleOf(ANNA)).toBe('viewer')
+  })
+
+  it('changes nothing for an unknown intent, or when signed out', async () => {
+    expect(await post({ intent: 'promote', member: ANNA, role: 'admin' })).toEqual({ message: 'That request is not valid.' })
+    h.userId = null
+    expect(await post({ intent: 'remove', member: ANNA })).toEqual({ message: 'Please sign in again.' })
+    expect(await roleOf(ANNA)).toBe('viewer')
+    expect(h.revalidated).toEqual([])
   })
 
   it('removes a member from this workspace only', async () => {
-    expect(await changeMember('ws', {}, form({ intent: 'remove', member: 'ana' }))).toEqual({})
-    expect(members.map((m) => `${m.workspace_id}/${m.user_id}`)).toEqual(['ws/owner', 'other/ana'])
-  })
-
-  it('says so when the database refuses a removal', async () => {
-    refused = true
-    const result = await changeMember('ws', {}, form({ intent: 'remove', member: 'ana' }))
-    expect(result.message).toBe('The member could not be removed')
-    expect(members).toHaveLength(3)
-  })
-
-  it('changes nothing without a member or a known intent', async () => {
-    expect((await changeMember('ws', {}, form({ intent: 'role', role: 'dm' }))).message).toBe('Nothing was changed')
-    expect((await changeMember('ws', {}, form({ intent: 'leave', member: 'ana' }))).message).toBe('Nothing was changed')
-    expect(queries).toHaveLength(0)
+    await t.db.insertInto('workspace_members').values(testMember(f.OTHER, BEN, 'editor')).execute()
+    expect(await post({ intent: 'remove', member: BEN })).toEqual({})
+    expect([await roleOf(BEN), await roleOf(BEN, f.OTHER)]).toEqual([null, 'editor'])
+    expect(h.revalidated).toEqual([[`/workspace/${f.W}`, 'layout']])
   })
 })

@@ -9,7 +9,7 @@ import { fromDbBool, newId, toDbTime } from '@/server/db/values'
 import { BadRequest, Forbidden, NotFound } from '@/server/errors'
 import { expectOne } from '@/server/repos/shared'
 import { isSiteAdmin, openSite, writeWorkspace, type WorkspaceWriter } from '@/server/repos/scope'
-import { removeWorkspaceFiles, type RemovedFiles, type StoragePort } from '@/server/storage'
+import { getStorage, removeWorkspaceFiles, type RemovedFiles, type StoragePort } from '@/server/storage'
 
 // Making, renaming and deleting workspaces (spec §8): what handle_new_user,
 // create_campaign_workspace, renameWorkspace and the admin page's
@@ -117,4 +117,10 @@ export async function deleteWorkspace(
     })
   }
   return { images: await removeWorkspaceFiles(storage, id) }
+}
+
+/** deleteWorkspace as the signed-in user, on the app's store (DL-T21): the admin pages' delete. */
+export async function deleteWorkspaceForCurrentUser(workspaceId: unknown): Promise<WorkspaceDeleted> {
+  const user = await requireUser()
+  return deleteWorkspace(getDb(), user, typeof workspaceId === 'string' ? workspaceId : '', getStorage())
 }
