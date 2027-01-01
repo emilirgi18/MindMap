@@ -88,3 +88,52 @@ export interface TimelineItem {
   readonly timeline_position: number
   readonly tags: readonly string[]
 }
+
+/** A member of a workspace, for the members page. `role` as stored. */
+export interface Member {
+  readonly user_id: string
+  readonly role: string
+  readonly full_name: string | null
+  readonly email: string
+}
+
+/** An invite not used and not expired, for the members page. Times are ISO text. */
+export interface PendingInvite {
+  readonly id: string
+  readonly token: string
+  readonly role: string
+  readonly expires_at: string
+  readonly created_at: string
+}
+
+/** A user on the site admin's users page. */
+export interface SiteUser {
+  readonly id: string
+  readonly full_name: string | null
+  readonly email: string
+  readonly approved: boolean
+  readonly created_at: string
+}
+
+/** A shared workspace on the site admin's workspaces page. `notes` counts every note, the trash included. */
+export interface SiteWorkspace {
+  readonly id: string
+  readonly name: string
+  readonly created_at: string
+  readonly owner_name: string | null
+  readonly owner_email: string | null
+  readonly members: number
+  readonly notes: number
+}
+
+/** An invite on the site admin's invites page. */
+export interface SiteInvite {
+  readonly id: string
+  readonly role: string
+  readonly expires_at: string
+  readonly used_at: string | null
+  readonly created_at: string
+  readonly workspace_name: string | null
+  readonly creator_name: string | null
+  readonly creator_email: string | null
+}

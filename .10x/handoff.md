@@ -1,27 +1,28 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T12, 2027-01-01) → **To:** SDE, DL-T13 (members, invites and site repositories)
+**From:** SDE (`data-layer` DL-T13, 2027-01-01) → **To:** SDE, DL-T14 (services)
+
+- **DL-T13 done** (`decisions/sde/data-layer.md`):
+  - **`repos/members.ts`:** `list`, `changeRole`, `remove` and `leave`.
+  - **`repos/invites.ts`:** `listPending`, `create(role)` and `revoke`.
+  - **`repos/site.ts`:** `users`, `setApproved`, `workspaces`, `invites` and `revokeInvite`.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T13. That needs the next push [go-ahead].
+- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10).
+- **DL-T14 next** (`decisions/senior-engineer/data-layer.md`): the services.
+  - **Creating workspaces:** `createPersonalWorkspace` and `createSharedWorkspace`.
+  - **Invites:** `invites.peek`, and `redeem` in one transaction. The invite is locked by token (`forUpdate`) where it's unused and unexpired, against a bound time. Then the workspace must be shared, the user is approved, the membership is added with `insertIgnore` and `invite.role`, and `used_at` is set.
+  - **Deletes:** `deleteNote` and `deleteFolder`, which can wrap the repositories. `deleteWorkspace` deletes the row, relies on cascades, and removes the images after the commit. `deleteAccount` deletes the personal workspace, then the profile.
+  - **`setUserApproved`** can call `site.setApproved`.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T13 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T12 (2027-01-01)
 
 - **DL-T12 done** (`decisions/sde/data-layer.md`):
   - **`repos/board.ts`:** `read`, `createColumn`, `renameColumn`, `deleteColumn`, `reorderColumns`, `placeCards` and `setCardColumn`.
   - **`repos/timeline.ts`:** `read`, `add`, `remove` and `reorder`.
   - **`repos/shared.ts`:** `parseOrder` and `ORDER_MAX`. **`notes.requireVisibleNotes`** loads many notes at once.
   - **The rules:** the server numbers positions, every note write sets `updated_at`, and a stale list fails whole.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T12. That needs the next push [go-ahead].
-- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10, below).
-- **DL-T13 next:**
-  - **Members:**
-    - The list joins `profiles` for name and email.
-    - Role changes are owner-only: never the owner, and the new role is admin, editor or viewer.
-    - Removal is owner-only and never the owner. Only non-owners may leave.
-  - **Invites:**
-    - The token is `crypto.randomUUID()`.
-    - They expire after 7 days; the old policy allowed 8.
-    - The role is editor or viewer.
-  - **Site:** the users list, approval, the workspaces list with counts, and the invites list and revoke.
-  - **`can()` already has** `member.manage`, `invite.manage` and `site.admin`, with their resource types (DL-T8).
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T12 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T11 (2027-01-01)
 

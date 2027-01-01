@@ -629,3 +629,47 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **DL-T13:** members, invites and the site follow the same pattern: `require` first, then work counted in matched rows.
   - **Wiring:** the board's `onMoveCard` sends `placeCards(target.id, target.cards.map(id))`. `BoardPanel` uses `setCardColumn` and `timeline.add`/`remove`.
+
+## DL-T13 Members, invites and site: done (2027-01-01)
+- **`src/server/repos/members.ts`:**
+  - **`list(w)`:** every member sees it, with names and emails, as today. Owner first, then admins, editors and viewers, each by name (or email when there's no name). A role that isn't known sorts last.
+  - **`changeRole(w, userId, role)`:**
+    - The role is parsed with `parseAssignableRole` (admin, editor or viewer), else `BadRequest`.
+    - The target must be a member here, else `NotFound`.
+    - Then `member.manage` is checked with the target's stored role and the new one. So it's owner-only, in a shared workspace, never the owner's own row or another owner's.
+    - The update names the workspace and is counted.
+  - **`remove(w, userId)`:** the same checks, then the membership is deleted.
+  - **`leave(w)`:** `member.leave`, so anyone but the owner. This is new: nothing on screen lets a member leave today.
+- **`src/server/repos/invites.ts`:**
+  - **`listPending(w, now?)`:** `invite.manage` (owner and admins of a shared workspace). Invites not used and not expired (`expires_at > now`, a bound time, not the database's `now()`), newest first, with their tokens for the copy link.
+  - **`create(w, role = 'editor', now?)`:**
+    - The role is parsed with `parseInviteRole` (editor or viewer), else `BadRequest`. Then `invite.manage` is checked with `{ inviteRole }`.
+    - The token is `crypto.randomUUID()`. It's random, unlike `newId()`, which is time-ordered, because the token is the whole secret.
+    - It expires after 7 days (`INVITE_DAYS`); the old database policy allowed 8.
+  - **`revoke(w, inviteId)`:** deletes this workspace's invite, counted.
+  - **Redeeming an invite stays for DL-T14,** since it approves the user and adds the membership together.
+- **`src/server/repos/site.ts`:** each function checks `site.admin` again, on top of `openSite`.
+  - **`users(s)`:** every profile, newest first.
+  - **`setApproved(s, userId, approved)`:** sets `approved` and `updated_at`, in a transaction, counted. The site admin can't take their own access away (`BadRequest`).
+  - **`workspaces(s)`:** shared workspaces, newest first, with the owner's name and email, a member count and a note count. Both counts are subqueries, so a big workspace still counts right. The note count includes the trash, as today's page (service role) does.
+  - **`invites(s)`:** the latest 200 (`SITE_INVITE_LIMIT`), with the workspace's name and the creator's name and email.
+  - **`revokeInvite(s, id)`:** deletes any workspace's invite, in a transaction, counted.
+  - **Deleting a workspace stays for DL-T14,** because the images are removed after the commit.
+- **`src/lib/data/types.ts`** adds `Member`, `PendingInvite`, `SiteUser`, `SiteWorkspace` and `SiteInvite`. Times are ISO text.
+- **Deviations from the plan:**
+  - **`leave` is new on the server,** with no control on screen yet.
+  - **The invite's role** is chosen when creating it. Today every invite adds a `player`, which the switch turns into an editor.
+  - **`setApproved` lives in `site.ts`.** DL-T14's `setUserApproved` can call it.
+- **Tests:**
+  - **`members.contract.test.ts`:** 10 cases per engine. One of them changes and removes a member who also belongs to another workspace, and checks the other membership is untouched.
+  - **`invites.contract.test.ts`:** 8 per engine, with a fixed `now`, and an invite expiring exactly then isn't listed.
+  - **`site.contract.test.ts`:** 7 per engine, with 205 invites for the limit.
+  - **Thirty deliberate breaks; 28 failed the tests.**
+    - **Two were missed at first:** a role change and a removal without the workspace condition. They would have changed or removed that person in every workspace. The case above was added, and both fail now.
+    - **Missed, equivalent:** lower-casing names before sorting, since `localeCompare` already ignores case for these names. Also dropping the membership check in `target()`, since the counted update still answers `NotFound`.
+  - **Totals:** 1047 passed and 1 skipped (1048) in 54 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (214 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 to DL-T13), on the next push [go-ahead].
+- **Test note:** the fixture's ids are `testId('<label>-admin')` and the like. A suite adding its own users must pick other labels (`site-admin` clashed on `profiles.email`).
+- **For later tasks:**
+  - **DL-T14:** `redeem` locks the invite with `forUpdate`, then approves the user, then `insertIgnore`s the membership with `invite.role`, then sets `used_at`. `deleteWorkspace` is the site admin's or the owner's (`workspace.delete`), then removes the images.
+  - **Wiring:** the members page's role menu now offers admin, editor and viewer, and the invite form a role.

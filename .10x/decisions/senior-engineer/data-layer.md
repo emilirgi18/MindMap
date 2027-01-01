@@ -152,6 +152,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - Expiry is 7 days (the copy says 7; the old policy allowed 8).
   - The role is `editor` or `viewer`.
 - **Site:** the users list, approval, the workspaces list with counts, and the invites list and revoke.
+- **Done in DL-T13 (2027-01-01):** `repos/members.ts`, `repos/invites.ts` and `repos/site.ts`. `leave` is new on the server, and `setApproved` lives in `site.ts` for DL-T14 to use. Details are in `decisions/sde/data-layer.md`.
 
 **DL-T14 Services.**
 - **`redeem`** runs in one transaction:
