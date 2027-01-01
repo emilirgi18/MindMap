@@ -5,6 +5,8 @@
 export const FOLDER_NAME_MAX = 80
 /** No limit on screen today; this keeps a title well inside MySQL's TEXT. */
 export const NOTE_TITLE_MAX = 500
+/** The board's column name field allows 60 characters (ColumnDialogs). */
+export const COLUMN_NAME_MAX = 60
 /** The tags column is varchar(100) on MySQL. */
 export const TAG_NAME_MAX = 100
 export const DEFAULT_NOTE_TITLE = 'Untitled'

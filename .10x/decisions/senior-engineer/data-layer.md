@@ -137,6 +137,10 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **Port** the S-R2-1 fixes from `kanban.ts`: columns are checked against the workspace, and every update matches `workspace_id`.
 - **Reorders:** update each id, and count the matched rows. If one is short, throw `NotFound`, so the transaction rolls back.
 - **Deleting a column** unassigns its notes within the workspace only.
+- **Done in DL-T12 (2027-01-01):** `repos/board.ts` and `repos/timeline.ts`. Changes from this plan:
+  - **Positions are numbered by the server** from ids in order.
+  - **Stale lists fail whole** instead of putting a note back.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T13 Members, invites, site.**
 - **Members:**

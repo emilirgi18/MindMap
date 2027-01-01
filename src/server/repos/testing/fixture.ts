@@ -18,6 +18,7 @@ export interface RepoFixture {
   addNote(row: NoteSpec): Promise<void>
   /** A whole notes row, for inserting many at once. */
   noteRow(row: NoteSpec): Insertable<Database['notes']>
+  addColumn(row: { id: string; workspaceId?: string; name?: string; position: number }): Promise<void>
   addLink(sourceId: string, targetId: string): Promise<void>
   addTags(noteId: string, names: readonly string[]): Promise<void>
   note(id: string): Promise<Selectable<Database['notes']>>
@@ -34,6 +35,10 @@ export interface NoteSpec {
   restricted?: boolean
   deleted?: boolean
   updatedAt?: string
+  body?: string
+  columnId?: string | null
+  kanbanPosition?: number | null
+  timelinePosition?: number | null
 }
 
 /** Sets up the users and two shared workspaces (W, where each role is a member, and OTHER, the owner's alone). */
@@ -79,6 +84,12 @@ export async function repoFixture(t: TestDb, label: string): Promise<RepoFixture
     async addNote(spec) {
       await t.db.insertInto('notes').values(noteRow(spec)).execute()
     },
+    async addColumn({ id, workspaceId = W, name = 'Column', position }) {
+      await t.db
+        .insertInto('kanban_columns')
+        .values({ id, workspace_id: workspaceId, name, position, color: null, created_at: toDbTime(OLD) })
+        .execute()
+    },
     async addLink(sourceId, targetId) {
       await t.db.insertInto('note_links').values({ id: newId(), source_id: sourceId, target_id: targetId }).execute()
     },
@@ -90,16 +101,31 @@ export async function repoFixture(t: TestDb, label: string): Promise<RepoFixture
     folder: (id) => t.db.selectFrom('folders').selectAll().where('id', '=', id).executeTakeFirstOrThrow(),
   }
 
-  function noteRow({ id, workspaceId = W, folderId = null, title = 'Note', restricted = false, deleted = false, updatedAt = OLD }: NoteSpec) {
+  function noteRow({
+    id,
+    workspaceId = W,
+    folderId = null,
+    title = 'Note',
+    restricted = false,
+    deleted = false,
+    updatedAt = OLD,
+    body = '',
+    columnId = null,
+    kanbanPosition = null,
+    timelinePosition = null,
+  }: NoteSpec) {
     const row: Insertable<Database['notes']> = {
       id,
       workspace_id: workspaceId,
       user_id: U.owner,
       title,
-      body: '',
+      body,
       restricted: toDbBool(restricted),
       yjs_state: null,
       folder_id: folderId,
+      kanban_column_id: columnId,
+      kanban_position: kanbanPosition,
+      timeline_position: timelinePosition,
       deleted_at: deleted ? toDbTime(OLD) : null,
       created_at: toDbTime(OLD),
       updated_at: toDbTime(updatedAt),

@@ -54,3 +54,37 @@ export interface NoteTag {
   readonly note_id: string
   readonly name: string
 }
+
+/** A board column. `position` orders the columns. */
+export interface BoardColumn {
+  readonly id: string
+  readonly name: string
+  readonly position: number
+  readonly color: string | null
+}
+
+/** A note on the board. `excerpt` is the start of its text (`excerpt()` in `src/lib/utils.ts`). */
+export interface BoardCard {
+  readonly id: string
+  readonly title: string
+  readonly excerpt: string
+  readonly restricted: boolean
+  readonly kanban_column_id: string
+  readonly kanban_position: number | null
+  readonly tags: readonly string[]
+}
+
+export interface Board {
+  readonly columns: readonly BoardColumn[]
+  readonly cards: readonly BoardCard[]
+}
+
+/** A note on the timeline, in order. */
+export interface TimelineItem {
+  readonly id: string
+  readonly title: string
+  readonly excerpt: string
+  readonly restricted: boolean
+  readonly timeline_position: number
+  readonly tags: readonly string[]
+}

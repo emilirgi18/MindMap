@@ -581,3 +581,51 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **DL-T12:** the board and timeline take a note's restricted from `requireVisibleNote`, with the same check order.
   - **Wiring:** the panels show "Untitled" for an empty title, as today; the repositories return titles as stored.
+
+## DL-T12 Board and timeline: done (2027-01-01)
+- **Shared rules for both:**
+  - **The server numbers positions** (0, 1000, 2000…, `POSITION_STEP`), as the screens do today. No position comes from a request: a reorder sends ids in order.
+  - **Every note write sets `updated_at`,** as the old `notes_set_updated_at` trigger did on every update (spec: "Repositories set `notes.updated_at` on every note write"). So a drag stamps the moved notes as edited, as today.
+  - **Ordered lists go through `parseOrder`** (`repos/shared.ts`). An id that isn't a UUID is `NotFound`, an id listed twice is `BadRequest`, and at most 500 ids are taken (`ORDER_MAX`).
+  - **`notes.requireVisibleNotes(w, ids)`** loads every listed note in one query. It answers `NotFound` unless all are visible, and says whether any is restricted, for the second check.
+  - **Each update is counted,** so a short one is `NotFound` and the transaction rolls back.
+- **`src/server/repos/board.ts`:**
+  - **`read(w)`:** the columns, ordered by position, then creation, then id. The cards are the visible notes in one of this workspace's columns, as `{ id, title, excerpt, restricted, kanban_column_id, kanban_position, tags }`.
+    - `excerpt` comes from today's `excerpt()` in `src/lib/utils.ts`, so the body isn't sent.
+    - Cards are sorted in code, with a NULL position counting as 0 as on the board today; engines disagree on where NULLs sort.
+    - A note of this workspace left in another workspace's column from before S-R2-1 doesn't show.
+  - **Columns:**
+    - **`createColumn(w, name)`** adds the column after the last one, or at 0 in an empty workspace.
+    - **`renameColumn`** checks names with `parseName`, 1 to 60 characters (`COLUMN_NAME_MAX`, as `ColumnDialogs`).
+    - **`deleteColumn(w, id)`** first takes the column's notes in this workspace off the board (column and position cleared, `updated_at` set), restricted ones included, since the column is gone for everyone. Then it deletes the column, counted; `NotFound` rolls the first step back.
+    - **`reorderColumns(w, ids)`:** every id must be this workspace's. Columns left out keep their positions, as today.
+    - All of these check `board.write`, which has no note.
+  - **`placeCards(w, columnId, noteIds)`** is a drag: the listed cards fill the column in order, the moved card included.
+    - The column must be this workspace's, and every card a visible note already on the board.
+    - So a list from a tab that missed another's change fails whole, where today it would put back a card someone had taken off.
+  - **`setCardColumn(w, noteId, columnId | null)`** is the note page's setting. It puts the note after the column's last card, hidden cards included, or takes it off the board. Choosing the column it's already in changes nothing.
+- **`src/server/repos/timeline.ts`:**
+  - **`read(w)`:** visible notes on the timeline in order, with excerpts and tags.
+  - **`add(w, noteId)`** puts the note after every note of the workspace on the timeline, hidden ones included. A note already on it stays where it is; today it moved to the end, but the note page only offers add when it's off.
+  - **`remove(w, noteId)`:** removing a note that's already off changes nothing.
+  - **`reorder(w, noteIds)`:** each must be a visible note on the timeline, so a stale list fails whole. Notes left out, such as restricted ones an editor can't see, keep their positions.
+- **Checks:** the same order as links and tags. The action is checked on an unrestricted note first (viewers are refused before anything is read), then the notes are loaded, then the action is checked with their real `restricted`.
+- **Also new:** `COLUMN_NAME_MAX` in `names.ts`; `Board`, `BoardColumn`, `BoardCard` and `TimelineItem` in `types.ts`.
+- **Deviations from the plan:**
+  - **The screens' own positions aren't taken.** `reorderKanbanNotes` took `{ noteId, columnId, position }`. `placeCards` takes the column and the ids in order, which is all the board sends.
+  - **Stale lists fail.** Reorders refuse notes that are no longer on the board or the timeline, rather than putting them back.
+  - **Column colours are read, not written.** Nothing on screen sets one.
+- **Tests:**
+  - **`board.contract.test.ts`:** 16 cases per engine. Among them: NULL positions ordered the same on every engine, a column in an empty workspace, a stale stored column from another workspace, and deleting a column that holds another workspace's note. That note is left unwritten, and the foreign key clears its column.
+  - **`timeline.contract.test.ts`:** 7 per engine.
+  - **The fixture** gains `addColumn` and note fields for `body`, the column and both positions.
+  - **Twenty-six deliberate breaks; 25 failed the tests.**
+    - Two more were missed at first: unassigning notes in any workspace, and viewers taking notes off the timeline. Each got a case, and both fail now.
+    - One break only stopped the file compiling, so it was redone as a real one.
+    - **Missed:** dropping the restricted filter on the board's tag query. Those tags attach only to cards, and restricted cards are already left out, so nothing changes.
+  - **Totals:** 997 passed and 1 skipped (998) in 51 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (208 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 to DL-T12), on the next push [go-ahead].
+- **Tooling note:** `npx prettier` has no project config here and rewrote a file with double quotes and semicolons. That file was rewritten by hand, and prettier isn't used.
+- **For later tasks:**
+  - **DL-T13:** members, invites and the site follow the same pattern: `require` first, then work counted in matched rows.
+  - **Wiring:** the board's `onMoveCard` sends `placeCards(target.id, target.cards.map(id))`. `BoardPanel` uses `setCardColumn` and `timeline.add`/`remove`.

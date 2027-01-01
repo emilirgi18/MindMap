@@ -27,6 +27,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Restricted notes:** every note read and write adds `restricted = false` unless `seesRestricted(w)` (`repos/shared.ts`). So for an editor a restricted note is `NotFound`, as if it weren't there, and no read happens before the write (DL-T10).
 - **Names and titles** from outside go through `parseName` or `parseTitle` (`src/lib/data/names.ts`), and tags through `parseTag`. A failure is `BadRequest` (DL-T10, DL-T11).
 - **Links and tags** are read and written only through visible notes (`requireVisibleNote`, or the same conditions in a join). A link needs both ends visible (DL-T11).
+- **Positions** (board, timeline) are numbered by the server from ids in order: 0, 1000, 2000 (`POSITION_STEP`). A request never sends a position. Ordered lists go through `parseOrder` (`repos/shared.ts`) (DL-T12).
+- **Every note write sets `notes.updated_at`,** board and timeline moves included, as the old trigger did (DL-T12).
 - **Writes that depend on a note** first check the action on an unrestricted note, which refuses viewers before anything is read. They then load the note and check again with its real `restricted` (DL-T11).
 - **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
   - The `mysql2` pool sets the `FOUND_ROWS` client flag.

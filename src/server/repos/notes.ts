@@ -62,6 +62,25 @@ export async function requireVisibleNote(
   return { id, restricted: fromDbBool(row.restricted) }
 }
 
+/**
+ * Whether any of these notes is restricted, when this actor may see them
+ * all (as requireVisibleNote). NotFound when one isn't visible. The ids are
+ * already parsed (parseOrder).
+ */
+export async function requireVisibleNotes(w: WorkspaceReader | WorkspaceWriter, ids: readonly string[]): Promise<{ restricted: boolean }> {
+  if (ids.length === 0) return { restricted: false }
+  let query = w.db
+    .selectFrom('notes')
+    .select(['id', 'restricted'])
+    .where('id', 'in', [...ids])
+    .where('workspace_id', '=', w.workspaceId)
+    .where('deleted_at', 'is', null)
+  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
+  const rows = await query.execute()
+  if (rows.length !== ids.length) throw new NotFound()
+  return { restricted: rows.some((r) => fromDbBool(r.restricted)) }
+}
+
 function title(value: string): string {
   const parsed = parseTitle(value)
   if (parsed === null) throw new BadRequest(`A title is at most ${NOTE_TITLE_MAX} characters.`)
