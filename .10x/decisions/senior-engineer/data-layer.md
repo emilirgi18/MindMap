@@ -196,6 +196,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **Removed:** `src/app/auth/callback/route.ts`.
 - **Dev sessions:** `scripts/seed-local.ts --sessions` creates a session per seeded user through Better Auth's internal adapter. It prints signed cookie values for the browser pane, and only for SQLite.
 - **Check:** a real Google round trip on localhost.
+- **Done in DL-T16 (2027-01-01):** the client, `safeNext`, the proxy, sign-out, the pages, the dev sessions and their tests. Changes from this plan:
+  - **Dev sessions write the rows with Kysely** and sign the token with `makeSignature`, not through the internal adapter.
+  - **The admin gate is still in `admin/layout.tsx`** until the admin pages move onto `openSite`.
+  - **`src/server/auth/account.ts` was added** (`currentAccount`, `homeWorkspaceOf`), because pages never get the database.
+  - **The real Google round trip is still to run,** and needs the user's Google values.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T17 Storage.**
 - **`storage.supabase.ts`:** `createSignedUploadUrl(path)` and `createSignedUrl(path, 3600)` with the service role. `removePrefix` is today's `removeWorkspaceImages`.

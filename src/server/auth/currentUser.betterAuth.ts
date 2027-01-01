@@ -11,7 +11,12 @@ export async function userFromHeaders(auth: Auth, requestHeaders: Headers): Prom
   return { id, email, name: name?.trim() ? name : null, approved: approved === true }
 }
 
-/** The signed-in user for the request being served, or null. */
+/**
+ * The signed-in user for the request being served, or null. The headers are
+ * read first: that is what tells Next the page depends on the request, so a
+ * build never prerenders it, or makes the instance.
+ */
 export async function getCurrentUser(): Promise<SignedInUser | null> {
-  return userFromHeaders(getAuth(), await headers())
+  const requestHeaders = await headers()
+  return userFromHeaders(getAuth(), requestHeaders)
 }

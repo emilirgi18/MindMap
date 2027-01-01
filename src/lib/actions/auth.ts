@@ -1,10 +1,11 @@
 'use server'
 
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getAuth } from '@/server/auth/betterAuth'
 
+/** Ends this browser's session (its cookie goes through the nextCookies plugin), then goes to sign-in. */
 export async function signOut() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  await getAuth().api.signOut({ headers: await headers() })
   redirect('/login')
 }

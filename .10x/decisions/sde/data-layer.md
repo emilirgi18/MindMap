@@ -774,3 +774,65 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
     - the localhost redirect URI in Google Cloud: `http://localhost:3000/api/auth/callback/google`;
     - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`.
   - **Then:** change the AuthPort's import to `./currentUser.betterAuth`, have `/` call `createPersonalWorkspace` when the workspace is missing, and do a real Google round trip.
+
+## DL-T16 Sign-in UI and proxy: done; the real Google round trip waits for the user's Google values (2027-01-01)
+- **The AuthPort answers with Better Auth now.** `src/server/auth/index.ts` imports `./currentUser.betterAuth`, and `currentUser.supabase.ts` is gone.
+  - `getCurrentUser` reads `headers()` before it makes the instance. While Next prerenders at build time, `headers()` is what marks a page as per-request. The first build of this task failed on `/`, because the instance was made first and wanted `BETTER_AUTH_*`. A test pins the order.
+- **`src/server/auth/account.ts`**, for the pages around sign-in, which never get the database:
+  - `accountOf(db, id)` and `currentAccount()` read the profile fresh. So a user the site admin has just approved gets in on "Check again", not five minutes later when the cookie copy runs out.
+  - `homeWorkspaceOf(user)` is `createPersonalWorkspace`, the healing from spec §5.
+- **Sign-in:**
+  - `src/lib/auth-client.ts` makes the browser's Better Auth client.
+  - `GoogleSignIn` calls `authClient.signIn.social({ provider: 'google', callbackURL: safeNext(next), errorCallbackURL: '/login?error=oauth' })`.
+  - The login page sends a signed-in user on to `safeNext(next)`.
+- **`src/lib/safeNext.ts`** accepts exactly what Better Auth's `isSafeRelativeURL` accepts: a path starting with a single `/`, with no backslash, no control character, no `%2F` or `%5C` before the query, and no other origin once parsed. So a `next` the page passes never gets a 403 from Better Auth. The old login page let `/\evil.example` through, and the old callback let `//evil.example` through.
+- **Sign-out:** the `signOut` action calls `getAuth().api.signOut({ headers })`. The `nextCookies()` plugin clears the cookie, then it redirects to `/login`.
+- **The proxy** (`src/proxy.ts`) only looks for Better Auth's session cookie with `getSessionCookie`.
+  - Without one, a page redirects to `/login?next=<path>`.
+  - `/login`, `/pending` (exactly, or below them, so `/loginx` isn't public) and `/api/*` pass.
+  - It no longer refreshes Supabase cookies or checks `ADMIN_USER_ID`. `admin/layout.tsx` already checks the site admin itself.
+- **The pages:**
+  - **`/`** reads the account fresh and heals the personal workspace, for a waiting user too. An approved user goes to their workspace, a waiting one to `/pending`. If healing fails, it's logged by name and the fault page shows.
+  - **`/pending`** reads the account fresh.
+  - **`/login`:** the changes above.
+- **Removed:** `src/app/auth/callback/route.ts`. Better Auth's callback is `/api/auth/callback/google`.
+- **The boundary allowlist** lost 8 Supabase files (42 → 34).
+- **Dev sessions:** `npm run seed:local -- --sessions` (`src/server/db/seedSessions.ts`) writes a `session` row for each seeded user.
+  - Only users whose email ends in `example.test` get one.
+  - It prints `document.cookie = 'better-auth.session_token=…; path=/'` lines for the browser pane: the token and its HMAC with `BETTER_AUTH_SECRET`, through `better-auth/crypto`'s `makeSignature`.
+  - On a file that's already seeded, it only adds the sessions. It refuses without a 32-character secret, and the seed's `.local/` guard still applies.
+  - It was run once on a scratch file under `.local/`, with the cookie values hidden from the output, then the file was deleted.
+- **What this leaves broken on the branch, as planned:** every page and action still on Supabase (the workspace pages, admin, invites, members and the actions) finds no Supabase session. Those pages send the user back to sign-in or home until DL-T19 to DL-T23 move them. The note document route is already on the AuthPort. Nothing is deployed from this branch.
+- **Changes from the plan:**
+  - **Dev sessions write the `session` rows with Kysely,** not through Better Auth's internal adapter: one insert per user, then the token signed with `makeSignature`. A contract test on every engine proves Better Auth accepts each cookie, and refuses it under another secret.
+  - **The admin gate left the proxy,** but it isn't in `openSite` yet: `admin/layout.tsx` still checks `ADMIN_USER_ID`, on Supabase, until the admin pages move.
+  - **`safeNext` also refuses encoded separators and every control character,** to match Better Auth exactly. A contract test pins the two checks to each other.
+- **Tests:**
+  - `safeNext`;
+  - the proxy, rewritten for the cookie;
+  - `accountOf` on every engine;
+  - the `/`, `/pending` and `/login` pages and the sign-out action, with Next's `redirect` mocked;
+  - `getCurrentUser` reading the headers first;
+  - the dev sessions on every engine.
+  - Three new Better Auth contract cases: `//evil.example` and `/\evil.example` as `callbackURL` get 403, and `safeNext` and Better Auth agree on paths both accept or both refuse.
+- **Checks:**
+  - 1137 passed and 1 skipped (68 files); typecheck 0 errors; boundaries 238 files; `git diff --check` clean.
+  - Build exit 0: `/`, `/login`, `/pending` and `/api/auth/[...all]` are all per request, and the proxy is built.
+- **Deliberate breaks:** 22 of 24 were caught first. Two paths were added for the backslash and control-character checks.
+  - The 2 misses are equivalent, and both checks stay as a second layer:
+    - Without the `//` check, the origin check still refuses `//host`.
+    - Without the origin check, the single-`/`, backslash and control checks leave no path that parses to another origin.
+- **The local app, checked in the browser pane** on `.local/dev.db` (SQLite), with placeholder Google values given on the command line:
+  - Signed out, `/` went to `/login?next=/`.
+  - As the unapproved seeded user:
+    - `/` went to `/pending`, which showed their name.
+    - `/login?next=//evil.example` sent them to `/`, then on to `/pending`.
+    - Sign-out went to `/login`, removed the cookie and deleted the session row.
+  - As the approved owner, `/` went to `/workspace/<their personal workspace>`. That page answers 500, because it is still on Supabase and Supabase isn't set locally. DL-T19 and later fix this.
+  - `POST /api/auth/sign-in/social` returned a Google URL with `redirect_uri=http://localhost:3000/api/auth/callback/google`, and 403 for `//evil.example`, `/\evil.example` and `https://evil.example/`.
+  - The temporary launch config was deleted afterwards, and the cookies were printed only into a scratch file, then deleted.
+- **Local settings:** the worktree has its own `.env.local` (mode 600, git-ignored). It holds `DATABASE_DIALECT=sqlite`, `DATABASE_URL=file:.local/dev.db`, a `BETTER_AUTH_SECRET` generated for this worktree, `BETTER_AUTH_URL=http://localhost:3000`, and empty `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for the user to fill.
+- **Not done: the real Google round trip.** It needs:
+  - the user's Google client id and secret in that file;
+  - `http://localhost:3000/api/auth/callback/google` as a redirect URI on the OAuth client;
+  - the user's own sign-in in the pane.

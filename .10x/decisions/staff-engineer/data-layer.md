@@ -93,6 +93,10 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Say every security default out loud** (DL-T15): `advanced.disableOriginCheck: false`, `telemetry.enabled: false` and `emailAndPassword.enabled: false` are in the config. Better Auth picks some defaults from the environment, and skips its origin and callback checks when `NODE_ENV` is `test`.
 - **Made on first use** (DL-T15): `getAuth()` builds the instance on the first request, so `next build` runs without `BETTER_AUTH_*` or `GOOGLE_*`. A missing variable is named in the error; its value never is.
 - **Better Auth's log** goes through its `logger.log` option: its own message with `[auth]`, and any error object through `logUnexpected`.
+- **Every return address goes through `safeNext`** (DL-T16, `src/lib/safeNext.ts`): `next`, `callbackURL`, and any later redirect taken from a query. It accepts exactly what Better Auth's `isSafeRelativeURL` accepts, and a contract test keeps the two in step when Better Auth is upgraded.
+- **The pages around sign-in read the account through `src/server/auth/account.ts`** (DL-T16): a fresh profile read, never the session's five-minute copy of `approved`.
+- **`getCurrentUser` reads `headers()` before it makes the instance** (DL-T16): that is what keeps `next build` from prerendering a page that asks who is signed in.
+- **The proxy decides nothing** (DL-T16): it sends a visitor without Better Auth's cookie to `/login`. Every page, action and route checks the session and the role itself.
 
 ## Migrations and scripts
 - **Kysely migrations:**

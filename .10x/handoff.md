@@ -1,6 +1,30 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T15, 2027-01-01) → **To:** SDE, DL-T16 (sign-in UI and proxy)
+**From:** SDE (`data-layer` DL-T16, 2027-01-01) → **To:** SDE, DL-T17 (StoragePort and the image route)
+
+- **DL-T16 done** (`decisions/sde/data-layer.md`):
+  - **The AuthPort answers with Better Auth** (`auth/index.ts` → `currentUser.betterAuth.ts`). `currentUser.supabase.ts` and `app/auth/callback/route.ts` are gone.
+  - **Sign-in:** `lib/auth-client.ts`, `GoogleSignIn` on `authClient.signIn.social`, and `lib/safeNext.ts` for every return address.
+  - **Sign-out:** `lib/actions/auth.ts` calls `api.signOut`.
+  - **The proxy** only looks for the session cookie; `/login`, `/pending` and `/api/*` pass.
+  - **`auth/account.ts`:** `accountOf`, `currentAccount` and `homeWorkspaceOf`, for `/`, `/pending` and `/login`.
+  - **Dev sessions:** `npm run seed:local -- --sessions` (`db/seedSessions.ts`) prints a cookie line per seeded user, for the browser pane.
+- **Checked in the browser pane** on `.local/dev.db`: the proxy redirect, `/pending` for the unapproved user, `/login` refusing `//`, sign-out deleting the session, and the owner sent to their workspace.
+- **The workspace page then answers 500:** it is still on Supabase. So are admin, invites, members and the actions, until DL-T19 to DL-T23.
+- **Waiting on the user, for the real Google round trip:**
+  - their Google client id and secret in the worktree's `.env.local`, where `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=` are empty; the other four values are already set for local SQLite;
+  - `http://localhost:3000/api/auth/callback/google` added as a redirect URI on the OAuth client;
+  - their own Google sign-in in the pane.
+  - Expected result: a new unapproved profile and its personal workspace in `.local/dev.db`, `/pending`, then sign-out. Never against the live database.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T16. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T17 next** (`decisions/senior-engineer/data-layer.md`): `storage.supabase.ts` (`createSignedUploadUrl`, `createSignedUrl`, `removePrefix`), the `createImageUpload` action, and the image route on the AuthPort.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T16 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T15 (2027-01-01)
 
 - **DL-T15 done** (`decisions/sde/data-layer.md`):
   - **`auth/betterAuth.ts`:** `createAuth`, `authOptions`, `readAuthConfig` and `getAuth`.
@@ -8,16 +32,6 @@
   - **`auth/index.ts`:** `requireUser` and `SignedInUser`.
   - **`auth/currentUser.betterAuth.ts`:** `userFromHeaders` and `getCurrentUser`.
 - **The AuthPort still exports the Supabase adapter.** DL-T16 changes that one import when sign-in moves.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T15. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T16 next** (`decisions/senior-engineer/data-layer.md`), blocked on the user:
-  - the redirect URI `http://localhost:3000/api/auth/callback/google` added to the Google OAuth client;
-  - `BETTER_AUTH_SECRET` (32+ random characters), `BETTER_AUTH_URL=http://localhost:3000`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`. Never print or commit them.
-  - **Then:** `GoogleSignIn` on the Better Auth client; the sign-out action; the proxy on `getSessionCookie`; removing `auth/callback`; `/` healing "My Notes" with `createPersonalWorkspace`; a safe `next`; dev sessions for the seeded users; a real Google round trip on localhost.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T15 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T14 (2027-01-01)
 

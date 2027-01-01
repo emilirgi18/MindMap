@@ -1,6 +1,7 @@
 import type { AuthContext } from 'better-auth'
 import { testUtils, type TestHelpers } from 'better-auth/plugins'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { safeNext } from '@/lib/safeNext'
 import { testEngines, type TestDb } from '@/server/db/testing'
 import { fromDbBool, toDbBool } from '@/server/db/values'
 import { createAuth, type Auth } from './betterAuth'
@@ -113,8 +114,23 @@ for (const engine of testEngines()) {
     })
 
     it('refuses a sign-in that would send the user to another site', async () => {
-      const response = await post('/sign-in/social', { provider: 'google', callbackURL: 'https://evil.example/' })
-      expect(response.status).toBe(403)
+      for (const callbackURL of ['https://evil.example/', '//evil.example', '/\\evil.example']) {
+        const response = await post('/sign-in/social', { provider: 'google', callbackURL })
+        expect(response.status, callbackURL).toBe(403)
+      }
+      const onSite = await post('/sign-in/social', { provider: 'google', callbackURL: '/invite/abc?x=1' })
+      expect(onSite.status).toBe(200)
+    })
+
+    it('accepts every return path safeNext lets through, and refuses what it turns away (they must agree)', async () => {
+      for (const path of ['/workspace/abc', '/notes/a%20b', '/invite/7f9c?x=1#top']) {
+        expect(safeNext(path)).toBe(path)
+        expect((await post('/sign-in/social', { provider: 'google', callbackURL: path })).status, path).toBe(200)
+      }
+      for (const path of ['/notes\\draft', '/%2f%2fevil.example']) {
+        expect(safeNext(path)).toBe('/')
+        expect((await post('/sign-in/social', { provider: 'google', callbackURL: path })).status, path).toBe(403)
+      }
     })
 
     it('matches returning users by their Google account, never by email, and sends nothing home', () => {

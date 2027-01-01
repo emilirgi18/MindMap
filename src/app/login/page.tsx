@@ -1,25 +1,17 @@
 import { redirect } from 'next/navigation'
 import { Alert, AuthLayout } from '@emilirgi/ui'
 import { GoogleSignIn } from '@/components/auth/GoogleSignIn'
-import { createClient } from '@/lib/supabase/server'
+import { safeNext } from '@/lib/safeNext'
+import { getCurrentUser } from '@/server/auth'
 
 export const metadata = { title: 'Sign in · MindMap' }
 
-/** Where to go after signing in: a path in the app, never another site. */
-function safePath(next: string | string[] | undefined) {
-  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : '/'
-}
-
 export default async function LoginPage(props: { searchParams: Promise<{ next?: string | string[]; error?: string }> }) {
   const { next: rawNext, error } = await props.searchParams
-  const next = safePath(rawNext)
+  const next = safeNext(rawNext)
 
   // Already signed in: carry on to where they were going
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (user) redirect(next)
+  if (await getCurrentUser()) redirect(next)
 
   const invited = next.startsWith('/invite/')
 

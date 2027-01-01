@@ -1,43 +1,26 @@
 import { redirect } from 'next/navigation'
 import { AuthLayout, ButtonLink } from '@emilirgi/ui'
 import { SignOutButton } from '@/components/auth/SignOutButton'
-import { createClient } from '@/lib/supabase/server'
+import { currentAccount, homeWorkspaceOf } from '@/server/auth/account'
+import { logUnexpected } from '@/server/errors'
 
-// Root route: redirect authenticated users to their personal workspace.
-// The proxy guarantees the user is authenticated and approved by this point.
+// Where sign-in lands. It finds the user's personal workspace, making it if
+// the sign-up hook didn't (spec §5), then opens it once the user is approved.
 export default async function HomePage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const account = await currentAccount()
+  if (!account) redirect('/login')
 
-  if (!user) redirect('/login')
-
-  const { data: workspace } = await supabase
-    .from('workspaces')
-    .select('id')
-    .eq('type', 'personal')
-    .eq('owner_id', user.id)
-    .single()
-
-  if (workspace) {
-    redirect(`/workspace/${workspace.id}`)
+  let workspaceId: string | null = null
+  try {
+    workspaceId = await homeWorkspaceOf(account)
+  } catch (err) {
+    logUnexpected('[data-layer]', err)
   }
 
-  // Workspace not visible — either the user isn't approved yet (RLS hides it)
-  // or the bootstrap trigger failed. Check approval and route accordingly.
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('approved')
-    .eq('id', user.id)
-    .single()
+  if (!account.approved) redirect('/pending')
+  if (workspaceId) redirect(`/workspace/${workspaceId}`)
 
-  if (!profile?.approved) {
-    redirect('/pending')
-  }
-
-  // Approved but no personal workspace: the sign-up trigger makes it with the account, so this is
-  // a fault, not a wait.
+  // Approved, but the workspace couldn't be found or made: a fault, not a wait.
   return (
     <AuthLayout brand={{ name: 'MindMap' }} title="Your notes couldn’t be found">
       <div className="flex flex-col gap-6">
