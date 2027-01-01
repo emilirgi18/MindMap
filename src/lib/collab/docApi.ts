@@ -1,4 +1,5 @@
-// The browser side of PUT /api/notes/[noteId]/doc (ADR-003 §4).
+// The browser side of /api/notes/[noteId]/doc (ADR-003 §4): PUT saves, GET
+// reads the stored document (for viewers, ADR-008).
 
 export type PutDocResult =
   /** `state` comes back only when the server merged a leaving save (ADR-006). */
@@ -52,4 +53,26 @@ export async function putDoc(
     return { kind: 'conflict', state: typeof data.state === 'string' ? data.state : null, version: data.version }
   }
   return { kind: 'failed', status: response.status, error: typeof data.error === 'string' ? data.error : undefined }
+}
+
+export type GetDocResult = { kind: 'loaded'; state: string | null; version: number } | { kind: 'failed'; status: number }
+
+/** The stored document, as anyone who can see the note may read it. */
+export async function getDoc(noteId: string, { fetchImpl = fetch }: { fetchImpl?: typeof fetch } = {}): Promise<GetDocResult> {
+  let response: Response
+  try {
+    response = await fetchImpl(`/api/notes/${encodeURIComponent(noteId)}/doc`, { cache: 'no-store' })
+  } catch {
+    return { kind: 'failed', status: 0 }
+  }
+  let data: Record<string, unknown> = {}
+  try {
+    data = (await response.json()) as Record<string, unknown>
+  } catch {
+    // Treated as a failure below.
+  }
+  if (response.ok && typeof data.version === 'number' && (data.state === null || typeof data.state === 'string')) {
+    return { kind: 'loaded', state: data.state, version: data.version }
+  }
+  return { kind: 'failed', status: response.status }
 }

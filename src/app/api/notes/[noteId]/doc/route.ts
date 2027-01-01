@@ -5,12 +5,14 @@ import { createKyselyDocStore } from '@/server/docs/docStore'
 import { MAX_REQUEST_CHARS, parseDocSaveRequest } from '@/server/docs/saveRequest'
 import { isLoadableYjsUpdate } from '@/server/docs/validateState'
 import { saveWithMerge } from '@/server/docs/saveWithMerge'
-import { canEditNote, loadNoteAccess } from '@/server/policy/notes'
+import { logUnexpected } from '@/server/errors'
+import { canEditNote, canViewNote, loadNoteAccess } from '@/server/policy/notes'
 
-// The only writer of a note's collaborative document (ADR-003). Saves are
-// version-checked. A stale save that already holds the stored document lands,
-// a stale leaving save is merged here, and any other stale save gets 409 with
-// the stored document to merge (ADR-006).
+// The only writer of a note's collaborative document (ADR-003), and its
+// reader for viewers, who reload it when their copy has gaps (ADR-008).
+// Saves are version-checked. A stale save that already holds the stored
+// document lands, a stale leaving save is merged here, and any other stale
+// save gets 409 with the stored document to merge (ADR-006).
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -19,6 +21,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function reply(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+}
+
+/** The stored document for anyone who can see the note, viewers included. */
+export async function GET(_request: NextRequest, props: { params: Promise<{ noteId: string }> }) {
+  const { noteId } = await props.params
+  if (!UUID.test(noteId)) return reply({ error: 'Note not found' }, 404)
+
+  const user = await getCurrentUser()
+  if (!user) return reply({ error: 'Your session has ended. Sign in again.' }, 401)
+
+  try {
+    const db = getDb()
+    const facts = await loadNoteAccess(db, user.id, noteId)
+    if (!facts || !canViewNote(facts)) return reply({ error: 'Note not found' }, 404)
+    const doc = await createKyselyDocStore(db).load(noteId)
+    if (!doc) return reply({ error: 'Note not found' }, 404)
+    return reply({ state: doc.state, version: doc.version })
+  } catch (error) {
+    logUnexpected('[data-layer]', error)
+    return reply({ error: 'The note could not be loaded. It will try again.' }, 500)
+  }
 }
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ noteId: string }> }) {

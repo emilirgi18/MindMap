@@ -1,6 +1,28 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T17, 2027-01-01) → **To:** SDE, DL-T18 (Realtime tokens and transport)
+**From:** SDE (`data-layer` DL-T18, 2027-01-01) → **To:** SDE, DL-T19 (actions for notes, folders, tags and links)
+
+- **DL-T18 done** (`decisions/sde/data-layer.md`):
+  - **`adapters/supabase/realtimeToken.supabase.ts`:** `signCollabToken` (HS256 with Node's `crypto`) and `readRealtimeConfig`.
+  - **`services/realtime.ts`:** `parseNoteIds`, `collabTopics` and `realtimeTokenForCurrentUser`; `locateNote` in `repos/notes.ts`.
+  - **`GET /api/realtime/token?notes=…`:** at most 5 notes, `read` and `write` topics by scope, `no-store`.
+  - **The doc route's GET** for anyone who can see the note (`canViewNote`), and `getDoc` in `docApi.ts`.
+  - **`lib/collab/realtimeToken.ts`:** the page's one token source.
+  - **`transport.supabase.ts`:** its own Realtime-only client whose `accessToken` callback is the token source, `setAuth()` before each join, retries after 1, 2, 5, 10 and 30 s.
+  - **`CollabProvider`'s `canSend`** and **`lib/collab/gaps.ts`** (`reloadOnGaps`), wired in `NoteView` for anyone who can't edit.
+- **Not tried live:** the `collab:` claim policies come with `000015` at the cutover. Without Supabase settings, a local run stays disconnected and edits alone.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the other actions, until DL-T19 to DL-T23. `NoteView` still uses the Supabase client for titles.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T18. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T19 next** (`decisions/senior-engineer/data-layer.md`, section D): actions for notes, folders, tags and links through `writeWorkspace` and `toActionResult`, including the new ones that replace browser writes (`renameNote`, `addTag`, `removeTag`, `addLink`, `removeLink`). Map the browser's `.insert`, `.update` and `.delete` calls in `src/components` first.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T18 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T17 (2027-01-01)
 
 - **DL-T17 done** (`decisions/sde/data-layer.md`):
   - **`storage/index.ts`:** the whole StoragePort and `getStorage()`.
@@ -14,13 +36,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the other actions, until DL-T19 to DL-T23. The site admin's delete still calls `removeWorkspaceImages` until DL-T22.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T17. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T18 next** (`decisions/senior-engineer/data-layer.md`): `signCollabToken` (`jose` HS256) in `adapters/supabase/realtimeToken.supabase.ts`; `GET /api/realtime/token?notes=…` (at most 5, `read` and `write` topics by scope); the transport calling `realtime.setAuth()` before each join (DL-T1's spike); viewers that never send, and reload the stored document when updates are missing.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T17 are local commits.
-- **Nothing live changed** beyond the storage check's one test file, which was removed.
 
 ## Earlier: DL-T16 (2027-01-01)
 

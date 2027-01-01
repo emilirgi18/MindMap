@@ -100,6 +100,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Files go through `getStorage()` and the StoragePort only** (DL-T17). The store signs URLs; it never decides who may upload or read. Check the scope first (`image.upload`, or opening the workspace), then ask for the URL.
 - **The server names every uploaded file** (DL-T17): `<newId>.<ext>`, with the extension taken from the checked type, never from the file's name. The browser only PUTs to the URL it is given.
 - **Storage errors are reported by name and status** (DL-T17), like database errors: `StorageApiError 500`, never the message. The adapter logs nothing itself.
+- **Realtime tokens are signed only in `services/realtime.ts`** (DL-T18). The token lists the exact topics and Realtime's policies only compare against it, so `collab.receive` and `collab.send` are checked there and nowhere else. A token is never logged.
+- **The browser joins collab channels only through `createSupabaseTransport`** and the page's one token source (DL-T18). Never call `setAuth(token)` by hand on a supabase-js client: its own `accessToken` callback puts the anonymous key back after the join and on every heartbeat.
+- **A viewer sends nothing on a channel** (DL-T18): `canSend: false`, and `reloadOnGaps` with the doc route's GET for what it misses.
 
 ## Migrations and scripts
 - **Kysely migrations:**

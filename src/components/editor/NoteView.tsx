@@ -11,6 +11,8 @@ import { Markdown } from 'tiptap-markdown'
 import * as Y from 'yjs'
 import { CollabProvider } from '@/lib/collab/CollabProvider'
 import { createSupabaseTransport } from '@/lib/collab/transport.supabase'
+import { getDoc } from '@/lib/collab/docApi'
+import { reloadOnGaps } from '@/lib/collab/gaps'
 import { fromBase64 } from '@/lib/collab/encoding'
 import { STORE } from '@/lib/collab/origins'
 import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus } from '@/lib/collab/saveDoc'
@@ -71,6 +73,7 @@ interface CollabState {
 export default function NoteView({ note, role, profile, kanbanColumns = [] }: Props) {
   const router = useRouter()
   const supabase = createClient()
+  const canEdit = role !== 'player' || !note.dm_only
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -118,7 +121,15 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         return
       }
 
-      const provider = new CollabProvider({ doc: ydoc, transport: createSupabaseTransport(createClient(), note.id) })
+      // Someone who can't edit never sends on the channel, and reloads the
+      // stored document for edits it missed (ADR-008).
+      const provider = new CollabProvider({ doc: ydoc, transport: createSupabaseTransport(note.id), canSend: canEdit })
+      const stopGapReload = canEdit
+        ? () => {}
+        : reloadOnGaps(ydoc, async () => {
+            const stored = await getDoc(note.id)
+            return stored.kind === 'loaded' && stored.state ? fromBase64(stored.state) : null
+          })
       provider.setUser({ name: profile.full_name ?? profile.email, color: getUserColor(profile.id) })
 
       const saver = createDocSaver({
@@ -149,6 +160,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
         window.removeEventListener('pagehide', flushNow)
         document.removeEventListener('visibilitychange', onVisibility)
         stopTracking()
+        stopGapReload()
         provider.destroy()
         // Save what is left before letting the document go.
         void saver.flush().finally(() => {
@@ -300,7 +312,6 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     router.refresh()
   }
 
-  const canEdit = role !== 'player' || !note.dm_only
   const restrictedHelpId = useId()
   const saveWords = saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Unsaved'
 

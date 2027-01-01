@@ -2,7 +2,7 @@ import 'server-only'
 import { parseId } from '@/lib/data/ids'
 import { DEFAULT_NOTE_TITLE, NOTE_TITLE_MAX, parseTitle } from '@/lib/data/names'
 import type { TreeNote } from '@/lib/data/types'
-import type { Database } from '@/server/db'
+import type { Database, Executor } from '@/server/db'
 import { fromDbBool, fromDbTime, newId, toDbBool, toDbTime } from '@/server/db/values'
 import { BadRequest, NotFound } from '@/server/errors'
 import type { Updateable } from 'kysely'
@@ -37,6 +37,18 @@ export async function listTree(w: WorkspaceReader | WorkspaceWriter): Promise<Tr
     restricted: fromDbBool(r.restricted),
     updated_at: fromDbTime(r.updated_at),
   }))
+}
+
+/**
+ * The workspace a note is in, whoever asks, or null for an id that isn't a
+ * note. For finding which scope to open: it says nothing about access, so
+ * callers open the workspace and check the note before they use the answer.
+ */
+export async function locateNote(db: Executor, noteId: string): Promise<string | null> {
+  const id = parseId(noteId)
+  if (id === null) return null
+  const row = await db.selectFrom('notes').select('workspace_id').where('id', '=', id).executeTakeFirst()
+  return row?.workspace_id ?? null
 }
 
 /**

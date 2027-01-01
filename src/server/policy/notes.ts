@@ -19,6 +19,15 @@ export function canEditNote(facts: NoteAccessFacts): boolean {
   return !facts.deleted && can(facts, 'note.edit', { restricted: facts.restricted })
 }
 
+/**
+ * Can this user read the note's document? `can(…, 'note.view')` on a note
+ * that isn't in the trash: any approved member, viewers included, and
+ * restricted notes only for owners and admins.
+ */
+export function canViewNote(facts: NoteAccessFacts): boolean {
+  return !facts.deleted && can(facts, 'note.view', { restricted: facts.restricted })
+}
+
 /** Loads the facts in one query. Null when the note doesn't exist. */
 export async function loadNoteAccess(
   db: Kysely<Database>,

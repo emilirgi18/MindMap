@@ -8,6 +8,13 @@ interface ProviderOptions {
   doc: Y.Doc
   transport: CollabTransport
   onStatus?: (status: TransportStatus) => void
+  /**
+   * False for a viewer: it sends nothing at all, neither edits nor its state
+   * vector nor presence, because Realtime refuses its sends (ADR-008). It
+   * follows others' edits, and reloads the stored document for what it
+   * missed (gaps.ts).
+   */
+  canSend?: boolean
   /** For tests; a random id otherwise. */
   peerId?: string
 }
@@ -28,13 +35,15 @@ export class CollabProvider {
 
   private readonly transport: CollabTransport
   private readonly onStatus?: (status: TransportStatus) => void
+  private readonly canSend: boolean
   private connected = false
   private destroyed = false
 
-  constructor({ doc, transport, onStatus, peerId }: ProviderOptions) {
+  constructor({ doc, transport, onStatus, canSend = true, peerId }: ProviderOptions) {
     this.doc = doc
     this.transport = transport
     this.onStatus = onStatus
+    this.canSend = canSend
     this.peerId = peerId ?? crypto.randomUUID()
     this.awareness = new Awareness(doc)
 
@@ -63,7 +72,7 @@ export class CollabProvider {
   }
 
   private send(message: Omit<CollabMessage, 'from'>) {
-    if (this.destroyed || !this.connected) return
+    if (this.destroyed || !this.connected || !this.canSend) return
     this.transport.send({ ...message, from: this.peerId })
   }
 

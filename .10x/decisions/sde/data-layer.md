@@ -896,3 +896,48 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - Build exit 0, with `/api/images/[workspaceId]/[file]` per request.
   - The first build failed on a `Uint8Array` body type in the check script; it was fixed.
 - **Deliberate breaks:** all 29 caught, across the adapter, the service, the route, the action, the browser upload and the wrapper.
+
+## DL-T18 Realtime tokens and transport: done (2027-01-01)
+- **`src/server/adapters/supabase/realtimeToken.supabase.ts`:**
+  - `signCollabToken({ userId, read, write }, { jwtSecret }, now)` → `{ token, expiresAt }`. HS256 with Node's `crypto` and the secret as plain text, as DL-T1 proved. The claims are `sub`, `role` and `aud` `authenticated`, `iat`, `exp` an hour on, and `collab: { read, write }`; `write` keeps only topics that `read` has.
+  - `readRealtimeConfig` requires `SUPABASE_JWT_SECRET`, trimmed and at least 32 characters. It names what is wrong, never the value, in a `RealtimeConfigError`.
+- **`locateNote(db, id)`** in `repos/notes.ts`: the note's workspace, or null. It checks nothing; callers open the workspace next.
+- **`src/server/services/realtime.ts`:**
+  - `parseNoteIds`: 1 to 5 ids, lower case, each once. `BadRequest` for none or more than 5, `NotFound` for one that isn't an id.
+  - `collabTopics(db, user, ids)`: for each note, `locateNote`, `openWorkspace`, `requireVisibleNote`; the topic goes in `read` on `collab.receive` and in `write` on `collab.send`. A note the user can't see is left out, so one lost note doesn't cut off the others; `NotFound` when none is left.
+  - `realtimeTokenForCurrentUser` checks the list, then the session.
+- **`GET /api/realtime/token?notes=…`** through `toRouteResponse(…, '[realtime]')`: 200 `{ token, expiresAt }` with `no-store`, 401 signed out, 404 for notes the user can't see, 400 for a bad list, 500 logged by name. The token is never logged.
+- **The doc route gains a GET:** `{ state, version }` with `no-store` for anyone `canViewNote` allows (new in `policy/notes.ts`: `note.view` on a note not in the trash), 404 otherwise, 401 signed out. `getDoc` in `docApi.ts` is the browser's half.
+- **`src/lib/collab/realtimeToken.ts`** (browser): `CollabTokenSource` with `add`, `remove`, `invalidate` and `get`.
+  - One token for the newest 5 open notes. It is cached until 10 minutes before its end, or until a note opens that it wasn't asked for.
+  - Callers at the same moment share one request, and a token asked for before `invalidate()` is never cached.
+  - `fetchCollabToken` asks the route with `no-store`.
+- **`transport.supabase.ts`** is now `createSupabaseTransport(noteId, deps = sharedRealtime())`:
+  - `sharedRealtime()` makes the page's one Realtime-only supabase-js client, whose `realtime.accessToken` callback is the token source. It keeps no session and has its own storage key. It is null without the two public settings, and then the note edits alone.
+  - Before each join it awaits `realtime.setAuth()` with no argument, which asks the callback. If that fails it joins anyway, and the refusal starts the retries.
+  - `SUBSCRIBED` means connected and resets the waits. `CHANNEL_ERROR`, `TIMED_OUT` or `CLOSED` means disconnected: the token is dropped, the channel removed, and it joins again after 1, 2, 5, 10, then 30 s.
+  - Events from a dropped channel are ignored. `destroy` clears the retry, lets the note go from the token and leaves the channel.
+- **`CollabProvider`** takes `canSend` (default true). False sends nothing at all: no `sync-step-1`, no answers, no updates, no presence.
+- **`src/lib/collab/gaps.ts`:** `hasGaps(doc)` (`pendingStructs` or `pendingDs`) and `reloadOnGaps(doc, loadStored)`. It reloads after 3 s, then 6, 12, 24 and 30 s at most, applies the stored state with `STORE`, and starts over once no gap is left. A failed reload is logged by name.
+- **`NoteView`:** the transport by note id, `canSend: canEdit`, and `reloadOnGaps` with `getDoc` when it can't edit. Its role model is unchanged until DL-T23 and DL-T27.
+- **Changes from the plan:**
+  - **Node's `crypto`, not `jose`:** `jose` is only there as a dependency of a dependency, and HS256 is a dozen lines.
+  - **A Realtime-only client with an `accessToken` callback, not `setAuth(token)` on the app's client.** supabase-js always gives realtime its own callback (the session token, else the anonymous key). So realtime-js doesn't treat a hand-set token as manual, and replaces it after each join and on every 25-second heartbeat. With its own client the callback is the app's token: `setAuth()` before each join keeps DL-T1's order, and the heartbeat renews the token.
+  - **One token for the page,** not one per join: realtime-js holds one token per socket.
+  - **A note the user can't see is left out, not refused,** unless no note is left.
+  - **Retries on `TIMED_OUT` and `CLOSED` too,** not only `CHANNEL_ERROR`: at a token's end the server closes the channel and nothing rejoins it.
+- **Not tried live:** the `collab:` claim policies arrive with `000015` at the cutover, so live Realtime can't take these tokens on collab topics yet. A local run without Supabase settings stays disconnected.
+- **Tests:**
+  - the signer: HS256 with the secret, the claims, the settings;
+  - the service on every engine: each role, restricted notes, notes left out, NotFound alike, `locateNote`;
+  - both routes on SQLite, and `canViewNote` beside `canEditNote`;
+  - `getDoc`: uncached, the answer's shape, refusals and no network;
+  - the token source: the cache, renewal, new and closed notes, the newest 5, one shared request, `invalidate`;
+  - the transport against a stand-in client: the order of token and join, the retries and their waits, dropped channels, destroy;
+  - viewers: two editors and a late viewer converge after the reload, which comes in as `STORE`; the viewer sends nothing; a deletion alone is a gap too; the waits grow and start over; a failed reload is logged by name; `stop` unhooks.
+- **Checks:**
+  - 1214 passed and 1 skipped (79 files); typecheck 0 errors; boundaries 258 files; `git diff --check` clean.
+  - Build exit 0, with `/api/realtime/token` and `/api/notes/[noteId]/doc` per request.
+- **Deliberate breaks:** 62 of 63 caught, across the signer, the settings, `locateNote`, the service, both routes, the policy, the token source, the transport, the provider, the gap reload and `getDoc`.
+  - The first run missed 9. Eight were gaps in the tests, now closed: `getDoc` had no test; the log test couldn't see a message (an `Error` is `{}` in JSON); nothing checked a closed note leaving the token, a dropped channel's messages, a gap made by a deletion alone, or `stop` unhooking its listener; and the route alone can't see `canViewNote` let the trash through, because the doc store hides deleted notes too.
+  - The one left can't fail: ignoring `restricted` in the service's `can()` changes nothing, because `requireVisibleNote` already leaves restricted notes out for editors and viewers. The check stays as a backstop.

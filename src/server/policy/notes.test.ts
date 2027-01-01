@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { testEngines, testId, testMember, testNote, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
 import { toDbBool, toDbTime } from '@/server/db/values'
-import { canEditNote, loadNoteAccess, type NoteAccessFacts } from './notes'
+import { canEditNote, canViewNote, loadNoteAccess, type NoteAccessFacts } from './notes'
 
 const base: NoteAccessFacts = {
   userId: 'u',
@@ -39,6 +39,29 @@ describe('canEditNote', () => {
     expect(canEditNote({ ...base, role: 'dm' })).toBe(false)
     expect(canEditNote({ ...base, role: 'player' })).toBe(false)
     expect(canEditNote({ ...base, workspaceType: 'campaign' })).toBe(false)
+  })
+})
+
+describe('canViewNote', () => {
+  it.each([
+    ['owner', false, true],
+    ['admin', false, true],
+    ['editor', false, true],
+    ['viewer', false, true],
+    ['owner', true, true],
+    ['admin', true, true],
+    ['editor', true, false],
+    ['viewer', true, false],
+  ] as const)('role %s, restricted %s → %s', (role, restricted, expected) => {
+    expect(canViewNote({ ...base, role, restricted })).toBe(expected)
+  })
+
+  it('denies non-members, unapproved users, notes in the trash and retired names', () => {
+    expect(canViewNote({ ...base, role: null })).toBe(false)
+    expect(canViewNote({ ...base, approved: false })).toBe(false)
+    expect(canViewNote({ ...base, role: 'owner', deleted: true })).toBe(false)
+    expect(canViewNote({ ...base, role: 'viewer', deleted: true })).toBe(false)
+    expect(canViewNote({ ...base, role: 'player' })).toBe(false)
   })
 })
 

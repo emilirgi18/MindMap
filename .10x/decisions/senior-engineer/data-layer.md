@@ -230,6 +230,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - When `doc.store.pendingStructs` or `pendingDs` is set, a viewer GETs the stored document (`/api/notes/[id]/doc`, which gains a GET) after 3 s. It applies it with the `STORE` origin, and repeats while gaps remain.
   - Test: two editors and one viewer on the in-memory hub; the viewer joins late and converges after the reload.
   - Viewers don't appear in presence.
+- **Done in DL-T18 (2027-01-01):** the signer, the service and the token route, the doc route's GET, the browser's token source, the transport, `canSend` and the gap reload. Changes from this plan:
+  - **Node's `crypto` signs the token,** not `jose`.
+  - **The transport has its own Realtime-only client,** whose `accessToken` callback is the token source, and calls `setAuth()` with no argument before each join. A hand-set `setAuth(token)` on the app's client would be replaced by supabase-js's own callback after the join and on every heartbeat.
+  - **One token covers the page's open notes.** A note the user can't see is left out unless none is left.
+  - **It retries on `TIMED_OUT` and `CLOSED` too,** with waits of 1, 2, 5, 10 and 30 s.
+  - Details are in `decisions/sde/data-layer.md`.
 
 ## D. Server entry points
 **DL-T19 to T21 Actions.**
