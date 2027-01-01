@@ -3,11 +3,12 @@
 import { useActionState, useMemo } from 'react'
 import { MemberList, type Member } from '@emilirgi/ui'
 import { changeMember, type MemberFormState } from '@/lib/actions/members'
+import type { Role } from '@/lib/data/roles'
 import { roleLabel } from '@/lib/labels'
 
 export interface MemberRow {
   userId: string
-  role: 'owner' | 'dm' | 'player'
+  role: Role
   fullName: string | null
   email: string
 }
@@ -16,7 +17,7 @@ interface Props {
   members: MemberRow[]
   workspaceId: string
   currentUserId: string
-  /** Only the owner changes roles and removes people (row-level security checks it again). */
+  /** Only the owner changes roles and removes people (member.manage checks it again). */
   isOwner: boolean
 }
 

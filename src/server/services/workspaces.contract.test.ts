@@ -5,7 +5,7 @@ import { BadRequest, Forbidden, NotFound } from '@/server/errors'
 import { openWorkspace } from '@/server/repos/scope'
 import { repoFixture, type RepoFixture } from '@/server/repos/testing/fixture'
 import { fakeStorage } from '@/server/storage/testing'
-import { createPersonalWorkspace, createSharedWorkspace, deleteWorkspace, renameWorkspace } from './workspaces'
+import { createPersonalWorkspace, createSharedWorkspace, deleteWorkspace, memberWorkspaces, renameWorkspace, workspaceNameOf } from './workspaces'
 
 for (const engine of testEngines()) {
   describe(`workspace services on ${engine.name}`, () => {
@@ -231,6 +231,31 @@ for (const engine of testEngines()) {
         const personal = await createPersonalWorkspace(t.db, mine)
         await f.write(mine, (w) => renameWorkspace(w, 'Mine'), personal)
         expect(await nameOf(personal)).toBe('Mine')
+      })
+    })
+
+    describe('memberWorkspaces', () => {
+      it('lists the user’s workspaces with their role, personal first, then by name, and nobody else’s', async () => {
+        const me = await user()
+        const personal = await createPersonalWorkspace(t.db, me)
+        const beta = await createSharedWorkspace(t.db, { id: f.U.owner }, 'beta')
+        const alpha = await createSharedWorkspace(t.db, { id: f.U.owner }, 'Alpha')
+        await createSharedWorkspace(t.db, { id: f.U.owner }, 'Not mine')
+        await t.db
+          .insertInto('workspace_members')
+          .values([testMember(beta, me, 'viewer'), testMember(alpha, me, 'admin')])
+          .execute()
+        expect(await memberWorkspaces(t.db, me)).toEqual([
+          { id: personal, name: expect.any(String), type: 'personal', owner_id: me, role: 'owner' },
+          { id: alpha, name: 'Alpha', type: 'shared', owner_id: f.U.owner, role: 'admin' },
+          { id: beta, name: 'beta', type: 'shared', owner_id: f.U.owner, role: 'viewer' },
+        ])
+        expect(await memberWorkspaces(t.db, await user())).toEqual([])
+      })
+
+      it('workspaceNameOf reads the open workspace’s name', async () => {
+        const ws = await createSharedWorkspace(t.db, { id: f.U.owner }, 'Named')
+        expect(await workspaceNameOf(await openWorkspace(t.db, { id: f.U.owner }, ws))).toBe('Named')
       })
     })
   })

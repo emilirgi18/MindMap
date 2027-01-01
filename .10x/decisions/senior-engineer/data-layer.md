@@ -280,6 +280,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **The invite page** uses `invites.peek` and the `redeem` action.
 - **The doc route** resolves `note.edit` through the scope. Its GET returns the stored document to users with `note.view`.
 - **Delete** `currentUser.supabase.ts` and the policy wrappers.
+- **Done in DL-T23 (2027-01-01):** every page under `src/app` and the doc route. Changes from this plan:
+  - **Pages read through `services/pages.ts`** (`pageAccount`, `pageRead`, `sitePageRead`), as they can't import `getDb`. The account is read fresh (`currentAccount`), not from `requireUser`, and a missing profile goes to `/login`.
+  - **The invite page redeems when it renders, as today,** through `redeemInvite`, not an action.
+  - **The doc route asks `noteDocStoreFor`** (`services/noteDocs.ts`). `policy/notes.ts` is gone; `currentUser.supabase.ts` had already gone in DL-T16.
+  - **The component types moved to the stored values** (`Role`, `restricted`, `shared`), and `NoteView` takes `canEdit` and `canRestrict` from the page.
+  - Details are in `decisions/sde/data-layer.md`.
 
 ## E. Client
 **DL-T24 Client kit.**

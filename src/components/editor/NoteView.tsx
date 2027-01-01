@@ -45,9 +45,9 @@ interface NoteData {
   yjs_state: string | null
   yjs_version: number
   workspace_id: string
-  dm_only: boolean
+  restricted: boolean
   kanban_column_id?: string | null
-  timeline_position?: number | null
+  on_timeline?: boolean
 }
 
 interface UserProfile {
@@ -58,7 +58,10 @@ interface UserProfile {
 
 interface Props {
   note: NoteData
-  role: string
+  /** note.edit for this member on this note, decided on the server (can()). */
+  canEdit: boolean
+  /** note.restrict: owners and admins. */
+  canRestrict: boolean
   profile: UserProfile
   kanbanColumns?: KanbanColumnItem[]
 }
@@ -70,10 +73,9 @@ interface CollabState {
   saver: DocSaver
 }
 
-export default function NoteView({ note, role, profile, kanbanColumns = [] }: Props) {
+export default function NoteView({ note, canEdit, canRestrict, profile, kanbanColumns = [] }: Props) {
   const router = useRouter()
   const supabase = createClient()
-  const canEdit = role !== 'player' || !note.dm_only
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -183,7 +185,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   }, [note.id, loadAttempt])
 
   const [title, setTitle] = useState(note.title)
-  const [dmOnly, setDmOnly] = useState(note.dm_only)
+  const [restricted, setRestricted] = useState(note.restricted)
   // The linked graph lives in the shell's inspector: a column on the right, or a sheet on smaller screens.
   const inspector = useShellInspector()
   const showInInspector = inspector?.show
@@ -195,11 +197,9 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
     return () => showInInspector?.(null)
   }, [showInInspector, note.id, note.workspace_id])
 
-  const canToggleDm = role === 'owner' || role === 'dm'
-
-  async function handleDmToggle() {
-    const next = !dmOnly
-    setDmOnly(next)
+  async function handleRestrictedToggle() {
+    const next = !restricted
+    setRestricted(next)
     await setNoteRestricted(note.id, note.workspace_id, next)
   }
 
@@ -333,19 +333,19 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
             className="min-w-0 flex-1 basis-72 bg-transparent font-display text-h2 font-medium text-ink outline-none placeholder:text-muted disabled:cursor-default"
           />
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-            {canToggleDm ? (
+            {canRestrict ? (
               <span title={RESTRICTED_HELP}>
-                <Switch isSelected={dmOnly} onChange={handleDmToggle} aria-describedby={restrictedHelpId}>
+                <Switch isSelected={restricted} onChange={handleRestrictedToggle} aria-describedby={restrictedHelpId}>
                   Restricted
                 </Switch>
               </span>
-            ) : dmOnly ? (
+            ) : restricted ? (
               <span className="flex items-center gap-1.5 text-small text-muted" title={RESTRICTED_HELP} aria-describedby={restrictedHelpId}>
                 <RestrictedIcon />
                 Restricted
               </span>
             ) : null}
-            {(canToggleDm || dmOnly) && (
+            {(canRestrict || restricted) && (
               <span id={restrictedHelpId} className="sr-only">
                 {RESTRICTED_HELP}
               </span>
@@ -405,7 +405,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
                 workspaceId={note.workspace_id}
                 kanbanColumns={kanbanColumns}
                 initialKanbanColumnId={note.kanban_column_id ?? null}
-                initialOnTimeline={note.timeline_position != null}
+                initialOnTimeline={note.on_timeline ?? false}
               />
             </div>
           </div>

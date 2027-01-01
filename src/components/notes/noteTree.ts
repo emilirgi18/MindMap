@@ -39,7 +39,7 @@ export function buildNoteTree(folders: FolderItem[], notes: NoteListItem[]): Not
   const notesIn = (parentId: string | null): NoteTreeNode[] =>
     notes
       .filter((n) => folderOf(n) === parentId)
-      .map((n) => ({ kind: 'note', key: noteKey(n.id), id: n.id, name: n.title || 'Untitled', restricted: n.dm_only }))
+      .map((n) => ({ kind: 'note', key: noteKey(n.id), id: n.id, name: n.title || 'Untitled', restricted: n.restricted }))
   // never drawn twice, so a loop ends where it started
   const level = (parentId: string | null): NoteTreeNode[] => [
     ...folders.filter((f) => parentOf(f) === parentId && !seen.has(f.id)).map(folderNode),

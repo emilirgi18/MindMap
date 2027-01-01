@@ -1,7 +1,7 @@
 import 'server-only'
 import { parseId } from '@/lib/data/ids'
 import { DEFAULT_NOTE_TITLE, NOTE_TITLE_MAX, parseTitle } from '@/lib/data/names'
-import type { TreeNote } from '@/lib/data/types'
+import type { NoteContent, TreeNote } from '@/lib/data/types'
 import type { Database, Executor } from '@/server/db'
 import { fromDbBool, fromDbTime, newId, toDbBool, toDbTime } from '@/server/db/values'
 import { BadRequest, NotFound } from '@/server/errors'
@@ -72,6 +72,17 @@ export async function requireVisibleNote(
   const row = await query.executeTakeFirst()
   if (!row) throw new NotFound()
   return { id, restricted: fromDbBool(row.restricted) }
+}
+
+/** A visible note as its page opens it. NotFound when the member can't see it. */
+export async function get(w: WorkspaceReader | WorkspaceWriter, noteId: string): Promise<NoteContent> {
+  const { id } = await requireVisibleNote(w, noteId)
+  const row = await w.db
+    .selectFrom('notes')
+    .select(['id', 'title', 'body', 'restricted', 'yjs_state', 'yjs_version'])
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow()
+  return { ...row, restricted: fromDbBool(row.restricted), yjs_version: Number(row.yjs_version) }
 }
 
 /**

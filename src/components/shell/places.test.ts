@@ -11,7 +11,7 @@ describe('workspacePlaces', () => {
   })
 
   it('adds members to a shared workspace', () => {
-    const places = workspacePlaces('w2', 'campaign')
+    const places = workspacePlaces('w2', 'shared')
     expect(places.map((p) => p.id)).toEqual(['graph', 'board', 'timeline', 'members'])
     expect(places[3].href).toBe('/workspace/w2/members')
   })

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { canEditNote, loadNoteAccess } from '@/server/policy/notes'
+import { NotFound } from '@/server/errors'
+import { locateNote, requireVisibleNote } from '@/server/repos/notes'
 import { openWorkspace } from '@/server/repos/scope'
 import { seedLocal, seedTarget, type SeedSummary } from './seedLocal'
 import { testEngines, type TestDb } from './testing'
@@ -133,9 +134,17 @@ for (const engine of testEngines()) {
     })
 
     it('works with the rules: restricted for owner and admin, read-only for viewers', async () => {
+      // As the doc route decides (services/noteDocs.ts): the note's scope, then note.edit on a note the user can see.
       const edit = async (user: string, title: string) => {
-        const facts = await loadNoteAccess(t.db, id(user), await noteId(title))
-        return facts !== null && canEditNote(facts)
+        const note = await noteId(title)
+        try {
+          const r = await openWorkspace(t.db, { id: id(user) }, (await locateNote(t.db, note))!)
+          const { restricted } = await requireVisibleNote(r, note)
+          return r.can('note.edit', { restricted })
+        } catch (err) {
+          if (err instanceof NotFound) return false
+          throw err
+        }
       }
       expect(await edit('owner', 'Budget')).toBe(true)
       expect(await edit('admin', 'Budget')).toBe(true)

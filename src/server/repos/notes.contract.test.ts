@@ -74,6 +74,36 @@ for (const engine of testEngines()) {
       })
     })
 
+    describe('get', () => {
+      const get = async (user: string, noteId: string, workspaceId = f.W) => notes.get(await openWorkspace(t.db, { id: user }, workspaceId), noteId)
+
+      it('answers the note as its page opens it, restricted as a boolean, to every role that may see it', async () => {
+        const plain = fresh()
+        const locked = fresh()
+        await f.addNote({ id: plain, title: 'Stored', body: 'Hello' })
+        await f.addNote({ id: locked, title: 'Locked', restricted: true })
+        await t.db.updateTable('notes').set({ yjs_state: 'AQID', yjs_version: 3 }).where('id', '=', plain).execute()
+        for (const who of [f.U.owner, f.U.admin, f.U.editor, f.U.viewer]) {
+          expect(await get(who, plain)).toEqual({ id: plain, title: 'Stored', body: 'Hello', restricted: false, yjs_state: 'AQID', yjs_version: 3 })
+        }
+        expect(await get(f.U.admin, locked)).toMatchObject({ id: locked, restricted: true })
+        expect(await get(f.U.owner, plain.toUpperCase())).toMatchObject({ id: plain })
+      })
+
+      it('is NotFound for a restricted note to an editor or viewer, the trash, another workspace’s note and a bad id', async () => {
+        for (const [who, noteId] of [
+          [f.U.editor, id.secret],
+          [f.U.viewer, id.secret],
+          [f.U.owner, id.trashed],
+          [f.U.owner, id.other],
+          [f.U.owner, 'nope'],
+        ]) {
+          await expect(get(who, noteId)).rejects.toThrow(NotFound)
+        }
+        expect(await get(f.U.owner, id.other, f.OTHER)).toMatchObject({ id: id.other, title: 'Elsewhere' })
+      })
+    })
+
     describe('create', () => {
       it('creates an untitled note for a writer, and bumps the revision', async () => {
         const before = await revision()

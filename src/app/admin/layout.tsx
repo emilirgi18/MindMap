@@ -1,18 +1,13 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
 import { AdminShell } from '@/components/admin/AdminShell'
+import { currentAccount } from '@/server/auth/account'
+import { isSiteAdmin } from '@/server/repos/scope'
 
+// The site admin's pages. Anyone but ADMIN_USER_ID goes home, as before;
+// each page checks again through openSite, as pages render alongside this.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const adminId = process.env.ADMIN_USER_ID
-  if (!user || !adminId || user.id !== adminId) redirect('/')
+  const account = await currentAccount()
+  if (!account || !isSiteAdmin(account)) redirect('/')
 
-  const { data: profile } = await supabase.from('profiles').select('id, full_name, email').eq('id', user.id).single()
-
-  return (
-    <AdminShell profile={profile ?? { id: user.id, full_name: null, email: user.email ?? '' }}>{children}</AdminShell>
-  )
+  return <AdminShell profile={{ id: account.id, full_name: account.name, email: account.email }}>{children}</AdminShell>
 }

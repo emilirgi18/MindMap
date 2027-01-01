@@ -1,32 +1,19 @@
-import { createAdminClient } from '@/lib/supabase/admin'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { InvitesTable, type AdminInviteRow } from '@/components/admin/InvitesTable'
+import * as site from '@/server/repos/site'
+import { sitePageRead } from '@/server/services/pages'
 
 export const metadata = { title: 'Invites · Site admin · MindMap' }
 
-const LIMIT = 200
-
-type Raw = {
-  id: string
-  expires_at: string
-  used_at: string | null
-  workspaces: { name: string } | null
-  profiles: { full_name: string | null; email: string } | null
-}
-
 export default async function AdminInvitesPage() {
-  const { data } = await createAdminClient()
-    .from('invites')
-    .select('id, expires_at, used_at, workspaces!workspace_id(name), profiles!created_by(full_name, email)')
-    .order('created_at', { ascending: false })
-    .limit(LIMIT)
+  const invites = await sitePageRead((s) => site.invites(s))
 
   const now = Date.now()
-  const rows: AdminInviteRow[] = ((data ?? []) as unknown as Raw[]).map((i) => ({
+  const rows: AdminInviteRow[] = invites.map((i) => ({
     id: i.id,
-    workspace: i.workspaces?.name ?? 'A deleted workspace',
-    byName: i.profiles?.full_name ?? null,
-    byEmail: i.profiles?.email ?? '',
+    workspace: i.workspace_name ?? 'A deleted workspace',
+    byName: i.creator_name,
+    byEmail: i.creator_email ?? '',
     expires: i.expires_at,
     status: i.used_at ? 'used' : new Date(i.expires_at).getTime() > now ? 'open' : 'expired',
   }))
@@ -39,7 +26,7 @@ export default async function AdminInvitesPage() {
         description={[
           rows.length === 1 ? '1 invite link' : `${rows.length} invite links`,
           `${open} open`,
-          rows.length === LIMIT && `the latest ${LIMIT}`,
+          rows.length === site.SITE_INVITE_LIMIT && `the latest ${site.SITE_INVITE_LIMIT}`,
         ]
           .filter(Boolean)
           .join(' · ')}

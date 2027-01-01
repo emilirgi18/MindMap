@@ -1,66 +1,39 @@
-import { notFound } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
 import NoteView from '@/components/editor/NoteView'
-import type { KanbanColumnItem } from '@/lib/types'
+import * as board from '@/server/repos/board'
+import * as notes from '@/server/repos/notes'
+import { pageAccount, pageRead } from '@/server/services/pages'
 
+// A note the member may see, in this workspace and outside the trash: its
+// stored document, where it sits on the board and the timeline, and what
+// this member may do with it (can()). 404 for anything else, a note of
+// another workspace under this one's address among them.
 export default async function NotePage(props: { params: Promise<{ workspaceId: string; noteId: string }> }) {
-  const params = await props.params
-  const { workspaceId, noteId } = params
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) notFound()
-
-  const [{ data: note }, { data: role }, { data: profile }] = await Promise.all([
-    // Stable columns only — always succeeds even before the kanban migration
-    supabase
-      .from('notes')
-      .select('id, title, body, yjs_state, yjs_version, workspace_id, dm_only')
-      .eq('id', noteId)
-      .is('deleted_at', null)
-      .single(),
-    supabase.rpc('workspace_role', { p_workspace_id: workspaceId }),
-    supabase
-      .from('profiles')
-      .select('id, full_name, email')
-      .eq('id', user.id)
-      .single(),
-  ])
-
-  if (!note) notFound()
-
-  // New columns — only exist after the kanban migration; silently ignored if absent
-  const [boardRes, columnsRes] = await Promise.all([
-    supabase
-      .from('notes')
-      .select('kanban_column_id, timeline_position')
-      .eq('id', noteId)
-      .single(),
-    supabase
-      .from('kanban_columns')
-      .select('id, name, position, color')
-      .eq('workspace_id', workspaceId)
-      .order('position', { ascending: true }),
-  ])
-
-  const boardData = boardRes.data as { kanban_column_id: string | null; timeline_position: number | null } | null
-  const kanbanColumns: KanbanColumnItem[] = (columnsRes.data ?? []) as KanbanColumnItem[]
-
-  const fullNote = {
-    ...note,
-    kanban_column_id: boardData?.kanban_column_id ?? null,
-    timeline_position: boardData?.timeline_position ?? null,
-  }
+  const { workspaceId, noteId } = await props.params
+  const account = await pageAccount()
+  const { note, placement, workspace, canEdit, canRestrict } = await pageRead(workspaceId, async (r) => {
+    const [content, where] = await Promise.all([notes.get(r, noteId), board.forNote(r, noteId)])
+    return {
+      note: content,
+      placement: where,
+      workspace: r.workspaceId,
+      canEdit: r.can('note.edit', { restricted: content.restricted }),
+      canRestrict: r.can('note.restrict'),
+    }
+  })
 
   return (
     <NoteView
-      key={noteId}
-      note={fullNote}
-      role={(role as string | null) ?? 'player'}
-      profile={profile ?? { id: user.id, full_name: null, email: user.email ?? '' }}
-      kanbanColumns={kanbanColumns}
+      key={note.id}
+      note={{
+        ...note,
+        workspace_id: workspace,
+        kanban_column_id: placement.kanban_column_id,
+        on_timeline: placement.on_timeline,
+      }}
+      canEdit={canEdit}
+      canRestrict={canRestrict}
+      profile={{ id: account.id, full_name: account.name, email: account.email }}
+      kanbanColumns={[...placement.columns]}
     />
   )
 }

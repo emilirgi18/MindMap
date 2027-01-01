@@ -7,14 +7,11 @@ const note = (id: string, title = id, tags: string[] = []): NoteListItem => ({
   id,
   title,
   folder_id: null,
-  dm_only: false,
+  restricted: false,
   tags,
   updated_at: '2026-12-31T00:00:00Z',
-  kanban_column_id: null,
-  kanban_position: null,
-  timeline_position: null,
 })
-const workspace = (id: string, name: string, type: 'personal' | 'campaign' = 'campaign'): WorkspaceWithRole => ({
+const workspace = (id: string, name: string, type: 'personal' | 'shared' = 'shared'): WorkspaceWithRole => ({
   id,
   name,
   type,
@@ -58,7 +55,7 @@ describe('searchNotes', () => {
 describe('paletteGroups', () => {
   const data = {
     notes: [note('a', 'Reading list', ['books']), note('b', 'Weekly plan'), note('c', 'Board games')],
-    places: workspacePlaces('w1', 'campaign'),
+    places: workspacePlaces('w1', 'shared'),
     workspaces: [workspace('w0', 'My Notes', 'personal'), workspace('w1', 'Test fixtures'), workspace('w2', 'Book club')],
     currentWorkspaceId: 'w1',
   }

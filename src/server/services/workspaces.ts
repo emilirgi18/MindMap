@@ -2,13 +2,15 @@ import 'server-only'
 import type { Kysely } from 'kysely'
 import { parseId } from '@/lib/data/ids'
 import { PERSONAL_WORKSPACE_NAME, WORKSPACE_NAME_MAX, parseName } from '@/lib/data/names'
+import { parseRole, parseWorkspaceType } from '@/lib/data/roles'
+import type { MemberWorkspace } from '@/lib/data/types'
 import { requireUser, type CurrentUser } from '@/server/auth'
 import { getDb, type Database, type Executor } from '@/server/db'
 import { forUpdate } from '@/server/db/sql'
 import { fromDbBool, newId, toDbTime } from '@/server/db/values'
 import { BadRequest, Forbidden, NotFound } from '@/server/errors'
 import { expectOne } from '@/server/repos/shared'
-import { isSiteAdmin, openSite, writeWorkspace, type WorkspaceWriter } from '@/server/repos/scope'
+import { isSiteAdmin, openSite, writeWorkspace, type WorkspaceReader, type WorkspaceWriter } from '@/server/repos/scope'
 import { getStorage, removeWorkspaceFiles, type RemovedFiles, type StoragePort } from '@/server/storage'
 
 // Making, renaming and deleting workspaces (spec §8): what handle_new_user,
@@ -123,4 +125,37 @@ export async function deleteWorkspace(
 export async function deleteWorkspaceForCurrentUser(workspaceId: unknown): Promise<WorkspaceDeleted> {
   const user = await requireUser()
   return deleteWorkspace(getDb(), user, typeof workspaceId === 'string' ? workspaceId : '', getStorage())
+}
+
+/**
+ * The workspaces the user is a member of, with their role, for the workspace
+ * switcher: the personal one first, then by name. Rows with a role or type
+ * this code doesn't know are left out, as can() refuses them.
+ */
+export async function memberWorkspaces(db: Kysely<Database>, userId: string): Promise<MemberWorkspace[]> {
+  const rows = await db
+    .selectFrom('workspace_members as m')
+    .innerJoin('workspaces as w', 'w.id', 'm.workspace_id')
+    .select(['w.id', 'w.name', 'w.type', 'w.owner_id', 'm.role'])
+    .where('m.user_id', '=', userId)
+    .execute()
+  const known: MemberWorkspace[] = []
+  for (const r of rows) {
+    const type = parseWorkspaceType(r.type)
+    const role = parseRole(r.role)
+    if (type !== null && role !== null) known.push({ id: r.id, name: r.name, type, owner_id: r.owner_id, role })
+  }
+  return known.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'personal' ? -1 : 1))
+}
+
+/** memberWorkspaces for a page, which gets no database (staff file). */
+export async function memberWorkspacesOf(user: CurrentUser): Promise<MemberWorkspace[]> {
+  return memberWorkspaces(getDb(), user.id)
+}
+
+/** The workspace's name, for a page's heading. */
+export async function workspaceNameOf(r: WorkspaceReader): Promise<string> {
+  const row = await r.db.selectFrom('workspaces').select('name').where('id', '=', r.workspaceId).executeTakeFirst()
+  if (!row) throw new NotFound()
+  return row.name
 }

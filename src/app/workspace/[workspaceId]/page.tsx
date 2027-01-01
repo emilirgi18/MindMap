@@ -1,22 +1,14 @@
 import { redirect } from 'next/navigation'
 import { EmptyState } from '@emilirgi/ui'
 import { NewNoteButton } from '@/components/notes/NewNoteButton'
-import { createClient } from '@/lib/supabase/server'
+import * as notes from '@/server/repos/notes'
+import { pageRead } from '@/server/services/pages'
 
-// Redirect to the most-recently-updated note, or show an empty state.
-// The sidebar layout already verifies workspace membership.
+// Opens the most recently edited note the member may see, or shows an empty
+// state. The trash and restricted notes an editor can't see are passed over.
 export default async function WorkspacePage(props: { params: Promise<{ workspaceId: string }> }) {
-  const params = await props.params
-  const { workspaceId } = params
-  const supabase = await createClient()
-
-  const { data: note } = await supabase
-    .from('notes')
-    .select('id')
-    .eq('workspace_id', workspaceId)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .single()
+  const { workspaceId } = await props.params
+  const [note] = await pageRead(workspaceId, (r) => notes.listTree(r))
 
   if (note) redirect(`/workspace/${workspaceId}/note/${note.id}`)
 

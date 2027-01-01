@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getCurrentUser } from '@/server/auth'
-import { getDb } from '@/server/db'
-import { createKyselyDocStore } from '@/server/docs/docStore'
 import { MAX_REQUEST_CHARS, parseDocSaveRequest } from '@/server/docs/saveRequest'
 import { isLoadableYjsUpdate } from '@/server/docs/validateState'
 import { saveWithMerge } from '@/server/docs/saveWithMerge'
-import { logUnexpected } from '@/server/errors'
-import { canEditNote, canViewNote, loadNoteAccess } from '@/server/policy/notes'
+import { AppError, logUnexpected } from '@/server/errors'
+import { noteDocStoreFor } from '@/server/services/noteDocs'
 
 // The only writer of a note's collaborative document (ADR-003), and its
 // reader for viewers, who reload it when their copy has gaps (ADR-008).
@@ -32,13 +30,13 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ note
   if (!user) return reply({ error: 'Your session has ended. Sign in again.' }, 401)
 
   try {
-    const db = getDb()
-    const facts = await loadNoteAccess(db, user.id, noteId)
-    if (!facts || !canViewNote(facts)) return reply({ error: 'Note not found' }, 404)
-    const doc = await createKyselyDocStore(db).load(noteId)
+    const store = await noteDocStoreFor(user, noteId, 'note.view')
+    const doc = await store.load(noteId)
     if (!doc) return reply({ error: 'Note not found' }, 404)
     return reply({ state: doc.state, version: doc.version })
   } catch (error) {
+    // Not found or not allowed: the same 404, so the route says nothing about which notes exist.
+    if (error instanceof AppError) return reply({ error: 'Note not found' }, 404)
     logUnexpected('[data-layer]', error)
     return reply({ error: 'The note could not be loaded. It will try again.' }, 500)
   }
@@ -68,14 +66,11 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ noteI
   const { state, body, expectedVersion, seed, leaving } = parsed.value
 
   try {
-    const db = getDb()
     // The direct connection bypasses RLS, so this check is the guard.
-    const facts = await loadNoteAccess(db, user.id, noteId)
-    if (!facts || !canEditNote(facts)) return reply({ error: 'Note not found' }, 404)
+    const store = await noteDocStoreFor(user, noteId, 'note.edit')
     // Storing a state no client can load would lock everyone out of the note.
     if (!isLoadableYjsUpdate(state)) return reply({ error: 'state is not a document' }, 400)
 
-    const store = createKyselyDocStore(db)
     const result = seed
       ? await store.seed({ noteId, state, body })
       : await saveWithMerge(store, { noteId, expectedVersion, state, body, leaving })
@@ -87,6 +82,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ noteI
     if (result.reason === 'not-found') return reply({ error: 'Note not found' }, 404)
     return reply({ state: result.current.state, version: result.current.version }, 409)
   } catch (error) {
+    if (error instanceof AppError) return reply({ error: 'Note not found' }, 404)
     console.error('[doc route] save failed', { noteId, error })
     return reply({ error: 'The note could not be saved. It will try again.' }, 500)
   }

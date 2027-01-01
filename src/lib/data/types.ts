@@ -2,6 +2,8 @@
 // components import them without pulling in anything else. Field names are
 // the column names, as the components' types use today.
 
+import type { Role, WorkspaceType } from './roles'
+
 /** A note in the sidebar tree. `updated_at` is ISO text. */
 export interface TreeNote {
   readonly id: string
@@ -53,6 +55,32 @@ export interface Graph {
 export interface NoteTag {
   readonly note_id: string
   readonly name: string
+}
+
+/** The sidebar's tree: the folders, the latest notes the member may see, and those notes' tags. */
+export interface WorkspaceTree {
+  readonly folders: readonly TreeFolder[]
+  readonly notes: readonly TreeNote[]
+  readonly tags: readonly NoteTag[]
+}
+
+/** A workspace the user is a member of, with their role, for the workspace switcher. */
+export interface MemberWorkspace {
+  readonly id: string
+  readonly name: string
+  readonly type: WorkspaceType
+  readonly owner_id: string | null
+  readonly role: Role
+}
+
+/** A note as its page opens it: the stored document, and the text it was seeded from. */
+export interface NoteContent {
+  readonly id: string
+  readonly title: string
+  readonly body: string
+  readonly restricted: boolean
+  readonly yjs_state: string | null
+  readonly yjs_version: number
 }
 
 /** A board column. `position` orders the columns. */

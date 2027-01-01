@@ -17,12 +17,27 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { excerpt } from '@/lib/utils'
 import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
-import type { NoteListItem, KanbanColumnItem } from '@/lib/types'
+import type { KanbanColumnItem } from '@/lib/types'
 import { ColumnNameDialog, ConfirmDeleteColumnDialog } from './ColumnDialogs'
+
+/**
+ * A note on the board, as this view keeps it. The page sends `excerpt`; the
+ * browser's own reads send `body` until they move onto the board route (DL-T25).
+ */
+export interface BoardNote {
+  id: string
+  title: string
+  body?: string
+  excerpt?: string
+  restricted: boolean
+  tags: string[]
+  kanban_column_id: string | null
+  kanban_position: number | null
+}
 
 interface Props {
   initialColumns: KanbanColumnItem[]
-  initialNotes: NoteListItem[]
+  initialNotes: BoardNote[]
   workspaceId: string
 }
 
@@ -78,7 +93,17 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
       arr.push(t.name)
       tagsMap.set(t.note_id, arr)
     }
-    const fresh = data.map((n) => ({ ...n, tags: tagsMap.get(n.id) ?? [] }) as NoteListItem)
+    const fresh = data.map(
+      (n): BoardNote => ({
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        restricted: n.dm_only,
+        kanban_column_id: n.kanban_column_id,
+        kanban_position: n.kanban_position,
+        tags: tagsMap.get(n.id) ?? [],
+      }),
+    )
     whenIdle(() => setNotes(fresh))
   }, [workspaceId, whenIdle])
 
@@ -91,7 +116,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   // Realtime: postgres_changes + broadcast (cross-tab)
   useEffect(() => {
     const supabase = createClient()
-    const updateNotes = (update: (prev: NoteListItem[]) => NoteListItem[]) => whenIdle(() => setNotes(update))
+    const updateNotes = (update: (prev: BoardNote[]) => BoardNote[]) => whenIdle(() => setNotes(update))
 
     // Database changes on a channel of this view's own. Refresh broadcasts
     // use the workspace's shared channel (onWorkspaceRefresh above or below).
@@ -118,9 +143,9 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
 
           updateNotes((prev) => {
             const exists = prev.some((n) => n.id === row.id)
-            const patched: NoteListItem = exists
-              ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, dm_only: row.dm_only, updated_at: row.updated_at, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position }
-              : { id: row.id, title: row.title, body: row.body, dm_only: row.dm_only, updated_at: row.updated_at, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position, timeline_position: row.timeline_position, folder_id: null, tags: [] }
+            const patched: BoardNote = exists
+              ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, excerpt: undefined, restricted: row.dm_only, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position }
+              : { id: row.id, title: row.title, body: row.body, restricted: row.dm_only, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position, tags: [] }
             return exists ? prev.map((n) => n.id === row.id ? patched : n) : [...prev, patched]
           })
 
@@ -271,7 +296,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     })
   }
 
-  const openColumnDialog = (kind: 'rename' | 'delete', column: BoardColumn<NoteListItem>) => {
+  const openColumnDialog = (kind: 'rename' | 'delete', column: BoardColumn<BoardNote>) => {
     setDialogColumn({ id: column.id, name: column.name, cardCount: column.cards.length })
     setOpenDialog(kind)
   }
@@ -304,12 +329,12 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
             cardText={(note) => note.title || 'Untitled'}
             cardHref={(note) => `/workspace/${workspaceId}/note/${note.id}`}
             renderCard={(note) => {
-              const ex = excerpt(note.body)
+              const ex = note.excerpt ?? excerpt(note.body)
               return (
                 <>
                   <span className="flex items-start gap-1.5 text-small text-ink">
                     <span className="line-clamp-2 min-w-0 break-words">{note.title || 'Untitled'}</span>
-                    {note.dm_only && (
+                    {note.restricted && (
                       <span className="mt-0.5 shrink-0 text-muted">
                         <RestrictedIcon />
                         <span className="sr-only">, restricted</span>

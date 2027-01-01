@@ -1066,3 +1066,39 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - 1272 passed and 1 skipped (87 files); typecheck 0 errors; boundaries 280 files; `git diff --check` clean.
   - Build exit 0, with the eleven routes dynamic. The first build failed on the new test file's types, which typecheck then caught too; fixed.
 - **Deliberate breaks:** all 19 caught, across the read helper (a signed-out reader, a revision for anyone), each route (tags or folders dropped from the tree, a bare list, the wrong reader, `exclude` ignored, missing text taken as none, by-title matching part of a title, the workspace's id for a note's, an empty graph) and `board.forNote` (another workspace's column, the timeline inverted, the note unchecked, no columns), and `read` without its columns.
+
+## DL-T23 Pages and the document route on scopes: done (2027-01-01)
+- **`src/server/services/pages.ts`, new:** how a page reads, as pages get no database.
+  - `pageAccount()`: `currentAccount()`, read fresh; `/login` when signed out or the profile is gone, `/pending` until approved.
+  - `pageRead(ws, fn)`: `openWorkspace` as that account; `NotFound` and `Forbidden` become `notFound()`, anything else goes to the error page.
+  - `sitePageRead(fn)`: the same on `openSite`, so anyone but `ADMIN_USER_ID` gets a 404.
+- **The workspace layout** reads `memberWorkspacesOf` (`services/workspaces.ts`: the user's workspaces with their role, personal first, then by name) and `readTree` (`services/reads.ts`, which the tree route now shares). A non-member still goes home; `isSiteAdmin` and the sidebar cookie are as before.
+- **The workspace pages:**
+  - home opens the latest note the member may see (`notes.listTree`), so the trash and an editor's restricted notes are passed over, where it used to pick any note;
+  - the board, the timeline and the graph read `board.read`, `timeline.read`, and `links.graph` with `folders.list`;
+  - members reads `members.list`, and `invites.listPending` only with `invite.manage`, plus `workspaceNameOf`; a personal workspace is still a 404;
+  - the note page reads `notes.get` (new: the note's document fields, NotFound unless visible) and `board.forNote`, and works out `canEdit` and `canRestrict` with `can()`. A note of another workspace under this one's address is now a 404.
+- **The invite page** uses `currentAccount` (an unapproved user may use a link, ADR-002), then `peekInvite` and `redeemInvite` (page entry points for `peek` and `redeem`). The messages are as before.
+- **The admin layout** checks `isSiteAdmin` on the fresh account, and its three pages read `site.users`, `site.workspaces` and `site.invites` through `sitePageRead`, into the same rows as before.
+- **The doc route** asks `noteDocStoreFor(user, noteId, 'note.view' | 'note.edit')` (`services/noteDocs.ts`, new): `locateNote`, `openWorkspace`, `requireVisibleNote`, then `require`. A refusal is the same 404 as before. `policy/notes.ts` and its test are gone; the seed's contract test checks the same rule through the scope.
+- **Component types move to the stored values:**
+  - `lib/types.ts`: `WorkspaceRole` is `Role`, `WorkspaceWithRole` is `MemberWorkspace`, and `NoteListItem` is `{ id, title, restricted, folder_id, updated_at, tags }`;
+  - the board and timeline views export their own item types (`BoardNote`, `TimelineNote`), take `excerpt` from the page, and map `dm_only` to `restricted` in their Supabase reads until DL-T25;
+  - `NoteView` takes `canEdit` and `canRestrict` in place of the role, and `restricted` and `on_timeline` in place of `dm_only` and `timeline_position`;
+  - the tree, the palette and the places check `admin` and `shared` in place of `dm` and `campaign`. `MembersView` rows take a `Role`.
+- **Changes from the plan:**
+  - **Redeeming stays in the invite page's render, as today,** not an action: a link works in one visit, and the visitor has already chosen to open it.
+  - **`pageAccount` reads the account fresh,** in place of `requireUser`, as the session's `approved` can be five minutes old. A missing profile now goes to `/login`, where it went to `/pending` and on from there.
+  - **The signed-out invite redirect encodes the token** in `next`.
+- **Still on Supabase:** the note's panels, the wikilink extension, `NoteView`'s presence, the board, timeline and graph views' own reads, and `workspaceSync.ts`, until DL-T25 and DL-T26. `lib/supabase/server.ts` and `admin.ts` have no importers now; they go with `@supabase/ssr` in DL-T28.
+- **Tests:**
+  - `src/app/workspace/[workspaceId]/pages.test.ts`, in place of `layout.test.ts`: the layout and the six pages on SQLite with the real `redirect` and `notFound` and the views mocked (`services/testing/pages.ts` reads what a page rendered). Each page as every role, and the signed-out, the unapproved, a missing profile and a non-member; what an editor sees against an owner or admin; the members page's invites by role; the note page's rights, placement, the stored workspace id for an uppercase address, and its 404s.
+  - `src/app/admin/pages.test.ts`: the layout for `ADMIN_USER_ID` alone (none when it's empty), each page's 404, and the rows.
+  - `src/app/invite/[token]/page.test.ts`: sign-in and back, an unapproved user let in and approved, one person per link, expired, revoked, a personal workspace's and not a token.
+  - The doc route's PUT: an editor saves, the owner saves a restricted note; a viewer, an editor on a restricted note, the trash, a stranger and an unknown note all get the same 404 and save nothing.
+  - `notes.get` on every engine: the fields for every role, `restricted` as a boolean, an uppercase id, and NotFound for a restricted note to an editor or viewer, the trash, another workspace's note and a bad id. The note page alone missed an unchecked `notes.get`, as `board.forNote` checks the note too.
+  - `memberWorkspaces` and `workspaceNameOf` on every engine. An unknown role can't be stored on Postgres (its check constraint), so that filter is tested nowhere; it stays as a guard.
+- **Checks:**
+  - 1276 passed and 1 skipped (88 files); typecheck 0 errors; boundaries 284 files, with the db list empty, supabase 25 to 13 and copy 16 to 5; `git diff --check` clean.
+  - Build exit 0, every page and the doc route dynamic.
+- **Deliberate breaks:** all 35 caught, after two fixes: the graph's fixture gained a note with two incoming links (uncounted targets were missed, as a node is at least 1), and `notes.get` gained its contract test. Across the page helpers (approval skipped, no profile to `/pending`, NotFound to the error page, a site page for anyone), the services (the personal workspace last, everyone's workspaces, every role as owner, any workspace's name, the tree without tags), the layout (no membership check, the cookie inverted, never the site admin, tags dropped), each page (the oldest note, restricted unmarked, the excerpt as a body, uncounted targets, the limit always reached, a personal members page, invites for everyone, an admin as owner, restrict for editors, the address's workspace id), `notes.get` (unchecked, the raw flag), the doc route (view enough to save, visibility skipped, a refusal as 500), the invite page (`next` dropped, used not told, `peek` ignored) and the admin pages (anyone in, the wrong row as yours, used unseen, no owner email).

@@ -1,6 +1,26 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T22, 2027-01-01) → **To:** SDE, DL-T23 (the pages and the document route on scopes)
+**From:** SDE (`data-layer` DL-T23, 2027-01-01) → **To:** SDE, DL-T24 (the client data kit)
+
+- **DL-T23 done** (`decisions/sde/data-layer.md`):
+  - **Every page under `src/app` reads through `services/pages.ts`:** `pageAccount` (the account read fresh: `/login`, `/pending`), `pageRead` and `sitePageRead` (`NotFound` and `Forbidden` to `notFound()`).
+  - **The workspace layout** on `memberWorkspacesOf` and `readTree`; **the pages** on the repositories; **the note page** on `notes.get` (new) and `board.forNote`, passing `canEdit` and `canRestrict` to `NoteView`.
+  - **The invite page** on `peekInvite` and `redeemInvite`, still redeeming when it renders; **the admin layout and pages** on `sitePageRead` and the site repository.
+  - **The doc route** on `noteDocStoreFor` (`services/noteDocs.ts`). `policy/notes.ts` is gone and the db allowlist is empty.
+  - **Component types on the stored values:** `Role`, `restricted`, `shared`. The board and timeline views have their own item types and still read through Supabase, mapping `dm_only`, until DL-T25.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the note's panels, the wikilink extension, the views' own reads and `workspaceSync.ts`, until DL-T25 and DL-T26. `lib/supabase/server.ts` and `admin.ts` have no importers; they go in DL-T28.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23. That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages render in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T24 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `src/lib/data/revision.ts`, `fetchJson`, `useWorkspaceRevision` (one poller per workspace per tab, every 5 s while visible, backoff on errors, a `BroadcastChannel`) and `notifyWorkspaceChanged`, with jsdom tests on fake timers.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T23 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T22 (2027-01-01)
 
 - **DL-T22 done** (`decisions/sde/data-layer.md`):
   - **Eleven GET routes under `src/app/api/w/[workspaceId]/`:** `revision`, `tree`, `board`, `timeline`, `graph`, `tags`, `notes/search`, `notes/by-title`, and the note's `links`, `tags` and `board`.
@@ -10,13 +30,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** every page under `src/app` (the invite and admin pages among them), the doc route's access check, the note panels and the views, until DL-T23 to DL-T26.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T22. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T23 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): every page under `src/app` on `requireUser`, then `openWorkspace` or `openSite` (`NotFound` to `notFound()`, an unapproved user to `/pending`); the invite page on `invites.peek` and `redeem`; the doc route's `note.edit` and `note.view` through the scope; `layout.test.ts`. `currentUser.supabase.ts` and the policy wrappers go.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T22 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T21 (2027-01-01)
 

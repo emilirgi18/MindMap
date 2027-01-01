@@ -4,7 +4,7 @@ import { parseId } from '@/lib/data/ids'
 import { parseInviteRole } from '@/lib/data/roles'
 import type { InviteState } from '@/lib/data/types'
 import type { CurrentUser } from '@/server/auth'
-import type { Database } from '@/server/db'
+import { getDb, type Database } from '@/server/db'
 import { forUpdate, insertIgnore } from '@/server/db/sql'
 import { fromDbBool, toDbBool, toDbTime } from '@/server/db/values'
 import { NotFound } from '@/server/errors'
@@ -78,4 +78,14 @@ export async function redeem(db: Kysely<Database>, user: CurrentUser, token: str
     expectOne(await trx.updateTable('invites').set({ used_at: toDbTime(now) }).where('id', '=', invite.id).executeTakeFirst())
     return invite.workspace_id
   })
+}
+
+/** peek for the invite page, which gets no database (staff file). */
+export async function peekInvite(token: string): Promise<InviteState | null> {
+  return peek(getDb(), token)
+}
+
+/** redeem for the invite page, as this user. */
+export async function redeemInvite(user: CurrentUser, token: string): Promise<string> {
+  return redeem(getDb(), user, token)
 }

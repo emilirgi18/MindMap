@@ -80,7 +80,7 @@ export function NotesTree({
   // the drawer on a phone draws a second copy of the sidebar
   const headingId = useId()
   // Only owners and admins can see restricted notes at all, so only they see them marked.
-  const canSeeRestricted = currentRole === 'owner' || currentRole === 'dm'
+  const canSeeRestricted = currentRole === 'owner' || currentRole === 'admin'
 
   // Every folder starts open, as before, and so does each new one.
   const folderKeys = folders.map((f) => folderKey(f.id))
@@ -272,7 +272,7 @@ export function NotesTree({
 
   const noteRow = (note: NoteListItem) => {
     const name = note.title || 'Untitled'
-    const restricted = canSeeRestricted && note.dm_only
+    const restricted = canSeeRestricted && note.restricted
     return (
       <TreeItem
         key={note.id}

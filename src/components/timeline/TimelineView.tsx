@@ -7,10 +7,23 @@ import { reorderTimeline } from '@/lib/actions/timeline'
 import { createClient } from '@/lib/supabase/client'
 import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import { excerpt } from '@/lib/utils'
-import type { NoteListItem } from '@/lib/types'
+/**
+ * A note on the timeline, as this view keeps it. The page sends `excerpt`;
+ * the browser's own reads send `body` until they move onto the timeline
+ * route (DL-T25).
+ */
+export interface TimelineNote {
+  id: string
+  title: string
+  body?: string
+  excerpt?: string
+  restricted: boolean
+  tags: string[]
+  timeline_position: number | null
+}
 
 interface Props {
-  initialNotes: NoteListItem[]
+  initialNotes: TimelineNote[]
   workspaceId: string
 }
 
@@ -43,7 +56,18 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
       arr.push(t.name)
       tagsMap.set(t.note_id, arr)
     }
-    setNotes(data.map((n) => ({ ...n, tags: tagsMap.get(n.id) ?? [] }) as NoteListItem))
+    setNotes(
+      data.map(
+        (n): TimelineNote => ({
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          restricted: n.dm_only,
+          timeline_position: n.timeline_position,
+          tags: tagsMap.get(n.id) ?? [],
+        }),
+      ),
+    )
   }, [workspaceId])
 
   useEffect(() => {
@@ -81,9 +105,9 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
 
           setNotes((prev) => {
             const exists = prev.some((n) => n.id === row.id)
-            const patched: NoteListItem = exists
-              ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, dm_only: row.dm_only, updated_at: row.updated_at, timeline_position: row.timeline_position }
-              : { id: row.id, title: row.title, body: row.body, dm_only: row.dm_only, updated_at: row.updated_at, timeline_position: row.timeline_position, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position, folder_id: null, tags: [] }
+            const patched: TimelineNote = exists
+              ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, excerpt: undefined, restricted: row.dm_only, timeline_position: row.timeline_position }
+              : { id: row.id, title: row.title, body: row.body, restricted: row.dm_only, timeline_position: row.timeline_position, tags: [] }
             const next = exists ? prev.map((n) => n.id === row.id ? patched : n) : [...prev, patched]
             return next.sort((a, b) => (a.timeline_position ?? 0) - (b.timeline_position ?? 0))
           })
@@ -164,7 +188,7 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
           >
             {(note) => {
               const title = note.title || 'Untitled'
-              const ex = excerpt(note.body)
+              const ex = note.excerpt ?? excerpt(note.body)
               const more = note.tags.length - SHOWN_TAGS
               return (
                 <ListViewItem
@@ -179,7 +203,7 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
                   title={
                     <>
                       {title}
-                      {note.dm_only && (
+                      {note.restricted && (
                         <span className="ml-1.5 inline-flex align-[-2px] text-muted">
                           <RestrictedIcon />
                           <span className="sr-only">, restricted</span>

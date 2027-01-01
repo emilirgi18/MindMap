@@ -29,7 +29,7 @@ export function WorkspacePalette({
   const [query, setQuery] = useState('')
   const [, startTransition] = useTransition()
   // as in the tree: only owners and admins see restricted notes, so only they see them marked
-  const canSeeRestricted = currentRole === 'owner' || currentRole === 'dm'
+  const canSeeRestricted = currentRole === 'owner' || currentRole === 'admin'
   const type = workspaces.find((w) => w.id === currentWorkspaceId)?.type ?? 'personal'
 
   const item = (entry: PaletteEntry): CommandItem => {
@@ -38,7 +38,7 @@ export function WorkspacePalette({
         return {
           id: noteKey(entry.note.id),
           label: entry.note.title || 'Untitled',
-          icon: canSeeRestricted && entry.note.dm_only ? <RestrictedIcon /> : <NoteIcon />,
+          icon: canSeeRestricted && entry.note.restricted ? <RestrictedIcon /> : <NoteIcon />,
           href: `/workspace/${currentWorkspaceId}/note/${entry.note.id}`,
         }
       case 'place':

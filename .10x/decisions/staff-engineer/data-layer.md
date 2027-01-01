@@ -108,6 +108,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **The site admin's actions go through `siteAsCurrentUser`** (DL-T21, `services/writes.ts`): `openSite` as the signed-in user, so anyone else gets `NotFound` and nothing runs. They refresh their admin page only after the write has landed.
 - **Action arguments come in one order** (DL-T19): the thing changed, the workspace, then the new value.
 - **A write made while typing, or one a panel reloads itself, doesn't refresh the page** (DL-T19, `refresh: false`): `revalidatePath` in an action re-renders the page.
+- **Pages read through `services/pages.ts`** (DL-T23): `pageRead(ws, fn)` for a workspace's page and `sitePageRead(fn)` for the site admin's, both as the account read fresh. Signed out or no profile goes to `/login`, unapproved to `/pending`, and `NotFound` or `Forbidden` to `notFound()`, so a page never shows that a workspace or note exists. A layout doesn't guard its pages: they render alongside it, so each page reads through `pageRead` itself.
+- **A page works out what the member may do with `can()` and passes it to the view as flags** (DL-T23: `NoteView`'s `canEdit` and `canRestrict`). Views don't compare role names.
+- **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
 ## Migrations and scripts
 - **Kysely migrations:**

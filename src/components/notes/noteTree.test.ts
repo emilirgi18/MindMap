@@ -2,16 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { FolderItem, NoteListItem } from '@/lib/types'
 import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, type NoteTreeNode } from './noteTree'
 
-const note = (id: string, folder_id: string | null, title = id, tags: string[] = [], dm_only = false): NoteListItem => ({
+const note = (id: string, folder_id: string | null, title = id, tags: string[] = [], restricted = false): NoteListItem => ({
   id,
   title,
   folder_id,
-  dm_only,
+  restricted,
   tags,
   updated_at: '2026-12-31T00:00:00Z',
-  kanban_column_id: null,
-  kanban_position: null,
-  timeline_position: null,
 })
 const folder = (id: string, parent_id: string | null = null, name = id): FolderItem => ({ id, name, parent_id })
 
