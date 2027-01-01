@@ -29,7 +29,7 @@ import NoteLinksPanel from './NoteLinksPanel'
 import TagsPanel from './TagsPanel'
 import BoardPanel from './BoardPanel'
 import NoteGraphPanel from './NoteGraphPanel'
-import { setNoteDmOnly } from '@/lib/actions/notes'
+import { setNoteRestricted } from '@/lib/actions/notes'
 import { Button, Switch, toast } from '@emilirgi/ui'
 import { GraphIcon, RestrictedIcon } from '@/components/icons'
 import { RESTRICTED_HELP } from '@/lib/labels'
@@ -200,7 +200,7 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   async function handleDmToggle() {
     const next = !dmOnly
     setDmOnly(next)
-    await setNoteDmOnly(note.id, note.workspace_id, next)
+    await setNoteRestricted(note.id, note.workspace_id, next)
   }
 
   const titleTimer      = useRef<ReturnType<typeof setTimeout>>(undefined)

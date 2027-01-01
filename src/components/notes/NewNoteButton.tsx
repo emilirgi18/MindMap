@@ -14,7 +14,8 @@ export function NewNoteButton({ workspaceId }: { workspaceId: string }) {
       onPress={() =>
         startTransition(async () => {
           try {
-            await createNote(workspaceId)
+            const result = await createNote(workspaceId)
+            if (result?.error) toast({ title: 'The note could not be made', description: result.error, tone: 'danger' })
           } catch {
             toast({ title: 'The note could not be made', tone: 'danger' })
           }

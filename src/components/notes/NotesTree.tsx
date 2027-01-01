@@ -127,7 +127,11 @@ export function NotesTree({
   function newNote(folderId?: string) {
     // createNote goes to the new note itself
     startTransition(async () => {
-      await createNote(workspaceId, folderId)
+      const result = await createNote(workspaceId, folderId)
+      if (result?.error) {
+        toast({ title: 'The note could not be made', description: result.error, tone: 'danger' })
+        return
+      }
       broadcastRefresh(workspaceId)
     })
   }

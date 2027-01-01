@@ -103,6 +103,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Realtime tokens are signed only in `services/realtime.ts`** (DL-T18). The token lists the exact topics and Realtime's policies only compare against it, so `collab.receive` and `collab.send` are checked there and nowhere else. A token is never logged.
 - **The browser joins collab channels only through `createSupabaseTransport`** and the page's one token source (DL-T18). Never call `setAuth(token)` by hand on a supabase-js client: its own `accessToken` callback puts the anonymous key back after the join and on every heartbeat.
 - **A viewer sends nothing on a channel** (DL-T18): `canSend: false`, and `reloadOnGaps` with the doc route's GET for what it misses.
+- **Actions write through `actionWrite`** (DL-T19, `services/writes.ts`): one `writeWorkspace` transaction as the signed-in user, `{ data }` or `{ error }`, and the workspace's pages refreshed only after the write has landed. Check the type of anything a repository would take on TypeScript's word (`flagArg`, `optionalIdArg`, `tagChangesArg`); ids, titles, names and tags are parsed by the repositories.
+- **Action arguments come in one order** (DL-T19): the thing changed, the workspace, then the new value.
+- **A write made while typing, or one a panel reloads itself, doesn't refresh the page** (DL-T19, `refresh: false`): `revalidatePath` in an action re-renders the page.
 
 ## Migrations and scripts
 - **Kysely migrations:**

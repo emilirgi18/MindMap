@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T18, 2027-01-01) → **To:** SDE, DL-T19 (actions for notes, folders, tags and links)
+**From:** SDE (`data-layer` DL-T19, 2027-01-01) → **To:** SDE, DL-T20 (actions for the board, timeline and workspaces)
+
+- **DL-T19 done** (`decisions/sde/data-layer.md`):
+  - **`services/writes.ts`:** `actionWrite` (one `writeWorkspace` as the signed-in user, `{ data }` or `{ error }`, a refresh after a write that landed) and the argument checks `flagArg`, `optionalIdArg` and `tagChangesArg`.
+  - **`lib/actions/notes.ts`:** `createNote`, `createLinkedNote`, `renameNote`, `setNoteFolder`, `setNoteRestricted` and `deleteNote`.
+  - **`lib/actions/folders.ts`:** `createFolder`, `createSubfolder`, `renameFolder`, `setFolderParent` and `deleteFolder`.
+  - **`lib/actions/tags.ts`** (`changeNoteTags`) and **`lib/actions/links.ts`** (`addLink`, `removeLink`).
+  - **Callers:** the restricted switch, the new-note button, the tree and the palette. The panels, title and wikilinks still write through Supabase until DL-T26.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the workspace pages, admin, invites, members, the board's writes and the other actions, until DL-T20 to DL-T23.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T19. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T20 next** (`decisions/engineering-manager/data-layer.md`): the board, timeline and workspace actions on `actionWrite`, with `setNoteColumn` for the note's board panel; their tests replace `kanban.test.ts`. Map `BoardPanel`'s four writes and `lib/actions/kanban.ts` and `workspaces.ts` first.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T19 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T18 (2027-01-01)
 
 - **DL-T18 done** (`decisions/sde/data-layer.md`):
   - **`adapters/supabase/realtimeToken.supabase.ts`:** `signCollabToken` (HS256 with Node's `crypto`) and `readRealtimeConfig`.
@@ -14,13 +33,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the other actions, until DL-T19 to DL-T23. `NoteView` still uses the Supabase client for titles.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T18. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T19 next** (`decisions/senior-engineer/data-layer.md`, section D): actions for notes, folders, tags and links through `writeWorkspace` and `toActionResult`, including the new ones that replace browser writes (`renameNote`, `addTag`, `removeTag`, `addLink`, `removeLink`). Map the browser's `.insert`, `.update` and `.delete` calls in `src/components` first.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T18 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T17 (2027-01-01)
 

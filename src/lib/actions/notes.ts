@@ -1,122 +1,55 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import type { ActionResult } from '@/server/errors'
+import * as links from '@/server/repos/links'
+import * as notes from '@/server/repos/notes'
+import { actionWrite, flagArg, optionalIdArg } from '@/server/services/writes'
 
-export async function createNote(workspaceId: string, folderId?: string, dmOnly = false) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
+// Note writes (DL-T19), each one transaction as the signed-in user. The
+// repository checks the role: writers change notes, and only owners and
+// admins touch restricted ones or the restricted switch. Arguments come in
+// the order the thing changed, the workspace, then the new value.
 
-  const { data: note, error } = await supabase
-    .from('notes')
-    .insert({
-      workspace_id: workspaceId,
-      user_id: user.id,
-      title: 'Untitled',
-      body: '',
-      folder_id: folderId ?? null,
-      dm_only: dmOnly,
-    })
-    .select('id')
-    .single()
-
-  if (error) throw new Error(error.message)
-
-  revalidatePath(`/workspace/${workspaceId}`, 'layout')
-  redirect(`/workspace/${workspaceId}/note/${note.id}`)
+/** A new note, at the top or in a folder; then goes to it. `{ error }` when it can't be made. */
+export async function createNote(workspaceId: unknown, folderId?: unknown, restricted: unknown = false): Promise<{ error: string }> {
+  const result = await actionWrite(workspaceId, async (w) => ({
+    workspaceId: w.workspaceId,
+    id: await notes.create(w, { folderId: optionalIdArg(folderId), restricted: flagArg(restricted) }),
+  }))
+  if (result.error !== undefined) return { error: result.error }
+  redirect(`/workspace/${result.data.workspaceId}/note/${result.data.id}`)
 }
 
-export async function setNoteDmOnly(
-  noteId: string,
-  workspaceId: string,
-  dmOnly: boolean,
-): Promise<{ error?: string }> {
-  try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { error: 'Not authenticated' }
-
-    const { data: member } = await supabase
-      .from('workspace_members')
-      .select('role')
-      .eq('workspace_id', workspaceId)
-      .eq('user_id', user.id)
-      .single()
-    if (!member || !['owner', 'dm'].includes(member.role)) {
-      return { error: 'Only the DM can change this' }
-    }
-
-    const { error } = await supabase
-      .from('notes')
-      .update({ dm_only: dmOnly })
-      .eq('id', noteId)
-    if (error) return { error: error.message }
-
-    revalidatePath(`/workspace/${workspaceId}`, 'layout')
-    return {}
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Failed' }
-  }
+/**
+ * A note made from a wikilink: this title, and a link to it from the note
+ * being written (when there is one), both or neither. Answers its id.
+ */
+export async function createLinkedNote(sourceId: unknown, workspaceId: unknown, title: unknown): Promise<ActionResult<{ id: string }>> {
+  return actionWrite(workspaceId, async (w) => {
+    const source = optionalIdArg(sourceId)
+    const id = await notes.create(w, { title: title as string, folderId: null })
+    if (source !== null) await links.add(w, source, id)
+    return { id }
+  })
 }
 
-export async function deleteNote(noteId: string, workspaceId: string): Promise<{ error?: string }> {
-  try {
-    const supabase = await createClient()
-
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return { error: 'Not authenticated' }
-
-    const { data: member } = await supabase
-      .from('workspace_members')
-      .select('role')
-      .eq('workspace_id', workspaceId)
-      .eq('user_id', user.id)
-      .single()
-    if (!member) return { error: 'Not a workspace member' }
-
-    // Soft-deleting sets deleted_at, which makes the row fail the "deleted_at
-    // is null" select policy — Postgres enforces that same select policy on
-    // the implicit RETURNING of an UPDATE under RLS, so this must run via the
-    // service-role client (with membership/role already checked above).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const admin = createAdminClient() as any
-
-    const { data: note } = await admin
-      .from('notes')
-      .select('id, dm_only')
-      .eq('id', noteId)
-      .eq('workspace_id', workspaceId)
-      .single()
-    if (!note) return { error: 'Note not found' }
-    if (note.dm_only && member.role === 'player') return { error: 'Only the DM can delete DM-only notes' }
-
-    const { error: err } = await admin
-      .from('notes')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', noteId)
-    if (err) return { error: err.message }
-
-    revalidatePath(`/workspace/${workspaceId}`, 'layout')
-    return {}
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'Delete failed' }
-  }
+/** Renames a note. Made while typing, so it leaves the page as it is. */
+export async function renameNote(noteId: unknown, workspaceId: unknown, title: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => notes.rename(w, noteId as string, title as string), { refresh: false })
 }
 
-export async function setNoteFolder(noteId: string, workspaceId: string, folderId: string | null) {
-  const supabase = await createClient()
+/** Moves a note to the top (null) or into a folder. */
+export async function setNoteFolder(noteId: unknown, workspaceId: unknown, folderId: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => notes.move(w, noteId as string, optionalIdArg(folderId)))
+}
 
-  const { error } = await supabase
-    .from('notes')
-    .update({ folder_id: folderId })
-    .eq('id', noteId)
+/** Shows a note to owners and admins only, or to everyone again. */
+export async function setNoteRestricted(noteId: unknown, workspaceId: unknown, restricted: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => notes.setRestricted(w, noteId as string, flagArg(restricted)))
+}
 
-  if (error) throw new Error(error.message)
-
-  revalidatePath(`/workspace/${workspaceId}`, 'layout')
+/** Puts a note in the trash. */
+export async function deleteNote(noteId: unknown, workspaceId: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => notes.softDelete(w, noteId as string))
 }

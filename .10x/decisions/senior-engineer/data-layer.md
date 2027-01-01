@@ -248,6 +248,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - `vi.mock('@/server/auth')` to set the acting user.
   - `setDbForTests(sqliteDb)` comes from the harness.
   - The old supabase-mocking tests are deleted with the code they cover.
+- **Done in DL-T19 (2027-01-01):** the note, folder, tag and link actions. Changes from this plan:
+  - **Each action is `actionWrite(ws, (w) => notes.rename(w, id, title))`** (`services/writes.ts`): the repositories are functions that take the scope, and actions can't import `getDb`.
+  - **`changeNoteTags`** replaces `addTag` and `removeTag`, and **`createLinkedNote`** makes a wikilink's note and link in one transaction.
+  - **The title, tags and links don't refresh the page;** the rest keep today's `revalidatePath`.
+  - **The tests mock `getDb`;** there is no `setDbForTests`.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T22 GET routes.**
 - `src/app/api/w/[workspaceId]/<view>/route.ts`. Each one calls `toRouteResponse(async () => { const r = await openWorkspace(getDb(), await requireUser(), id); return r.board.load() })` with `Cache-Control: no-store`.

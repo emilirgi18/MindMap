@@ -941,3 +941,40 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **Deliberate breaks:** 62 of 63 caught, across the signer, the settings, `locateNote`, the service, both routes, the policy, the token source, the transport, the provider, the gap reload and `getDoc`.
   - The first run missed 9. Eight were gaps in the tests, now closed: `getDoc` had no test; the log test couldn't see a message (an `Error` is `{}` in JSON); nothing checked a closed note leaving the token, a dropped channel's messages, a gap made by a deletion alone, or `stop` unhooking its listener; and the route alone can't see `canViewNote` let the trash through, because the doc store hides deleted notes too.
   - The one left can't fail: ignoring `restricted` in the service's `can()` changes nothing, because `requireVisibleNote` already leaves restricted notes out for editors and viewers. The check stays as a backstop.
+
+## DL-T19 Actions for notes, folders, tags and links: done (2027-01-01)
+- **`src/server/services/writes.ts`,** how an action writes:
+  - `writeAsCurrentUser(workspaceId, fn)`: `requireUser`, then `writeWorkspace(getDb(), …)`. Actions can't import `getDb` (the boundary rule).
+  - `actionWrite(workspaceId, fn, { refresh })`: that, through `toActionResult`, then `revalidatePath('/workspace/<id>', 'layout')` once the write has landed, with the id as the scope parsed it (lower case). `refresh: false` is for writes made while typing, or that a panel reloads itself.
+  - **Argument checks** for what a repository would take on TypeScript's word: `flagArg` (true or false, else `BadRequest` "Expected yes or no."), `optionalIdArg` (null or undefined for none, a string, else `NotFound`) and `tagChangesArg` (`{ add?, remove? }` as lists, else `BadRequest`). The repositories already parse ids, titles, names and tags from any value.
+- **`src/lib/actions/notes.ts`,** on the data layer now:
+  - `createNote(ws, folderId?, restricted = false)` goes to the new note, or answers `{ error }` (it used to throw);
+  - `createLinkedNote(sourceId, ws, title)` makes a note with that title and the link to it from the source in one transaction, both or neither, and answers `{ id }`;
+  - `renameNote`, which doesn't refresh the page;
+  - `setNoteFolder`, `setNoteRestricted` (was `setNoteDmOnly`) and `deleteNote`.
+- **`src/lib/actions/folders.ts`:** `createFolder` and `createSubfolder` answer the new id; `renameFolder`, `setFolderParent` and `deleteFolder`.
+- **`src/lib/actions/tags.ts`:** `changeNoteTags(noteId, ws, { add, remove })` answers the note's tags, without a refresh.
+- **`src/lib/actions/links.ts`:** `addLink(sourceId, ws, targetId)` and `removeLink`, without a refresh.
+- **Argument order** stays today's: the thing changed, the workspace, then the new value. A swapped pair fails as NotFound, because every write checks its rows against the workspace.
+- **Callers:**
+  - `NoteView`'s restricted switch calls `setNoteRestricted`.
+  - The new-note button, the tree and the palette show `createNote`'s error.
+  - The tree's other calls needed no change: the results still carry `error`.
+  - The panels, the title and the wikilinks move onto the new actions in DL-T26; the board's writes are DL-T20.
+- **Changes from the plan:**
+  - **`changeNoteTags`, not `addTag` and `removeTag`:** the tags panel saves what it added and removed together, and the repository's `change` does both in one transaction and answers the tags.
+  - **`createLinkedNote`,** which the plan didn't list: the wikilink's "create" makes a note and a link, and one transaction keeps a refused link from leaving a note behind.
+  - **`notes.rename(w, …)`, not `w.notes.rename`:** the repositories are functions that take the scope (DL-T10).
+  - **The title, tags and links don't refresh the page:** `revalidatePath` in an action re-renders the page, which for the title would be every pause in typing. The editor refreshes on blur as today, and the panels reload themselves.
+  - **There is no `setDbForTests`:** the tests mock `getDb`, as the route tests do.
+  - **Deleting a folder is for writers now** (`folder.write`); today any member could.
+- **The boundary allowlist:** Supabase 32 → 30.
+- **Tests,** on SQLite with the fixture's four roles, the AuthPort stubbed and `revalidatePath` recorded:
+  - every action: what it writes, what it answers, whether it refreshes, and the refusals (viewers, restricted notes for editors, another workspace, bad ids and values, signed out), which change nothing and leave the revision;
+  - `createNote`'s redirect, read from Next's own `redirect` error, by the id in lower case;
+  - `createLinkedNote` making neither note nor link when the link is refused;
+  - the argument checks.
+- **Checks:**
+  - 1242 passed and 1 skipped (84 files); typecheck 0 errors; boundaries 266 files; `git diff --check` clean.
+  - Build exit 0.
+- **Deliberate breaks:** all 28 caught, across `actionWrite` (refreshing on a failure, by the raw id, not by layout, or never; no session check), the argument checks, and every action (the redirect, folders and parents ignored, the link left out, made the wrong way or in a second transaction, refreshes while typing, the restricted flag unchecked).

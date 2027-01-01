@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { CommandPalette, CommandPaletteTrigger, type CommandItem, type CommandSection } from '@emilirgi/ui'
+import { CommandPalette, CommandPaletteTrigger, toast, type CommandItem, type CommandSection } from '@emilirgi/ui'
 import { NewNoteIcon, NoteIcon, RestrictedIcon, WorkspaceIcon } from '@/components/icons'
 import { noteKey } from '@/components/notes/noteTree'
 import { createNote } from '@/lib/actions/notes'
@@ -58,7 +58,11 @@ export function WorkspacePalette({
           // createNote goes to the new note itself
           onAction: () =>
             startTransition(async () => {
-              await createNote(currentWorkspaceId)
+              const result = await createNote(currentWorkspaceId)
+              if (result?.error) {
+                toast({ title: 'The note could not be made', description: result.error, tone: 'danger' })
+                return
+              }
               broadcastRefresh(currentWorkspaceId)
             }),
         }
