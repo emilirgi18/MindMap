@@ -30,6 +30,10 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Positions** (board, timeline) are numbered by the server from ids in order: 0, 1000, 2000 (`POSITION_STEP`). A request never sends a position. Ordered lists go through `parseOrder` (`repos/shared.ts`) (DL-T12).
 - **Every note write sets `notes.updated_at`,** board and timeline moves included, as the old trigger did (DL-T12).
 - **Writes that depend on a note** first check the action on an unrestricted note, which refuses viewers before anything is read. They then load the note and check again with its real `restricted` (DL-T11).
+- **Lock order** (DL-T14): a write locks the workspace's row before any row in it. `writeWorkspace` does it by bumping the revision; a service that can't use it takes the row with `forUpdate` first (`redeem`, the site admin's `deleteWorkspace`). So two writes to one workspace wait for each other instead of deadlocking.
+- **Services** (`src/server/services/`) take `db` and the `CurrentUser`, or a user id for the server-only ones, and open their own transaction. A thin wrapper around `writeWorkspace` and a repository isn't a service (DL-T14).
+- **Storage after the commit** (DL-T14): a delete removes files through the StoragePort only once its transaction has committed, with `removeWorkspaceFiles`, which logs a failure and never throws. A rollback then keeps the files, and a storage failure doesn't bring the rows back.
+- **Time checks** bind `now`, taken as a parameter that defaults to `new Date()` so tests can fix it, never the database's `now()` (DL-T13, DL-T14).
 - **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
   - The `mysql2` pool sets the `FOUND_ROWS` client flag.
   - A contract test updates a row to its own values and expects 1 on all three engines.

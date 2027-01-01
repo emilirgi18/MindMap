@@ -1,20 +1,27 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T13, 2027-01-01) → **To:** SDE, DL-T14 (services)
+**From:** SDE (`data-layer` DL-T14, 2027-01-01) → **To:** SDE, DL-T15 (Better Auth instance and AuthPort)
+
+- **DL-T14 done** (`decisions/sde/data-layer.md`):
+  - **`services/workspaces.ts`:** `createPersonalWorkspace`, `createSharedWorkspace` and `deleteWorkspace`.
+  - **`services/invites.ts`:** `peek` and `redeem`.
+  - **`services/account.ts`:** `deleteAccount`.
+  - **`storage/index.ts`:** the StoragePort with `removePrefix` only, plus `removeWorkspaceFiles`. DL-T17 adds the rest and the Supabase adapter.
+  - **No wrappers** for the note and folder deletes or for approval: the actions use the repositories.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T14. That needs the next push [go-ahead]. Only those engines can prove DL-T14's race tests.
+- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10).
+- **DL-T15 next** (`decisions/senior-engineer/data-layer.md`): `betterAuth.ts`, `/api/auth/[...all]`, `getCurrentUser` and `requireUser`.
+  - **The sign-up hook** calls `createPersonalWorkspace(getDb(), id)`, which opens its own transaction. If Better Auth runs `user.create.after` inside its own transaction, then on SQLite and PGlite, which have one connection, that call waits forever (DL-T9). Check this in the SQLite test. If it does wait, rely on the home page's healing, which calls the same function.
+  - **`createPersonalWorkspace`** finds the workspace if it's there, so calling it on every home page load is safe. It's one locked read, plus an insert only the first time.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T14 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T13 (2027-01-01)
 
 - **DL-T13 done** (`decisions/sde/data-layer.md`):
   - **`repos/members.ts`:** `list`, `changeRole`, `remove` and `leave`.
   - **`repos/invites.ts`:** `listPending`, `create(role)` and `revoke`.
   - **`repos/site.ts`:** `users`, `setApproved`, `workspaces`, `invites` and `revokeInvite`.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T13. That needs the next push [go-ahead].
-- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10).
-- **DL-T14 next** (`decisions/senior-engineer/data-layer.md`): the services.
-  - **Creating workspaces:** `createPersonalWorkspace` and `createSharedWorkspace`.
-  - **Invites:** `invites.peek`, and `redeem` in one transaction. The invite is locked by token (`forUpdate`) where it's unused and unexpired, against a bound time. Then the workspace must be shared, the user is approved, the membership is added with `insertIgnore` and `invite.role`, and `used_at` is set.
-  - **Deletes:** `deleteNote` and `deleteFolder`, which can wrap the repositories. `deleteWorkspace` deletes the row, relies on cascades, and removes the images after the commit. `deleteAccount` deletes the personal workspace, then the profile.
-  - **`setUserApproved`** can call `site.setApproved`.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T13 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T12 (2027-01-01)
 

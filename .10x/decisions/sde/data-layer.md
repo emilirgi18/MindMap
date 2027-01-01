@@ -673,3 +673,60 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **DL-T14:** `redeem` locks the invite with `forUpdate`, then approves the user, then `insertIgnore`s the membership with `invite.role`, then sets `used_at`. `deleteWorkspace` is the site admin's or the owner's (`workspace.delete`), then removes the images.
   - **Wiring:** the members page's role menu now offers admin, editor and viewer, and the invite form a role.
+
+## DL-T14 Services: done (2027-01-01)
+- **`src/server/services/workspaces.ts`:**
+  - **`createPersonalWorkspace(db, userId)`:** "My Notes" (`PERSONAL_WORKSPACE_NAME`), type `personal`, with the owner's membership, as `handle_new_user` made it.
+    - It finds the workspace on later calls instead of making another, so the sign-up hook and the home page's healing can both call it.
+    - It locks the profile row first, so two calls at once make one workspace.
+    - `NotFound` when there's no profile. Approval isn't needed, as today: everyone gets a personal workspace at sign-up.
+  - **`createSharedWorkspace(db, user, name)`:**
+    - The name is parsed with `parseName` against `WORKSPACE_NAME_MAX` (80, the dialog's limit), else `BadRequest`.
+    - The user must be approved (`Forbidden` otherwise), as `create_campaign_workspace` checked.
+  - **`deleteWorkspace(db, user, workspaceId, storage, adminUserId?)`:**
+    - The site admin (through `openSite`) may delete a shared workspace. They lock the row with `forUpdate`, then `workspace.delete` is checked with its type.
+    - Anyone else goes through `writeWorkspace`: `workspace.delete` means its owner, and only a shared one. A non-member gets `NotFound`, any other member `Forbidden`.
+    - The delete names `type = 'shared'`, so a personal workspace is never deleted, whoever asks.
+    - Everything in the workspace goes by cascade: members, folders, the board, notes with their links and tags, and invites. The tests count each table.
+    - After the commit it removes `<id>/images` through the StoragePort. A storage failure is logged and reported in `images.error`, and the workspace stays deleted, as today.
+- **`src/server/services/invites.ts`:**
+  - **`peek(db, token, now?)`:** `'open'`, `'used'` or `'expired'`, or null when the token isn't a link to a shared workspace. Used is reported before expired, as the invite page checks today. An invite expiring at exactly `now` has expired, the same as `redeem` sees it.
+  - **`redeem(db, user, token, now?)`:** one transaction.
+    1. It finds the invite, then locks its workspace's row, then the invite (`used_at` null and `expires_at > now`).
+    2. The workspace must be shared.
+    3. The user is approved, if they weren't already.
+    4. The membership is added with the invite's role by `insertIgnore`, so an existing member keeps their role, as today.
+    5. `used_at` is set, for a member too, as today.
+    - It returns the workspace id. Anything unusable is `NotFound`, and the page peeks to say why.
+- **`src/server/services/account.ts`:** **`deleteAccount(db, userId, storage)`** deletes the personal workspace, then the profile, in one transaction.
+  - The foreign keys do the rest. Memberships, sessions, sign-in accounts and the invites they made go. Shared workspaces they own stay, with no owner, and notes they wrote stay, with no author.
+  - After the commit it removes the personal workspace's images.
+  - No screen calls it.
+- **`src/server/storage/index.ts`** starts the StoragePort.
+  - It holds only `removePrefix`, plus `workspaceImagePrefix(id)` and `removeWorkspaceFiles(storage, id)`, which runs after a commit, logs a failure and never throws. A thrown error is reported by its name only.
+  - DL-T17 adds the upload and read URLs and the Supabase adapter. `removeWorkspaceImages` moves into that adapter.
+- **`repos/scope.ts`** exports `isSiteAdmin(user, adminUserId?)`, and `openSite` uses it.
+- **`names.ts`** gains `WORKSPACE_NAME_MAX` (80) and `PERSONAL_WORKSPACE_NAME`. **`types.ts`** gains `InviteState`.
+- **Deviations from the plan:**
+  - **No `deleteNote`, `deleteFolder` or `setUserApproved` service.** The actions will run `writeWorkspace` with `notes.softDelete` or `folders.softDelete`, and `openSite` with `site.setApproved`. DL-T10 and DL-T13 built and tested those, and a wrapper would add nothing. They were services in the plan only because today's code needs the service role.
+  - **`redeem` locks the workspace row before the invite.** The plan locked the invite by token. Every other write locks the workspace row first (`writeWorkspace` bumps it, `deleteWorkspace` locks it), so taking the locks in the same order means a redemption can't deadlock with a delete or a revoke on Postgres or MySQL.
+  - **One `deleteWorkspace` for the owner and the site admin,** chosen by `isSiteAdmin`.
+  - **The workspace name limit (80)** is new on the server: today's RPC took any length. It isn't checked against live names [go-ahead for a read-only count]. A longer name already there still shows, but it couldn't be saved again.
+- **Tests** (`src/server/services/*.contract.test.ts`, with `fakeStorage()` from `src/server/storage/testing.ts`):
+  - **`workspaces`:** 13 per engine.
+    - It checks two personal workspace calls at once make one.
+    - It checks the images are removed after the row has gone, with the storage call looking for the row.
+    - It covers a failing and a throwing storage.
+    - Without `ADMIN_USER_ID` the site admin is anyone else.
+  - **`invites`:** 8 per engine, including two people racing for one link, where exactly one gets in.
+  - **`account`:** 4 per engine.
+  - **Only Postgres and MySQL can prove the race tests** (two calls at once making one personal workspace; one person winning a link). SQLite and PGlite run one transaction at a time, so the tests pass there whether or not the locks are taken.
+  - **Thirty-two deliberate breaks; 29 failed the tests.** The three misses give the same answer either way:
+    - dropping `type = 'shared'` from the workspace delete, a second check behind `workspace.delete`, which refuses personal workspaces on both paths first;
+    - dropping the profile check in `redeem`, where the approval's counted update still answers `NotFound`;
+    - dropping the profile check in `deleteAccount`, where the profile's counted delete still answers `NotFound`. The locked read stays for the lock.
+  - **Totals:** 1097 passed and 1 skipped (1098) in 57 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (222 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 to DL-T14), on the next push [go-ahead].
+- **For later tasks:**
+  - **DL-T15:** the sign-up hook calls `createPersonalWorkspace`. Check whether Better Auth runs `user.create.after` inside its own transaction: on SQLite and PGlite that would make the call wait forever, and the home page's healing would have to do it.
+  - **Wiring:** the invite page calls `peek`, then `redeem`, then redirects to the workspace. The admin page and the owner's settings call `deleteWorkspace` with the StoragePort from DL-T17.

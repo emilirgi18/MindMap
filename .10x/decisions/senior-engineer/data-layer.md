@@ -163,6 +163,10 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   5. Set `used_at`.
 - **`deleteWorkspace`** deletes the row and relies on cascades. SQLite needs the pragma from T3. After the commit, it calls `StoragePort.removePrefix(id + '/images')`.
 - **`deleteAccount`:** the personal workspace, then the profile. Memberships and ownership follow the baseline's foreign-key actions.
+- **Done in DL-T14 (2027-01-01):** `services/workspaces.ts`, `services/invites.ts`, `services/account.ts` and `src/server/storage/index.ts` (`removePrefix` only). Changes from this plan:
+  - **`redeem` locks the workspace row, then the invite,** the order every write takes.
+  - **No `deleteNote`, `deleteFolder` or `setUserApproved` service:** the repositories inside `writeWorkspace` and `openSite` already do it.
+  - Details are in `decisions/sde/data-layer.md`.
 
 ## C. Sign-in, storage and Realtime
 **DL-T15 Better Auth.**

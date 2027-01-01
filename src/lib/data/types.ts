@@ -137,3 +137,6 @@ export interface SiteInvite {
   readonly creator_name: string | null
   readonly creator_email: string | null
 }
+
+/** What an invite link can do now, for the invite page: let someone in, or say why not. */
+export type InviteState = 'open' | 'used' | 'expired'

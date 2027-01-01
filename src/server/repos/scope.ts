@@ -99,10 +99,15 @@ export async function writeWorkspace<T>(
   })
 }
 
+/** True when the user is ADMIN_USER_ID. Nobody is when it is unset. */
+export function isSiteAdmin(user: CurrentUser, adminUserId = process.env.ADMIN_USER_ID): boolean {
+  const admin = adminUserId?.trim()
+  return !!admin && user.id === admin
+}
+
 /** Opens the site admin's pages. NotFound unless the user is ADMIN_USER_ID; nobody when it is unset. */
 export async function openSite(db: Kysely<Database>, user: CurrentUser, adminUserId = process.env.ADMIN_USER_ID): Promise<SiteScope> {
-  const admin = adminUserId?.trim()
-  if (!admin || user.id !== admin) throw new NotFound()
+  if (!isSiteAdmin(user, adminUserId)) throw new NotFound()
   const actor: SiteActor = { userId: user.id, site: true }
   return { db, actor, ...checksFor(actor) }
 }
