@@ -79,6 +79,13 @@ export interface Board {
   readonly cards: readonly BoardCard[]
 }
 
+/** Where a note shows besides its own page, for its board panel: the board's columns, the note's column, and whether it is on the timeline. */
+export interface NotePlacement {
+  readonly columns: readonly BoardColumn[]
+  readonly kanban_column_id: string | null
+  readonly on_timeline: boolean
+}
+
 /** A note on the timeline, in order. */
 export interface TimelineItem {
   readonly id: string

@@ -268,6 +268,10 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 **DL-T22 GET routes.**
 - `src/app/api/w/[workspaceId]/<view>/route.ts`. Each one calls `toRouteResponse(async () => { const r = await openWorkspace(getDb(), await requireUser(), id); return r.board.load() })` with `Cache-Control: no-store`.
 - `revision` uses `readRevision`, a single query.
+- **Done in DL-T22 (2027-01-01):** eleven routes. Changes from this plan:
+  - **Each is `toRouteResponse(() => readAsCurrentUser(ws, (r) => board.read(r)))`** (`services/reads.ts`): routes can't import `getDb`.
+  - **`notes/by-title`** is new, for wikilinks, and **`board.forNote`** is new, for the note's board panel (its column and whether it is on the timeline).
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T23 Pages.**
 - **Replace the Supabase server client in every page:**

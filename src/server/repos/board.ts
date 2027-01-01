@@ -1,7 +1,7 @@
 import 'server-only'
 import { parseId } from '@/lib/data/ids'
 import { COLUMN_NAME_MAX, parseName } from '@/lib/data/names'
-import type { Board, BoardCard } from '@/lib/data/types'
+import type { Board, BoardCard, BoardColumn, NotePlacement } from '@/lib/data/types'
 import { excerpt } from '@/lib/utils'
 import { fromDbBool, newId, toDbBool, toDbTime } from '@/server/db/values'
 import { BadRequest, NotFound } from '@/server/errors'
@@ -20,10 +20,9 @@ export const POSITION_STEP = 1000
 
 type Reader = WorkspaceReader | WorkspaceWriter
 
-/** The columns in order, and the visible notes on them with their tags. */
-export async function read(w: Reader): Promise<Board> {
-  const hidden = !seesRestricted(w)
-  const columns = await w.db
+/** The workspace's columns in order. */
+async function columnsOf(w: Reader): Promise<BoardColumn[]> {
+  const rows = await w.db
     .selectFrom('kanban_columns')
     .select(['id', 'name', 'position', 'color'])
     .where('workspace_id', '=', w.workspaceId)
@@ -31,6 +30,13 @@ export async function read(w: Reader): Promise<Board> {
     .orderBy('created_at')
     .orderBy('id')
     .execute()
+  return rows.map((c) => ({ id: c.id, name: c.name, position: Number(c.position), color: c.color }))
+}
+
+/** The columns in order, and the visible notes on them with their tags. */
+export async function read(w: Reader): Promise<Board> {
+  const hidden = !seesRestricted(w)
+  const columns = columnsOf(w)
 
   // A card's column must be one of this workspace's.
   let cards = w.db
@@ -50,12 +56,12 @@ export async function read(w: Reader): Promise<Board> {
     .where('n.kanban_column_id', 'is not', null)
   if (hidden) tags = tags.where('n.restricted', '=', toDbBool(false))
 
-  const [cardRows, tagRows] = await Promise.all([cards.execute(), tags.orderBy('g.name').execute()])
+  const [columnList, cardRows, tagRows] = await Promise.all([columns, cards.execute(), tags.orderBy('g.name').execute()])
   const tagsOf = new Map<string, string[]>()
   for (const t of tagRows) tagsOf.set(t.note_id, [...(tagsOf.get(t.note_id) ?? []), t.name])
   const position = (p: number | null) => (p === null ? 0 : Number(p))
   return {
-    columns: columns.map((c) => ({ id: c.id, name: c.name, position: Number(c.position), color: c.color })),
+    columns: columnList,
     // Sorted here, not in SQL: engines put NULL positions (older rows) first or
     // last. As the board does today, a NULL counts as 0.
     cards: [...cardRows]
@@ -72,6 +78,26 @@ export async function read(w: Reader): Promise<Board> {
         }),
       ),
   }
+}
+
+/**
+ * Where a visible note shows besides its own page (its board panel): the
+ * columns in order, its column, and whether it is on the timeline. A column
+ * of another workspace counts as none, as on the board. NotFound when the
+ * note isn't visible.
+ */
+export async function forNote(w: Reader, noteId: string): Promise<NotePlacement> {
+  const { id } = await requireVisibleNote(w, noteId)
+  const [columns, row] = await Promise.all([
+    columnsOf(w),
+    w.db
+      .selectFrom('notes as n')
+      .leftJoin('kanban_columns as c', (join) => join.onRef('c.id', '=', 'n.kanban_column_id').on('c.workspace_id', '=', w.workspaceId))
+      .select(['c.id as column_id', 'n.timeline_position'])
+      .where('n.id', '=', id)
+      .executeTakeFirstOrThrow(),
+  ])
+  return { columns, kanban_column_id: row.column_id, on_timeline: row.timeline_position !== null }
 }
 
 /** The column's id, parsed, when it is one of this workspace's. NotFound otherwise. */

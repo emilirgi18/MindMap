@@ -78,6 +78,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - Each one returns `{ error?: string }`, plus data where needed.
   - Keep `revalidatePath` where the acting tab shows server-rendered data, as today.
 - **GET routes** answer JSON with `Cache-Control: no-store` and `{ error }` on failure. They never accept writes. Paths are `/api/w/[workspaceId]/<view>`.
+  - Each reads through `readAsCurrentUser` (DL-T22, `services/reads.ts`), one line per route, and a list comes wrapped in an object (`{ items }`, `{ names }`, `{ notes }`), never bare, so a route can add a field later.
 - **Client data access** lives in `src/lib/data/`: `fetchJson`, `useWorkspaceRevision` and `notifyWorkspaceChanged`. Components never build fetch calls by hand, and never import supabase-js.
 
 ## Better Auth

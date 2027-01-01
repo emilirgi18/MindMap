@@ -87,6 +87,32 @@ for (const engine of testEngines()) {
       })
     })
 
+    describe('forNote', () => {
+      const placement = async (user: string, noteId: string) => board.forNote(await openWorkspace(t.db, { id: user }, f.W), noteId)
+      const columns = () => [
+        { id: id.todo, name: 'To do', position: 0, color: null },
+        { id: id.done, name: 'Done', position: 1000, color: null },
+      ]
+
+      it('has the board’s columns, the note’s column and whether it is on the timeline', async () => {
+        expect(await placement(f.U.editor, id.a)).toEqual({ columns: columns(), kanban_column_id: id.todo, on_timeline: false })
+        expect(await placement(f.U.viewer, id.off)).toEqual({ columns: columns(), kanban_column_id: null, on_timeline: false })
+        const both = fresh('both')
+        await f.addNote({ id: both, columnId: id.done, kanbanPosition: 0, timelinePosition: 0 })
+        expect(await placement(f.U.editor, both)).toEqual({ columns: columns(), kanban_column_id: id.done, on_timeline: true })
+        expect(await placement(f.U.owner, id.secret)).toMatchObject({ kanban_column_id: id.todo })
+      })
+
+      it('counts another workspace’s column as none, as the board does', async () => {
+        expect(await placement(f.U.editor, id.stray)).toEqual({ columns: columns(), kanban_column_id: null, on_timeline: false })
+      })
+
+      it('is NotFound for a note the member can’t see', async () => {
+        await expect(placement(f.U.editor, id.secret)).rejects.toBeInstanceOf(NotFound)
+        for (const noteId of [id.trashed, id.other, 'not-an-id']) await expect(placement(f.U.owner, noteId)).rejects.toBeInstanceOf(NotFound)
+      })
+    })
+
     describe('columns', () => {
       it('creates a column after the last one, with the name trimmed', async () => {
         const columnId = await f.write(f.U.editor, (w) => board.createColumn(w, '  Doing  '))

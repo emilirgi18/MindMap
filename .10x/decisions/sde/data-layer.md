@@ -1043,3 +1043,26 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - 1244 passed and 1 skipped (86 files); typecheck 0 errors; boundaries 268 files; `git diff --check` clean.
   - Build exit 0.
 - **Deliberate breaks:** all 20 caught, across the member form (a removal made a role change, no message, a fixed role, an unknown intent that removes, no refresh), the invite actions (the role ignored or fixed, refreshes left out), the admin actions (a refresh after a failure, an unchecked flag, the wrong page), `siteAsCurrentUser` letting anyone in, the delete on another store or as the site admin for everyone, and the store adapter (one page only, folders removed, files left unreported, nothing removed).
+
+## DL-T22 GET routes: done (2027-01-01)
+- **Eleven routes under `src/app/api/w/[workspaceId]/`,** each `toRouteResponse(() => readAsCurrentUser(ws, (r) => …))`: JSON with `no-store`, 401 signed out, 404 for a waiting member, a non-member, a bad id or a note the member can't see, 400 for a bad query. Lists come wrapped in an object.
+  - `revision` → `{ revision }` (`readRevision`, one query), what each tab will poll.
+  - `tree` → `{ folders, notes, tags }`: the sidebar and the palette, as the workspace layout reads them today (the latest `TREE_NOTE_LIMIT` notes and their tags).
+  - `board` → `{ columns, cards }`, `timeline` → `{ items }`, `graph` → `{ nodes, links }` (the graph view and a note's graph panel), `tags` → `{ names }` (the tag field's suggestions).
+  - `notes/search?q=&exclude=` → `{ notes }` (the link picker and wikilink suggestions), and `notes/by-title?title=` → `{ id }`, the one note a wikilink names, or null.
+  - `notes/[noteId]/links` → `{ links, backlinks }`, `notes/[noteId]/tags` → `{ names }`, and `notes/[noteId]/board` → `{ columns, kanban_column_id, on_timeline }` (the note's board panel).
+- **`src/server/services/reads.ts`:** `readAsCurrentUser(ws, fn)` (`openWorkspace` as the signed-in user) and `revisionForCurrentUser(ws)`, as routes can't import `getDb`.
+- **`repos/board.ts`:** `forNote(w, noteId)`, new, answers `NotePlacement` (`lib/data/types.ts`): the columns in order, the note's column (another workspace's counts as none, as on the board) and whether it is on the timeline. NotFound when the note isn't visible. `read` and `forNote` share `columnsOf`.
+- **Changes from the plan:**
+  - **`notes/by-title`** is new: DL-T26 resolves wikilinks with it, as `WikilinkExtension` reads by title today.
+  - **The note's board route says whether the note is on the timeline,** as its panel shows both.
+  - **`tree` carries the notes' tags,** as the layout reads them today.
+- **Nothing reads these routes yet:** the views and panels move onto them in DL-T25 and DL-T26.
+- **A route's reads aren't one transaction:** `tree`'s three reads can see two moments a write apart, and the next poll catches up.
+- **Tests:**
+  - `board.forNote` on every engine: the columns, the note's column, the timeline, another workspace's column as none, and NotFound for a restricted note an editor asks for, a trashed note, another workspace's and a bad id.
+  - The eleven routes on SQLite: each answers all four roles and no one else (signed out, waiting, not a member, not an id), always with `no-store`; each view's shape, and what an editor sees against an owner or admin; search's `exclude`, restricted notes and missing text; by-title's exact match, restricted, elsewhere, part of a title and none; the note panels' 404s.
+- **Checks:**
+  - 1272 passed and 1 skipped (87 files); typecheck 0 errors; boundaries 280 files; `git diff --check` clean.
+  - Build exit 0, with the eleven routes dynamic. The first build failed on the new test file's types, which typecheck then caught too; fixed.
+- **Deliberate breaks:** all 19 caught, across the read helper (a signed-out reader, a revision for anyone), each route (tags or folders dropped from the tree, a bare list, the wrong reader, `exclude` ignored, missing text taken as none, by-title matching part of a title, the workspace's id for a note's, an empty graph) and `board.forNote` (another workspace's column, the timeline inverted, the note unchecked, no columns), and `read` without its columns.

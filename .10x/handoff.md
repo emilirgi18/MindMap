@@ -1,6 +1,24 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T21, 2027-01-01) → **To:** SDE, DL-T22 (the GET routes)
+**From:** SDE (`data-layer` DL-T22, 2027-01-01) → **To:** SDE, DL-T23 (the pages and the document route on scopes)
+
+- **DL-T22 done** (`decisions/sde/data-layer.md`):
+  - **Eleven GET routes under `src/app/api/w/[workspaceId]/`:** `revision`, `tree`, `board`, `timeline`, `graph`, `tags`, `notes/search`, `notes/by-title`, and the note's `links`, `tags` and `board`.
+  - **`services/reads.ts`:** `readAsCurrentUser` and `revisionForCurrentUser`.
+  - **`repos/board.ts`:** `forNote`, the note's board panel (`NotePlacement` in `lib/data/types.ts`).
+  - **Nothing reads the routes yet:** the views and panels move onto them in DL-T25 and DL-T26.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** every page under `src/app` (the invite and admin pages among them), the doc route's access check, the note panels and the views, until DL-T23 to DL-T26.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T22. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T23 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): every page under `src/app` on `requireUser`, then `openWorkspace` or `openSite` (`NotFound` to `notFound()`, an unapproved user to `/pending`); the invite page on `invites.peek` and `redeem`; the doc route's `note.edit` and `note.view` through the scope; `layout.test.ts`. `currentUser.supabase.ts` and the policy wrappers go.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T22 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T21 (2027-01-01)
 
 - **DL-T21 done** (`decisions/sde/data-layer.md`):
   - **`lib/actions/members.ts`:** `changeMember`, the members list's form, on `members.changeRole` and `members.remove`.
@@ -11,13 +29,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the pages (the invite and admin pages among them), the note panels and the workspace reads, until DL-T22 to DL-T26.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T21. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T22 next** (`decisions/engineering-manager/data-layer.md`): the GET routes `revision`, `tree`, `board`, `timeline`, `graph`, `tags` and `notes/search`, and the note's `links`, `tags` and `board`, on `openWorkspace` and the DL-T10 to DL-T13 repositories, with tests.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T21 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T20 (2027-01-01)
 
