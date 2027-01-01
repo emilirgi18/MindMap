@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T19, 2027-01-01) → **To:** SDE, DL-T20 (actions for the board, timeline and workspaces)
+**From:** SDE (`data-layer` DL-T20, 2027-01-01) → **To:** SDE, DL-T21 (actions for members, invites, admin and sign-out)
+
+- **DL-T20 done** (`decisions/sde/data-layer.md`):
+  - **`lib/actions/board.ts`:** `createKanbanColumn`, `renameKanbanColumn`, `deleteKanbanColumn`, `reorderKanbanColumns`, `placeKanbanCards` and `setNoteColumn`.
+  - **`lib/actions/timeline.ts`:** `addNoteToTimeline`, `removeNoteFromTimeline` and `reorderTimeline`.
+  - **`lib/actions/workspaces.ts`:** `createSharedWorkspace` and `renameWorkspace`, on `services/workspaces.ts` (`createSharedWorkspaceForCurrentUser`, `renameWorkspace`).
+  - **Removed:** `lib/actions/kanban.ts` and `kanban.test.ts`.
+  - **Callers:** the board and timeline views and the new-workspace dialog. The note's board panel still writes through Supabase until DL-T26.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the note panels, until DL-T21 to DL-T26.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T20. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T21 next** (`decisions/engineering-manager/data-layer.md`): actions for members, invites (with a role), admin and sign-out on the DL-T13 repositories and the DL-T14 services; their tests replace `members.test.ts`, `admin.test.ts` and `deleteWorkspace.test.ts`. `removeWorkspaceImages` goes with the admin's delete.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T20 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T19 (2027-01-01)
 
 - **DL-T19 done** (`decisions/sde/data-layer.md`):
   - **`services/writes.ts`:** `actionWrite` (one `writeWorkspace` as the signed-in user, `{ data }` or `{ error }`, a refresh after a write that landed) and the argument checks `flagArg`, `optionalIdArg` and `tagChangesArg`.
@@ -11,13 +30,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the workspace pages, admin, invites, members, the board's writes and the other actions, until DL-T20 to DL-T23.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T19. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T20 next** (`decisions/engineering-manager/data-layer.md`): the board, timeline and workspace actions on `actionWrite`, with `setNoteColumn` for the note's board panel; their tests replace `kanban.test.ts`. Map `BoardPanel`'s four writes and `lib/actions/kanban.ts` and `workspaces.ts` first.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T19 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T18 (2027-01-01)
 

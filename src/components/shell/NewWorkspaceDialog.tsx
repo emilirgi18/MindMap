@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { Button, Dialog, DialogFooter, TextField } from '@emilirgi/ui'
-import { createCampaignWorkspace } from '@/lib/actions/workspaces'
+import { createSharedWorkspace } from '@/lib/actions/workspaces'
 
 /** Starts a shared workspace (stored as `campaign`) and goes to it. */
 export function NewWorkspaceDialog({
@@ -32,7 +32,8 @@ export function NewWorkspaceDialog({
     startTransition(async () => {
       try {
         // Goes to the new workspace on success.
-        await createCampaignWorkspace(trimmed)
+        const result = await createSharedWorkspace(trimmed)
+        if (result?.error) setError(result.error)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'The workspace could not be created')
       }

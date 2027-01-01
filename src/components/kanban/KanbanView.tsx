@@ -10,10 +10,10 @@ import { AddIcon, RestrictedIcon } from '@/components/icons'
 import {
   createKanbanColumn,
   deleteKanbanColumn,
+  placeKanbanCards,
+  renameKanbanColumn,
   reorderKanbanColumns,
-  reorderKanbanNotes,
-  updateKanbanColumn,
-} from '@/lib/actions/kanban'
+} from '@/lib/actions/board'
 import { createClient } from '@/lib/supabase/client'
 import { excerpt } from '@/lib/utils'
 import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
@@ -194,7 +194,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
         return u ? { ...n, kanban_column_id: u.columnId, kanban_position: u.position } : n
       })
     )
-    reorderKanbanNotes(workspaceId, updates).then((result) => {
+    placeKanbanCards(target.id, workspaceId, updates.map((u) => u.noteId)).then((result) => {
       if (result.error) {
         toast({ title: 'The card could not be moved', tone: 'danger' })
         void fetchBoard()
@@ -220,15 +220,16 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
 
   async function addColumn(name: string) {
     const result = await createKanbanColumn(workspaceId, name)
-    if ('error' in result) {
+    if (result.error !== undefined) {
       toast({ title: `The column ${name} could not be added`, tone: 'danger' })
       return
     }
+    const id = result.data
     setColumns((prev) => [
       ...prev,
-      { id: result.id, name, position: (prev.at(-1)?.position ?? -1000) + 1000, color: null },
+      { id, name, position: (prev.at(-1)?.position ?? -1000) + 1000, color: null },
     ])
-    revealColumn.current = result.id
+    revealColumn.current = id
     broadcast()
   }
 
@@ -237,7 +238,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     if (before === undefined) return
     const setName = (to: string) => setColumns((prev) => prev.map((c) => (c.id === id ? { ...c, name: to } : c)))
     setName(name)
-    updateKanbanColumn(id, workspaceId, { name }).then((result) => {
+    renameKanbanColumn(id, workspaceId, name).then((result) => {
       if (result.error) {
         toast({ title: `The column ${before} could not be renamed`, tone: 'danger' })
         setName(before)

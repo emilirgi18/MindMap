@@ -1,31 +1,21 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { toActionResult, type ActionResult } from '@/server/errors'
+import { createSharedWorkspaceForCurrentUser, renameWorkspace as rename } from '@/server/services/workspaces'
+import { actionWrite } from '@/server/services/writes'
 
-export async function createCampaignWorkspace(name: string) {
-  const supabase = await createClient()
+// Workspace writes (DL-T20). Deleting one is the admin's and the owner's,
+// with its images (DL-T21).
 
-  const { data: workspaceId, error } = await supabase.rpc(
-    'create_campaign_workspace',
-    { p_name: name }
-  )
-
-  if (error) throw new Error(error.message)
-
-  redirect(`/workspace/${workspaceId}`)
+/** A new shared workspace owned by the signed-in user, approved users only; then goes to it. `{ error }` when it can't be made. */
+export async function createSharedWorkspace(name: unknown): Promise<{ error: string }> {
+  const result = await toActionResult(() => createSharedWorkspaceForCurrentUser(name))
+  if (result.error !== undefined) return { error: result.error }
+  redirect(`/workspace/${result.data}`)
 }
 
-export async function renameWorkspace(workspaceId: string, name: string) {
-  const supabase = await createClient()
-
-  const { error } = await supabase
-    .from('workspaces')
-    .update({ name: name.trim() })
-    .eq('id', workspaceId)
-
-  if (error) throw new Error(error.message)
-
-  revalidatePath(`/workspace/${workspaceId}`)
+/** Renames a workspace: its owner only. */
+export async function renameWorkspace(workspaceId: unknown, name: unknown): Promise<ActionResult<void>> {
+  return actionWrite(workspaceId, (w) => rename(w, name))
 }

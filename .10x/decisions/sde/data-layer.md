@@ -978,3 +978,36 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - 1242 passed and 1 skipped (84 files); typecheck 0 errors; boundaries 266 files; `git diff --check` clean.
   - Build exit 0.
 - **Deliberate breaks:** all 28 caught, across `actionWrite` (refreshing on a failure, by the raw id, not by layout, or never; no session check), the argument checks, and every action (the redirect, folders and parents ignored, the link left out, made the wrong way or in a second transaction, refreshes while typing, the restricted flag unchecked).
+
+## DL-T20 Actions for the board, timeline and workspaces: done (2027-01-01)
+- **`src/lib/actions/board.ts`** (out of `kanban.ts`, now removed), each on `actionWrite`:
+  - `createKanbanColumn(ws, name)` answers the new id;
+  - `renameKanbanColumn(columnId, ws, name)` was `updateKanbanColumn`, whose patch also took a colour that nothing sets;
+  - `deleteKanbanColumn(columnId, ws)` and `reorderKanbanColumns(ws, ids)`;
+  - `placeKanbanCards(columnId, ws, noteIds)` was `reorderKanbanNotes`, which took positions from the browser;
+  - `setNoteColumn(noteId, ws, columnId | null)`, new, for the note page's board setting; it doesn't refresh the page.
+- **`src/lib/actions/timeline.ts`:** `addNoteToTimeline` and `removeNoteFromTimeline` (for the note page, without a refresh), and `reorderTimeline(ws, noteIds)`.
+- **`src/lib/actions/workspaces.ts`:**
+  - `createSharedWorkspace(name)` was `createCampaignWorkspace`, on the `create_campaign_workspace` function. It goes to the new workspace, or answers `{ error }`.
+  - `renameWorkspace(ws, name)`, for the owner, refreshes the layout (it refreshed the page).
+- **`services/workspaces.ts`:** `createSharedWorkspaceForCurrentUser(name)`, and `renameWorkspace(w, name)`: `workspace.rename` (owners, personal workspaces too), the name trimmed and 1 to 80 characters.
+- **Callers:**
+  - `KanbanView`: `placeKanbanCards` with the target column's card ids, `renameKanbanColumn`, and `createKanbanColumn`'s `{ data }`;
+  - `TimelineView`: the new import;
+  - `NewWorkspaceDialog`: `createSharedWorkspace`, showing its error.
+  - The note's board panel still writes through Supabase until DL-T26.
+- **Removed:** `lib/actions/kanban.ts` and `kanban.test.ts`, whose tests ran on a Supabase stand-in. What they checked of S-R2-1 is checked on SQLite in `board.test.ts` and `timeline.test.ts`, and on every engine by the repositories' contract tests (DL-T12). `moveNoteToColumn`, which nothing called, is gone too.
+- **Changes from today:**
+  - **A card drag fails whole** when its list has another workspace's card, a card off the board, or a restricted card the editor can't see. Today's action skipped another workspace's notes without a word. The board reloads on the error, as it already does.
+  - **A column keeps no colour:** renaming takes a name only, and `color` stays null, as nothing sets it today.
+  - **A card leaves the board through `setNoteColumn(…, null)`:** `placeKanbanCards` needs a column. Today's `reorderKanbanNotes` took a null one, which the board never sent.
+  - **Renaming a workspace is for its owner** (`workspace.rename`). Nothing calls it yet.
+- **The boundary allowlist:** Supabase 30 → 28.
+- **Tests:**
+  - every board and timeline action on SQLite with the fixture's roles: the server's numbering, lists that fail whole (another workspace's card or column, a card off the board or the timeline, a restricted one for an editor, a repeated id, no list), viewers, signed out, and which actions refresh;
+  - both workspace actions: the redirect, the owner's membership, a bad name, a waiting user, other roles;
+  - `renameWorkspace` on every engine: owners only, trimmed, the personal workspace too.
+- **Checks:**
+  - 1245 passed and 1 skipped (86 files); typecheck 0 errors; boundaries 269 files; `git diff --check` clean.
+  - Build exit 0.
+- **Deliberate breaks:** all 19 caught, across the board actions (lists reversed, the note always off the board, a fixed name, refreshes added or left out), the timeline actions, the workspace actions (the redirect, throwing) and the service (renaming for anyone, unchecked names, every workspace the owner has, no session).

@@ -2,18 +2,18 @@ import 'server-only'
 import type { Kysely } from 'kysely'
 import { parseId } from '@/lib/data/ids'
 import { PERSONAL_WORKSPACE_NAME, WORKSPACE_NAME_MAX, parseName } from '@/lib/data/names'
-import type { CurrentUser } from '@/server/auth'
-import type { Database, Executor } from '@/server/db'
+import { requireUser, type CurrentUser } from '@/server/auth'
+import { getDb, type Database, type Executor } from '@/server/db'
 import { forUpdate } from '@/server/db/sql'
 import { fromDbBool, newId, toDbTime } from '@/server/db/values'
 import { BadRequest, Forbidden, NotFound } from '@/server/errors'
 import { expectOne } from '@/server/repos/shared'
-import { isSiteAdmin, openSite, writeWorkspace } from '@/server/repos/scope'
+import { isSiteAdmin, openSite, writeWorkspace, type WorkspaceWriter } from '@/server/repos/scope'
 import { removeWorkspaceFiles, type RemovedFiles, type StoragePort } from '@/server/storage'
 
-// Making and deleting workspaces (spec §8): what handle_new_user,
-// create_campaign_workspace and the admin page's service-role delete did.
-// Each runs in one transaction of its own.
+// Making, renaming and deleting workspaces (spec §8): what handle_new_user,
+// create_campaign_workspace, renameWorkspace and the admin page's
+// service-role delete did. Each runs in one transaction of its own.
 
 /** Inserts a workspace and its owner's membership. */
 async function insertWorkspace(trx: Executor, ownerId: string, type: 'personal' | 'shared', name: string): Promise<string> {
@@ -50,13 +50,30 @@ export async function createPersonalWorkspace(db: Kysely<Database>, userId: stri
 
 /** A new shared workspace owned by the user. BadRequest for a bad name, Forbidden unless the user is approved. */
 export async function createSharedWorkspace(db: Kysely<Database>, user: CurrentUser, name: string): Promise<string> {
-  const parsed = parseName(name, WORKSPACE_NAME_MAX)
-  if (parsed === null) throw new BadRequest(`A workspace needs a name of up to ${WORKSPACE_NAME_MAX} characters.`)
+  const parsed = workspaceName(name)
   return db.transaction().execute(async (trx) => {
     const profile = await trx.selectFrom('profiles').select('approved').where('id', '=', user.id).executeTakeFirst()
     if (!profile || !fromDbBool(profile.approved)) throw new Forbidden()
     return insertWorkspace(trx, user.id, 'shared', parsed)
   })
+}
+
+/** The same, for the signed-in user (the createSharedWorkspace action). Answers its id. */
+export async function createSharedWorkspaceForCurrentUser(name: unknown): Promise<string> {
+  return createSharedWorkspace(getDb(), await requireUser(), name as string)
+}
+
+function workspaceName(name: unknown): string {
+  const parsed = parseName(name, WORKSPACE_NAME_MAX)
+  if (parsed === null) throw new BadRequest(`A workspace needs a name of up to ${WORKSPACE_NAME_MAX} characters.`)
+  return parsed
+}
+
+/** Renames the workspace: its owner only (`workspace.rename`). */
+export async function renameWorkspace(w: WorkspaceWriter, name: unknown): Promise<void> {
+  w.require('workspace.rename')
+  const text = workspaceName(name)
+  expectOne(await w.db.updateTable('workspaces').set({ name: text }).where('id', '=', w.workspaceId).executeTakeFirst())
 }
 
 /** What deleting a workspace reports: its images, removed after the commit. */

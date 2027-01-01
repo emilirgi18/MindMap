@@ -254,6 +254,10 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - **The title, tags and links don't refresh the page;** the rest keep today's `revalidatePath`.
   - **The tests mock `getDb`;** there is no `setDbForTests`.
   - Details are in `decisions/sde/data-layer.md`.
+- **Done in DL-T20 (2027-01-01):** the board, timeline and workspace actions, in `lib/actions/board.ts`, `timeline.ts` and `workspaces.ts`; `kanban.ts` and `kanban.test.ts` are gone. Changes from this plan:
+  - **`placeKanbanCards(columnId, ws, noteIds)`** replaces `reorderKanbanNotes`: the board sends ids in order, and the server numbers them.
+  - **`renameWorkspace`** needed a service function (`workspace.rename`, owners only), which no task had planned.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T22 GET routes.**
 - `src/app/api/w/[workspaceId]/<view>/route.ts`. Each one calls `toRouteResponse(async () => { const r = await openWorkspace(getDb(), await requireUser(), id); return r.board.load() })` with `Cache-Control: no-store`.

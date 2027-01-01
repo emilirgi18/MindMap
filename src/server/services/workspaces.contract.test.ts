@@ -5,7 +5,7 @@ import { BadRequest, Forbidden, NotFound } from '@/server/errors'
 import { openWorkspace } from '@/server/repos/scope'
 import { repoFixture, type RepoFixture } from '@/server/repos/testing/fixture'
 import { fakeStorage } from '@/server/storage/testing'
-import { createPersonalWorkspace, createSharedWorkspace, deleteWorkspace } from './workspaces'
+import { createPersonalWorkspace, createSharedWorkspace, deleteWorkspace, renameWorkspace } from './workspaces'
 
 for (const engine of testEngines()) {
   describe(`workspace services on ${engine.name}`, () => {
@@ -201,6 +201,36 @@ for (const engine of testEngines()) {
         expect(await deleteWorkspace(t.db, { id: f.U.owner }, second.ws, throwing, SITE)).toEqual({ images: { removed: 0, error: 'TypeError' } })
         expect([await exists(first.ws), await exists(second.ws)]).toEqual([false, false])
         expect(logged.mock.calls.map((c) => c[0])).toEqual(['[storage] images left after deleting a workspace', '[storage] images left after deleting a workspace'])
+      })
+    })
+
+    describe('renameWorkspace', () => {
+      const nameOf = async (ws: string) => (await t.db.selectFrom('workspaces').select('name').where('id', '=', ws).executeTakeFirstOrThrow()).name
+
+      it('renames for its owner, trimmed, and for no one else', async () => {
+        const ws = await createSharedWorkspace(t.db, { id: f.U.owner }, 'Before')
+        await t.db.insertInto('workspace_members').values([testMember(ws, f.U.admin, 'admin'), testMember(ws, f.U.editor, 'editor')]).execute()
+        await f.write(f.U.owner, (w) => renameWorkspace(w, '  After  '), ws)
+        expect(await nameOf(ws)).toBe('After')
+        for (const who of [f.U.admin, f.U.editor]) await expect(f.write(who, (w) => renameWorkspace(w, 'Theirs'), ws)).rejects.toThrow(Forbidden)
+        await expect(f.write(f.U.viewer, (w) => renameWorkspace(w, 'Theirs'), ws)).rejects.toThrow(NotFound)
+        expect(await nameOf(ws)).toBe('After')
+        expect(await nameOf(f.W)).not.toBe('After')
+      })
+
+      it('refuses a name that is empty, blank, too long or not text', async () => {
+        const ws = await createSharedWorkspace(t.db, { id: f.U.owner }, 'Kept')
+        for (const bad of ['', '   ', 'x'.repeat(81), 7, null]) {
+          await expect(f.write(f.U.owner, (w) => renameWorkspace(w, bad), ws)).rejects.toThrow(BadRequest)
+        }
+        expect(await nameOf(ws)).toBe('Kept')
+      })
+
+      it('renames the owner’s personal workspace too', async () => {
+        const mine = await user()
+        const personal = await createPersonalWorkspace(t.db, mine)
+        await f.write(mine, (w) => renameWorkspace(w, 'Mine'), personal)
+        expect(await nameOf(personal)).toBe('Mine')
       })
     })
   })

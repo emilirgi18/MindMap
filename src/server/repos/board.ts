@@ -9,7 +9,7 @@ import { requireVisibleNote, requireVisibleNotes } from './notes'
 import type { WorkspaceReader, WorkspaceWriter } from './scope'
 import { expectOne, parseOrder, seesRestricted } from './shared'
 
-// The board (DL-T12). Ports today's S-R2-1 fixes from src/lib/actions/kanban.ts:
+// The board (DL-T12). Ports the S-R2-1 fixes from the old src/lib/actions/kanban.ts:
 // every column is checked against the scope's workspace, and every update
 // names it. Positions are numbered by the server (0, 1000, 2000...), as the
 // screens do today, so no position comes from a request. Writes to notes set

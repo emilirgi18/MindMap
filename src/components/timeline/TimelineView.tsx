@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Badge, EmptyState, ListView, ListViewItem, PageHeader, reorderItems, toast, type ReorderEvent } from '@emilirgi/ui'
 import { RestrictedIcon } from '@/components/icons'
-import { reorderTimeline } from '@/lib/actions/kanban'
+import { reorderTimeline } from '@/lib/actions/timeline'
 import { createClient } from '@/lib/supabase/client'
 import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
 import { excerpt } from '@/lib/utils'
