@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { canEditNote, loadNoteAccess } from '@/server/policy/notes'
-import { canViewWorkspaceFiles, loadWorkspaceAccess } from '@/server/policy/workspaces'
+import { openWorkspace } from '@/server/repos/scope'
 import { seedLocal, seedTarget, type SeedSummary } from './seedLocal'
 import { testEngines, type TestDb } from './testing'
 import { fromDbBool } from './values'
@@ -143,7 +143,8 @@ for (const engine of testEngines()) {
       expect(await edit('editor', 'Roadmap')).toBe(true)
       expect(await edit('viewer', 'Roadmap')).toBe(false)
       expect(await edit('siteAdmin', 'Roadmap')).toBe(false)
-      const files = async (user: string) => canViewWorkspaceFiles(await loadWorkspaceAccess(t.db, id(user), await workspace('Project Atlas')))
+      // Opening the workspace is what lets someone read its images (services/images.ts).
+      const files = async (user: string) => openWorkspace(t.db, { id: id(user) }, await workspace('Project Atlas')).then(() => true, () => false)
       expect([await files('viewer'), await files('unapproved'), await files('siteAdmin')]).toEqual([true, false, false])
     })
 

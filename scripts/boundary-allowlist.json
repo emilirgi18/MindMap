@@ -5,7 +5,6 @@
     "src/app/admin/layout.tsx",
     "src/app/admin/users/page.tsx",
     "src/app/admin/workspaces/page.tsx",
-    "src/app/api/images/[workspaceId]/[file]/route.ts",
     "src/app/invite/[token]/page.tsx",
     "src/app/workspace/[workspaceId]/graph/page.tsx",
     "src/app/workspace/[workspaceId]/kanban/page.tsx",
@@ -33,11 +32,9 @@
     "src/lib/supabase/admin.ts",
     "src/lib/supabase/client.ts",
     "src/lib/supabase/server.ts",
-    "src/lib/workspaceSync.ts",
-    "src/server/storage/workspaceImages.ts"
+    "src/lib/workspaceSync.ts"
   ],
   "db": [
-    "src/app/api/images/[workspaceId]/[file]/route.ts",
     "src/app/api/notes/[noteId]/doc/route.ts",
     "src/server/policy/notes.ts"
   ],

@@ -63,7 +63,7 @@ function bucket(name: string) {
       events.push('list')
       lists.push({ bucket: name, path, limit: options.limit, offset: options.offset })
       if (fault.list === 'throw') throw new TypeError('fetch failed')
-      if (fault.list === 'error') return { data: null, error: { message: 'list failed' } }
+      if (fault.list === 'error') return { data: null, error: storageError('list failed') }
       const prefix = `${path.replace(/\/$/, '')}/`
       const entries = new Map<string, { name: string; id: string | null }>()
       for (const p of objects) {
@@ -80,7 +80,7 @@ function bucket(name: string) {
     remove: async (paths: string[]) => {
       events.push('remove')
       removes.push(paths)
-      if (removes.length === fault.removeErrorOnCall) return { data: null, error: { message: 'remove failed' } }
+      if (removes.length === fault.removeErrorOnCall) return { data: null, error: storageError('remove failed') }
       const gone = paths.filter((p) => objects.includes(p) && !fault.removeSkips?.includes(p))
       objects = objects.filter((p) => !gone.includes(p))
       return { data: gone.map((p) => ({ name: p })), error: null }
@@ -89,6 +89,11 @@ function bucket(name: string) {
 }
 
 const storage = { from: bucket }
+
+/** An error as storage-js returns it. Only its name and status may be reported, never the message. */
+function storageError(message: string) {
+  return Object.assign(new Error(message), { name: 'StorageApiError', status: 500, statusCode: '500' })
+}
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
 vi.mock('@/lib/supabase/server', () => ({
@@ -196,21 +201,22 @@ describe('deleteWorkspace', () => {
   it('keeps the delete and reports it when listing fails', async () => {
     fault.list = 'error'
     const result = await deleteWorkspace(WS_A)
-    expect(result).toEqual({ images: { removed: 0, error: 'list failed' } })
+    expect(result).toEqual({ images: { removed: 0, error: 'StorageApiError 500' } })
     expect(workspaces).toEqual([shared(WS_B)])
     expect(stored(WS_A)).toEqual(images(WS_A, 3))
     expect(logged).toHaveBeenCalledWith('[deleteWorkspace] images left in storage', {
       workspaceId: WS_A,
       removed: 0,
-      error: 'list failed',
+      error: 'StorageApiError 500',
     })
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('list failed')
   })
 
   it('reports how far it got when a remove fails part-way', async () => {
     objects = images(WS_A, 250)
     fault.removeErrorOnCall = 2
     const result = await deleteWorkspace(WS_A)
-    expect(result).toEqual({ images: { removed: 100, error: 'remove failed' } })
+    expect(result).toEqual({ images: { removed: 100, error: 'StorageApiError 500' } })
     expect(workspaces).toEqual([shared(WS_B)])
     expect(stored(WS_A)).toHaveLength(150)
     expect(logged).toHaveBeenCalledOnce()
@@ -226,7 +232,7 @@ describe('deleteWorkspace', () => {
   it('still resolves with the delete done when storage throws', async () => {
     fault.list = 'throw'
     const result = await deleteWorkspace(WS_A)
-    expect(result).toEqual({ images: { removed: 0, error: 'fetch failed' } })
+    expect(result).toEqual({ images: { removed: 0, error: 'TypeError' } })
     expect(workspaces).toEqual([shared(WS_B)])
     expect(logged).toHaveBeenCalledOnce()
   })

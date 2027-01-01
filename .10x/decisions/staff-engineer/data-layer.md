@@ -97,6 +97,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **The pages around sign-in read the account through `src/server/auth/account.ts`** (DL-T16): a fresh profile read, never the session's five-minute copy of `approved`.
 - **`getCurrentUser` reads `headers()` before it makes the instance** (DL-T16): that is what keeps `next build` from prerendering a page that asks who is signed in.
 - **The proxy decides nothing** (DL-T16): it sends a visitor without Better Auth's cookie to `/login`. Every page, action and route checks the session and the role itself.
+- **Files go through `getStorage()` and the StoragePort only** (DL-T17). The store signs URLs; it never decides who may upload or read. Check the scope first (`image.upload`, or opening the workspace), then ask for the URL.
+- **The server names every uploaded file** (DL-T17): `<newId>.<ext>`, with the extension taken from the checked type, never from the file's name. The browser only PUTs to the URL it is given.
+- **Storage errors are reported by name and status** (DL-T17), like database errors: `StorageApiError 500`, never the message. The adapter logs nothing itself.
 
 ## Migrations and scripts
 - **Kysely migrations:**

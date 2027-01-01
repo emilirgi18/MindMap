@@ -1,6 +1,28 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T16, 2027-01-01) → **To:** SDE, DL-T17 (StoragePort and the image route)
+**From:** SDE (`data-layer` DL-T17, 2027-01-01) → **To:** SDE, DL-T18 (Realtime tokens and transport)
+
+- **DL-T17 done** (`decisions/sde/data-layer.md`):
+  - **`storage/index.ts`:** the whole StoragePort and `getStorage()`.
+  - **`adapters/supabase/storage.supabase.ts`:** the adapter, with the service role.
+  - **`services/images.ts`:** `prepareImageUpload`, `signImageRead` and their wrappers for the signed-in user.
+  - **`lib/actions/images.ts`:** `createImageUpload`.
+  - **`lib/imageUpload.ts`:** the browser's PUT, used by `NoteView`.
+  - **The image route** is on the AuthPort and the service.
+  - **Removed:** `policy/workspaces.ts`.
+- **Waiting on the user:**
+  - **The live storage check** [go-ahead]: `node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=/home/subject18/Documents/MindMap/.env.local scripts/check-storage.ts`. It writes one 1x1 PNG under a new random folder that no workspace has, then removes the folder. It prints statuses only.
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the other actions, until DL-T19 to DL-T23. The site admin's delete still calls `removeWorkspaceImages` until DL-T22.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T17. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T18 next** (`decisions/senior-engineer/data-layer.md`): `signCollabToken` (`jose` HS256) in `adapters/supabase/realtimeToken.supabase.ts`; `GET /api/realtime/token?notes=…` (at most 5, `read` and `write` topics by scope); the transport calling `realtime.setAuth()` before each join (DL-T1's spike); viewers that never send, and reload the stored document when updates are missing.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T17 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T16 (2027-01-01)
 
 - **DL-T16 done** (`decisions/sde/data-layer.md`):
   - **The AuthPort answers with Better Auth** (`auth/index.ts` → `currentUser.betterAuth.ts`). `currentUser.supabase.ts` and `app/auth/callback/route.ts` are gone.
@@ -16,13 +38,6 @@
   - `http://localhost:3000/api/auth/callback/google` added as a redirect URI on the OAuth client;
   - their own Google sign-in in the pane.
   - Expected result: a new unapproved profile and its personal workspace in `.local/dev.db`, `/pending`, then sign-out. Never against the live database.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T16. That needs the next push [go-ahead].
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T17 next** (`decisions/senior-engineer/data-layer.md`): `storage.supabase.ts` (`createSignedUploadUrl`, `createSignedUrl`, `removePrefix`), the `createImageUpload` action, and the image route on the AuthPort.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T16 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T15 (2027-01-01)
 

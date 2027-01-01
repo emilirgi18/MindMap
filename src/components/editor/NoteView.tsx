@@ -17,7 +17,8 @@ import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus }
 import { buildSeedUpdate } from '@/lib/collab/seed'
 import { getUserColor } from '@/lib/yjs/utils'
 import { createClient } from '@/lib/supabase/client'
-import { IMAGE_BUCKET, IMAGE_TYPES_LABEL, extensionFor, imagePath, imageSrc } from '@/lib/images'
+import { IMAGE_TYPES_LABEL, extensionFor } from '@/lib/images'
+import { uploadNoteImage } from '@/lib/imageUpload'
 import { NoteImage } from './extensions/NoteImage'
 import { WikilinkExtension } from './extensions/WikilinkExtension'
 import Toolbar from './Toolbar'
@@ -196,17 +197,11 @@ export default function NoteView({ note, role, profile, kanbanColumns = [] }: Pr
   /**
    * Uploads into the workspace's image folder and returns what the note
    * stores: the image route, which checks access and signs a short-lived
-   * URL (ADR-007). The extension comes from the type, not the file name.
+   * URL (ADR-007). The server names the file from its type.
    */
   async function uploadImage(file: File): Promise<string> {
-    const ext = extensionFor(file.type)
-    if (!ext) throw new UnsupportedImageError()
-    const name = `${crypto.randomUUID()}.${ext}`
-    const { error: uploadErr } = await supabase.storage
-      .from(IMAGE_BUCKET)
-      .upload(imagePath(note.workspace_id, name), file, { contentType: file.type })
-    if (uploadErr) throw uploadErr
-    return imageSrc(note.workspace_id, name)
+    if (!extensionFor(file.type)) throw new UnsupportedImageError()
+    return uploadNoteImage(note.workspace_id, file)
   }
 
   function addImage(file: File, pos?: number) {

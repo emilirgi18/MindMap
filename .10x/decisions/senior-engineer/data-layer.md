@@ -210,6 +210,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   2. The browser runs `fetch(url, { method: 'PUT', headers: { 'content-type': file.type }, body: file })`.
   3. The note stores `/api/images/<ws>/<file>`.
 - **Tricky:** confirm the signed upload URL accepts a plain `PUT` with a raw body, which is what storage-js does under the hood. That is the one live test: [go-ahead], then remove the object.
+- **Done in DL-T17 (2027-01-01):** the port, the adapter, `services/images.ts`, the action, the browser upload and the route. Changes from this plan:
+  - **The adapter is `src/server/adapters/supabase/storage.supabase.ts`,** where the boundary rule keeps Supabase.
+  - **Reads are signed with the service role too,** so the app's check is the only guard. A storage fault on read answers 500, no longer 404.
+  - **`removeWorkspaceImages` stays** as a wrapper for the admin action until DL-T22.
+  - **The live test is `npm run storage:check`,** under a random folder no workspace has. It waits for the user's go-ahead.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T18 Realtime.**
 - **The route:** `GET /api/realtime/token?notes=a,b` (at most 5 ids):

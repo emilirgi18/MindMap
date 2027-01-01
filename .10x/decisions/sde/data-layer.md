@@ -836,3 +836,55 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - the user's Google client id and secret in that file;
   - `http://localhost:3000/api/auth/callback/google` as a redirect URI on the OAuth client;
   - the user's own sign-in in the pane.
+
+## DL-T17 StoragePort, upload and image route: done; the live round trip waits for a go-ahead (2027-01-01)
+- **`src/server/storage/index.ts`** is the whole StoragePort now:
+  - `createUploadUrl(path, contentType) → { url, headers }`;
+  - `createReadUrl(path, seconds) → string | null`, where null means no such file;
+  - `removePrefix(prefix)`.
+  - `getStorage()` makes the Supabase adapter on first use (memoized on `globalThis.__mindmapStorage`), so a build needs no storage settings.
+- **`src/server/adapters/supabase/storage.supabase.ts`** uses the service role. It sits under `adapters/supabase/`, where the boundary rule keeps every `@supabase/*` import.
+  - **Uploads:** `createSignedUploadUrl(path)` with no upsert, so the token can only add that one path. The headers are `content-type` and `cache-control: max-age=3600`, as storage-js sends them for a raw body. Signed upload URLs last two hours on Supabase.
+  - **Reads:** `createSignedUrl(path, seconds)`. A missing object (status 404, or statusCode `"404"`) answers null, and any other failure throws.
+  - **`removePrefix`** is today's `removeWorkspaceImages` loop: list every page, then remove in batches of 100. It refuses an empty prefix, the root, and `.` or `..` segments without calling storage.
+  - **Errors** are reported by name and status (`StorageApiError 500`, `TypeError`), never their message.
+  - `readSupabaseStorageConfig` names what is missing and never a value. It throws a `StorageConfigError`, so a run without storage settings (local SQLite, for one) logs `[storage] unexpected StorageConfigError` rather than a bare `Error`.
+  - The adapter logs nothing; the caller decides.
+- **`src/server/services/images.ts`:**
+  - **`prepareImageUpload`:** `parseId`; the type lower-cased and checked against JPEG, PNG, GIF and WebP (`BadRequest` "Use a JPEG, PNG, GIF or WebP image."); `openWorkspace`; `require('image.upload')` (owner, admin or editor; a viewer gets `Forbidden`). The file is `<newId>.<ext>`, the path `<ws>/images/<file>`, and it returns `{ url, headers, src: /api/images/<ws>/<file> }`.
+  - **`signImageRead`:** `parseId` and `isImageFileName`, then `openWorkspace` (any approved member, viewers included), then a one-hour read URL. It is `NotFound` alike for a bad path, a stranger, a waiting member and a missing file.
+  - **`imageUploadForCurrentUser` and `imageReadUrlForCurrentUser`** wrap them for the action and the route, which never get the database. The read wrapper answers `NotFound` for a malformed path before it reads the session, as the old route did.
+- **`src/lib/actions/images.ts`:** `createImageUpload(workspaceId, contentType)` through `toActionResult(…, '[storage]')`.
+- **`src/lib/imageUpload.ts`** is the browser's half. It calls the action, then `fetch(url, { method: 'PUT', headers, body: file })`, then returns `src`. It throws `ImageUploadError` on a refusal (nothing is PUT) or on a status that isn't ok (nothing goes in the note). `NoteView` calls it and no longer uses storage-js; it keeps the Supabase client for titles and the collab transport.
+- **The image route** (`/api/images/[workspaceId]/[file]`) answers:
+  - 302 to the signed URL, with `private, max-age=3300`;
+  - 401 when signed out;
+  - 404 for any refusal;
+  - 500 for a storage fault, logged by name only.
+  - It no longer imports Supabase or the database.
+- **Removed:** `src/server/policy/workspaces.ts` (`canViewWorkspaceFiles`, `loadWorkspaceAccess`) and its test. The seed test now opens the workspace instead.
+- **Kept for now:** `storage/workspaceImages.ts` (`removeWorkspaceImages`), as a thin wrapper over the adapter, for the site admin's delete action until DL-T22. Its reports change from the storage message to name and status; the admin-delete test uses realistic storage-js errors now.
+- **The boundary allowlist:** Supabase 34 → 32, database 3 → 2.
+- **The live check:** `npm run storage:check` (`scripts/check-storage.ts`), which needs `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. All under a new random `<uuid>/images` folder that no workspace has:
+  1. a plain PUT of a 1x1 PNG;
+  2. a second PUT to the same URL, which must be refused;
+  3. an HTML file, which the bucket must refuse;
+  4. the PNG read back through a signed URL;
+  5. a missing file reading as none;
+  6. the folder removed, even when a step fails, and the file gone.
+  - It prints statuses only. It ran once without settings and refused by name; **the live run waits for the user's go-ahead.**
+- **Changes from the plan:**
+  - **Reads are signed with the service role too.** Today they are signed as the user, so the bucket's read policy was a second guard. With Better Auth there is no Supabase user, so the app's check is the only guard, as it already is for every other read.
+  - **A storage fault on read is 500** (logged), no longer the 404 it shared with a missing file.
+  - **The adapter's path is `adapters/supabase/`,** not `storage/`.
+- **Tests:**
+  - the adapter against a storage-js stand-in: no upsert, the headers, null only for a missing file, the prefix guard, the settings;
+  - the image service on every engine: the roles, NotFound alike, the type list, new names, lower-cased ids;
+  - the route on SQLite with the real adapter: 302 for a member and a viewer, 401, 404 before the session for a bad path, 404 for a missing file, 500 logged by name;
+  - the action;
+  - the browser upload, with `fetch` stubbed.
+- **Checks:**
+  - 1154 passed and 1 skipped (71 files); typecheck 0 errors; boundaries 245 files; `git diff --check` clean.
+  - Build exit 0, with `/api/images/[workspaceId]/[file]` per request.
+  - The first build failed on a `Uint8Array` body type in the check script; it was fixed.
+- **Deliberate breaks:** all 29 caught, across the adapter, the service, the route, the action, the browser upload and the wrapper.
