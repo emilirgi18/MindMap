@@ -183,6 +183,11 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **Tests, on SQLite:**
   - `auth.api.updateUser` with `approved: true` leaves it `false`.
   - The sign-up hook creates "My Notes".
+- **Done in DL-T15 (2027-01-01):** `betterAuth.ts`, the route, `requireUser` and `currentUser.betterAuth.ts`. Changes from this plan:
+  - **`disableOriginCheck: false` is set,** because Better Auth turns its origin and callback checks off under `NODE_ENV=test`.
+  - **The AuthPort's import changes in DL-T16,** together with sign-in.
+  - **The tests run on every engine,** not only SQLite.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T16 Sign-in UI and proxy.**
 - **The client:** `src/lib/auth-client.ts` calls `createAuthClient()`. `GoogleSignIn` calls `authClient.signIn.social({ provider: 'google', callbackURL: safeNext(next) })`.

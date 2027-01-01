@@ -90,6 +90,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - a 5-minute cookie cache
   - `trustedOrigins` set to `BETTER_AUTH_URL`.
 - **Tests** prove that sign-up and `update-user` ignore `approved`.
+- **Say every security default out loud** (DL-T15): `advanced.disableOriginCheck: false`, `telemetry.enabled: false` and `emailAndPassword.enabled: false` are in the config. Better Auth picks some defaults from the environment, and skips its origin and callback checks when `NODE_ENV` is `test`.
+- **Made on first use** (DL-T15): `getAuth()` builds the instance on the first request, so `next build` runs without `BETTER_AUTH_*` or `GOOGLE_*`. A missing variable is named in the error; its value never is.
+- **Better Auth's log** goes through its `logger.log` option: its own message with `[auth]`, and any error object through `logUnexpected`.
 
 ## Migrations and scripts
 - **Kysely migrations:**

@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T14, 2027-01-01) → **To:** SDE, DL-T15 (Better Auth instance and AuthPort)
+**From:** SDE (`data-layer` DL-T15, 2027-01-01) → **To:** SDE, DL-T16 (sign-in UI and proxy)
+
+- **DL-T15 done** (`decisions/sde/data-layer.md`):
+  - **`auth/betterAuth.ts`:** `createAuth`, `authOptions`, `readAuthConfig` and `getAuth`.
+  - **`app/api/auth/[...all]/route.ts`:** the route.
+  - **`auth/index.ts`:** `requireUser` and `SignedInUser`.
+  - **`auth/currentUser.betterAuth.ts`:** `userFromHeaders` and `getCurrentUser`.
+- **The AuthPort still exports the Supabase adapter.** DL-T16 changes that one import when sign-in moves.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T15. That needs the next push [go-ahead].
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T16 next** (`decisions/senior-engineer/data-layer.md`), blocked on the user:
+  - the redirect URI `http://localhost:3000/api/auth/callback/google` added to the Google OAuth client;
+  - `BETTER_AUTH_SECRET` (32+ random characters), `BETTER_AUTH_URL=http://localhost:3000`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`. Never print or commit them.
+  - **Then:** `GoogleSignIn` on the Better Auth client; the sign-out action; the proxy on `getSessionCookie`; removing `auth/callback`; `/` healing "My Notes" with `createPersonalWorkspace`; a safe `next`; dev sessions for the seeded users; a real Google round trip on localhost.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T15 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T14 (2027-01-01)
 
 - **DL-T14 done** (`decisions/sde/data-layer.md`):
   - **`services/workspaces.ts`:** `createPersonalWorkspace`, `createSharedWorkspace` and `deleteWorkspace`.
@@ -8,13 +27,6 @@
   - **`services/account.ts`:** `deleteAccount`.
   - **`storage/index.ts`:** the StoragePort with `removePrefix` only, plus `removeWorkspaceFiles`. DL-T17 adds the rest and the Supabase adapter.
   - **No wrappers** for the note and folder deletes or for approval: the actions use the repositories.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T14. That needs the next push [go-ahead]. Only those engines can prove DL-T14's race tests.
-- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10).
-- **DL-T15 next** (`decisions/senior-engineer/data-layer.md`): `betterAuth.ts`, `/api/auth/[...all]`, `getCurrentUser` and `requireUser`.
-  - **The sign-up hook** calls `createPersonalWorkspace(getDb(), id)`, which opens its own transaction. If Better Auth runs `user.create.after` inside its own transaction, then on SQLite and PGlite, which have one connection, that call waits forever (DL-T9). Check this in the SQLite test. If it does wait, rely on the home page's healing, which calls the same function.
-  - **`createPersonalWorkspace`** finds the workspace if it's there, so calling it on every home page load is safe. It's one locked read, plus an insert only the first time.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T14 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T13 (2027-01-01)
 

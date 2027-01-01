@@ -728,5 +728,49 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **Totals:** 1097 passed and 1 skipped (1098) in 57 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (222 files) and `git diff --check` pass.
   - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 to DL-T14), on the next push [go-ahead].
 - **For later tasks:**
-  - **DL-T15:** the sign-up hook calls `createPersonalWorkspace`. Check whether Better Auth runs `user.create.after` inside its own transaction: on SQLite and PGlite that would make the call wait forever, and the home page's healing would have to do it.
+  - **DL-T15:** the sign-up hook calls `createPersonalWorkspace`. DL-T2 had already found that Better Auth runs `user.create.after` once its own transaction commits, so the call can't wait forever on SQLite. DL-T15's tests confirm it.
   - **Wiring:** the invite page calls `peek`, then `redeem`, then redirects to the workspace. The admin page and the owner's settings call `deleteWorkspace` with the StoragePort from DL-T17.
+
+## DL-T15 Better Auth instance and AuthPort: done (2027-01-01)
+- **`src/server/auth/betterAuth.ts`:**
+  - **`createAuth(config)`** builds the instance from `authOptions(config)`:
+    - the database is our Kysely, with `dialectOf(db)` as its type;
+    - users are in `profiles` (`name` → `full_name` and the time columns), and sessions, accounts and verifications are in DL-T5's tables with their snake_case columns;
+    - `approved` is an extra field, boolean, default `false`, `input: false`;
+    - ids come from `newId()` (UUIDv7);
+    - the session's cookie copy lasts `SESSION_CACHE_SECONDS` (300);
+    - Google is the only sign-in, and email and password sign-up is off;
+    - `accountLinking.disableImplicitLinking` and `telemetry.enabled: false` are set;
+    - `trustedOrigins` is the base URL, with the `nextCookies()` plugin.
+  - **The sign-up hook** calls `createPersonalWorkspace(db, user.id)` after Better Auth's transaction. A failure is logged by name only, and the sign-up stands; the home page makes the workspace later (DL-T16).
+  - **`disableOriginCheck: false` is set explicitly.** Better Auth skips its origin and `callbackURL` checks when `NODE_ENV` is `test` or `TEST` is set. Saying it in the config keeps them on in every environment, tests included. A test proves that a sign-in asking to come back to another site gets 403. It got 200 before the line was added.
+  - **Logging:** Better Auth's warnings and errors go to `console.error` with `[auth]`. An error object among them goes through `logUnexpected` (name, code and stack only), per the staff rule.
+  - **`readAuthConfig(env)`** reads `BETTER_AUTH_SECRET` (at least 32 characters), `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, trimmed. A failure names the missing variables, never a value.
+  - **`getAuth()`** makes one instance on first use, kept on `globalThis`, so `next build` needs none of the variables.
+- **`src/app/api/auth/[...all]/route.ts`:** `toNextJsHandler` over `getAuth().handler`, with `force-dynamic` and the Node runtime. The build lists it as a dynamic route.
+- **The AuthPort:**
+  - **`index.ts`** adds `requireUser()`, which throws `Unauthorized`, and `SignedInUser`, which adds `email`, `name` and `approved` to `CurrentUser`. Its `approved` is the session cache's copy, for screens only, since the scopes read it fresh.
+  - **`currentUser.betterAuth.ts`:** `userFromHeaders(auth, headers)`, and `getCurrentUser()` over `headers()`.
+- **`.env.local.example`** documents the four variables and the Google redirect URI, `<BETTER_AUTH_URL>/api/auth/callback/google`.
+- **Deviations from the plan:**
+  - **The AuthPort still answers with Supabase.** `index.ts` keeps exporting `currentUser.supabase`, because sign-in still goes through Supabase. If Better Auth answered now, the note document route would turn away every signed-in local user until DL-T16. DL-T16 moves sign-in over and changes that one import, and `requireUser` follows whichever adapter it is.
+  - **`CurrentUser` stays `{ id }`.** The architect's `{ id, email, name, approved }` is `SignedInUser`, which Better Auth's adapter returns. The scopes and every test need only the id.
+- **Tests:**
+  - **`betterAuth.contract.test.ts`:** 8 per engine, so Postgres and MySQL check the field mapping in CI. They use Better Auth's `testUtils` plugin for sessions, not a Google round trip.
+    - A sign-up lands in `profiles`, not approved, with a UUIDv7 id and a lowercase email, and gets "My Notes".
+    - Sessions land in `session`.
+    - `update-user` changes the name but never `approved`, through the HTTP handler and through `auth.api`.
+    - Email sign-up is refused.
+    - The AuthPort reads approval as the database has it, a blank name as null, and no session or a forged cookie as null.
+    - A Google sign-in starts with this site's callback and a state. A foreign `callbackURL` gets 403.
+    - The linking, telemetry and cookie cache settings are checked.
+  - **`betterAuth.hook.test.ts`:** on SQLite, with `createPersonalWorkspace` mocked to fail, the user is kept and the log has no error message.
+  - **`betterAuth.test.ts`:** `readAuthConfig`.
+  - **Fifteen deliberate breaks; all failed the tests.** Two got through at first, a hook failure that escapes and a blank name kept; the hook test and the blank name check were added for them.
+  - **Totals:** 1117 passed and 1 skipped (1118) in 60 files. Typecheck has 0 errors, and `next build` (with no auth variables set), `check:boundaries` (228 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 to DL-T15), on the next push [go-ahead].
+- **For DL-T16:**
+  - **Needs from the user:**
+    - the localhost redirect URI in Google Cloud: `http://localhost:3000/api/auth/callback/google`;
+    - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`.
+  - **Then:** change the AuthPort's import to `./currentUser.betterAuth`, have `/` call `createPersonalWorkspace` when the workspace is missing, and do a real Google round trip.
