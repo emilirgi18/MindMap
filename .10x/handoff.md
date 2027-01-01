@@ -9,9 +9,9 @@
   - **`lib/actions/images.ts`:** `createImageUpload`.
   - **`lib/imageUpload.ts`:** the browser's PUT, used by `NoteView`.
   - **The image route** is on the AuthPort and the service.
+  - **The live storage check passed** (2027-01-01, with the user's go-ahead): a plain PUT lands, a second one is refused, the bucket refuses HTML, the PNG reads back, and the test folder is removed.
   - **Removed:** `policy/workspaces.ts`.
 - **Waiting on the user:**
-  - **The live storage check** [go-ahead]: `node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=/home/subject18/Documents/MindMap/.env.local scripts/check-storage.ts`. It writes one 1x1 PNG under a new random folder that no workspace has, then removes the folder. It prints statuses only.
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the workspace pages, admin, invites, members and the other actions, until DL-T19 to DL-T23. The site admin's delete still calls `removeWorkspaceImages` until DL-T22.
 - **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T17. That needs the next push [go-ahead].
@@ -20,7 +20,7 @@
   - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
 - **DL-T18 next** (`decisions/senior-engineer/data-layer.md`): `signCollabToken` (`jose` HS256) in `adapters/supabase/realtimeToken.supabase.ts`; `GET /api/realtime/token?notes=…` (at most 5, `read` and `write` topics by scope); the transport calling `realtime.setAuth()` before each join (DL-T1's spike); viewers that never send, and reload the stored document when updates are missing.
 - **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T17 are local commits.
-- **Nothing live changed.**
+- **Nothing live changed** beyond the storage check's one test file, which was removed.
 
 ## Earlier: DL-T16 (2027-01-01)
 

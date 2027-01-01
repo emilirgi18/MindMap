@@ -214,7 +214,7 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - **The adapter is `src/server/adapters/supabase/storage.supabase.ts`,** where the boundary rule keeps Supabase.
   - **Reads are signed with the service role too,** so the app's check is the only guard. A storage fault on read answers 500, no longer 404.
   - **`removeWorkspaceImages` stays** as a wrapper for the admin action until DL-T22.
-  - **The live test is `npm run storage:check`,** under a random folder no workspace has. It waits for the user's go-ahead.
+  - **The live test is `npm run storage:check`,** under a random folder no workspace has. It passed on 2027-01-01 with the user's go-ahead: a plain `PUT` with a raw body lands.
   - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T18 Realtime.**

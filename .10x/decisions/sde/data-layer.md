@@ -837,7 +837,7 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - `http://localhost:3000/api/auth/callback/google` as a redirect URI on the OAuth client;
   - the user's own sign-in in the pane.
 
-## DL-T17 StoragePort, upload and image route: done; the live round trip waits for a go-ahead (2027-01-01)
+## DL-T17 StoragePort, upload and image route: done, live round trip passed (2027-01-01)
 - **`src/server/storage/index.ts`** is the whole StoragePort now:
   - `createUploadUrl(path, contentType) → { url, headers }`;
   - `createReadUrl(path, seconds) → string | null`, where null means no such file;
@@ -872,7 +872,15 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   4. the PNG read back through a signed URL;
   5. a missing file reading as none;
   6. the folder removed, even when a step fails, and the file gone.
-  - It prints statuses only. It ran once without settings and refused by name; **the live run waits for the user's go-ahead.**
+  - It prints statuses only. Without settings it refuses by name.
+  - **Live run, 2027-01-01,** with the user's go-ahead ("Run the live check"), using the main checkout's `.env.local`. All 7 steps passed:
+    - the plain PUT answered 200;
+    - the second PUT to the same URL answered 400, so there is no overwrite;
+    - the HTML file answered 400, refused by the bucket's type list;
+    - the PNG read back with 200, `image/png` and 70 bytes;
+    - a missing file read as null;
+    - 1 file was removed, and afterwards the file read as null.
+    - So a signed upload URL takes a plain `PUT` with a raw body, the question the senior-engineer plan left open. Nothing else in live storage was touched, and the database wasn't used.
 - **Changes from the plan:**
   - **Reads are signed with the service role too.** Today they are signed as the user, so the bucket's read policy was a second guard. With Better Auth there is no Supabase user, so the app's check is the only guard, as it already is for every other read.
   - **A storage fault on read is 500** (logged), no longer the 404 it shared with a missing file.
