@@ -1,7 +1,7 @@
 import type { Insertable, Selectable } from 'kysely'
 import type { Database } from '@/server/db'
 import { testId, testMember, testProfile, testWorkspace, type TestDb } from '@/server/db/testing'
-import { toDbBool, toDbTime } from '@/server/db/values'
+import { newId, toDbBool, toDbTime } from '@/server/db/values'
 import { writeWorkspace, type WorkspaceWriter } from '../scope'
 
 // A workspace with one member of each role, for repository contract tests.
@@ -15,20 +15,26 @@ export interface RepoFixture {
   /** Runs fn in writeWorkspace for this user, in W unless another workspace is given. */
   write<T>(user: string, fn: (w: WorkspaceWriter) => Promise<T>, workspaceId?: string): Promise<T>
   addFolder(row: { id: string; workspaceId?: string; parentId?: string | null; name?: string; deleted?: boolean; createdAt?: string }): Promise<void>
-  addNote(row: {
-    id: string
-    workspaceId?: string
-    folderId?: string | null
-    title?: string
-    restricted?: boolean
-    deleted?: boolean
-    updatedAt?: string
-  }): Promise<void>
+  addNote(row: NoteSpec): Promise<void>
+  /** A whole notes row, for inserting many at once. */
+  noteRow(row: NoteSpec): Insertable<Database['notes']>
+  addLink(sourceId: string, targetId: string): Promise<void>
+  addTags(noteId: string, names: readonly string[]): Promise<void>
   note(id: string): Promise<Selectable<Database['notes']>>
   folder(id: string): Promise<Selectable<Database['folders']>>
 }
 
 const OLD = '2020-01-01T00:00:00.000Z'
+
+export interface NoteSpec {
+  id: string
+  workspaceId?: string
+  folderId?: string | null
+  title?: string
+  restricted?: boolean
+  deleted?: boolean
+  updatedAt?: string
+}
 
 /** Sets up the users and two shared workspaces (W, where each role is a member, and OTHER, the owner's alone). */
 export async function repoFixture(t: TestDb, label: string): Promise<RepoFixture> {
@@ -69,24 +75,36 @@ export async function repoFixture(t: TestDb, label: string): Promise<RepoFixture
       }
       await t.db.insertInto('folders').values(row).execute()
     },
-    async addNote({ id, workspaceId = W, folderId = null, title = 'Note', restricted = false, deleted = false, updatedAt = OLD }) {
-      const row: Insertable<Database['notes']> = {
-        id,
-        workspace_id: workspaceId,
-        user_id: U.owner,
-        title,
-        body: '',
-        restricted: toDbBool(restricted),
-        yjs_state: null,
-        folder_id: folderId,
-        deleted_at: deleted ? toDbTime(OLD) : null,
-        created_at: toDbTime(OLD),
-        updated_at: toDbTime(updatedAt),
-      }
-      await t.db.insertInto('notes').values(row).execute()
+    noteRow,
+    async addNote(spec) {
+      await t.db.insertInto('notes').values(noteRow(spec)).execute()
+    },
+    async addLink(sourceId, targetId) {
+      await t.db.insertInto('note_links').values({ id: newId(), source_id: sourceId, target_id: targetId }).execute()
+    },
+    async addTags(noteId, names) {
+      if (names.length === 0) return
+      await t.db.insertInto('tags').values(names.map((name) => ({ id: newId(), note_id: noteId, name }))).execute()
     },
     note: (id) => t.db.selectFrom('notes').selectAll().where('id', '=', id).executeTakeFirstOrThrow(),
-    folder: async (id) => t.db.selectFrom('folders').selectAll().where('id', '=', id).executeTakeFirstOrThrow(),
+    folder: (id) => t.db.selectFrom('folders').selectAll().where('id', '=', id).executeTakeFirstOrThrow(),
+  }
+
+  function noteRow({ id, workspaceId = W, folderId = null, title = 'Note', restricted = false, deleted = false, updatedAt = OLD }: NoteSpec) {
+    const row: Insertable<Database['notes']> = {
+      id,
+      workspace_id: workspaceId,
+      user_id: U.owner,
+      title,
+      body: '',
+      restricted: toDbBool(restricted),
+      yjs_state: null,
+      folder_id: folderId,
+      deleted_at: deleted ? toDbTime(OLD) : null,
+      created_at: toDbTime(OLD),
+      updated_at: toDbTime(updatedAt),
+    }
+    return row
   }
 }
 

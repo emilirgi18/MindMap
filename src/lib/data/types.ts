@@ -17,3 +17,40 @@ export interface TreeFolder {
   readonly name: string
   readonly parent_id: string | null
 }
+
+/** A note named in a list: links, backlinks, search results. The title as stored; screens show "Untitled" for an empty one. */
+export interface NoteTitle {
+  readonly id: string
+  readonly title: string
+}
+
+/** A note's links: the notes it links to, and the notes that link to it. Both ends are always visible notes. */
+export interface NoteLinks {
+  readonly links: readonly NoteTitle[]
+  readonly backlinks: readonly NoteTitle[]
+}
+
+/** A note in the graph. */
+export interface GraphNote {
+  readonly id: string
+  readonly title: string
+  readonly folder_id: string | null
+  readonly restricted: boolean
+}
+
+/** A link in the graph, between two of its notes. */
+export interface GraphLink {
+  readonly source_id: string
+  readonly target_id: string
+}
+
+export interface Graph {
+  readonly nodes: readonly GraphNote[]
+  readonly links: readonly GraphLink[]
+}
+
+/** One tag on one note, for lists that show many notes' tags. */
+export interface NoteTag {
+  readonly note_id: string
+  readonly name: string
+}

@@ -39,6 +39,29 @@ export async function listTree(w: WorkspaceReader | WorkspaceWriter): Promise<Tr
   }))
 }
 
+/**
+ * The note's id, parsed, and whether it is restricted, when this actor may
+ * see it: in this workspace, outside the trash, and unrestricted unless the
+ * actor is an owner or admin. NotFound otherwise.
+ */
+export async function requireVisibleNote(
+  w: WorkspaceReader | WorkspaceWriter,
+  noteId: string,
+): Promise<{ id: string; restricted: boolean }> {
+  const id = parseId(noteId)
+  if (id === null) throw new NotFound()
+  let query = w.db
+    .selectFrom('notes')
+    .select(['id', 'restricted'])
+    .where('id', '=', id)
+    .where('workspace_id', '=', w.workspaceId)
+    .where('deleted_at', 'is', null)
+  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
+  const row = await query.executeTakeFirst()
+  if (!row) throw new NotFound()
+  return { id, restricted: fromDbBool(row.restricted) }
+}
+
 function title(value: string): string {
   const parsed = parseTitle(value)
   if (parsed === null) throw new BadRequest(`A title is at most ${NOTE_TITLE_MAX} characters.`)

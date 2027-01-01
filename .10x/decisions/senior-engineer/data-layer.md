@@ -127,6 +127,11 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - **Links:** join `notes` twice, both ends filtered. The graph returns visible notes plus the links between them.
 - **Tags:** names are normalized as today (read `TagsPanel`), and added with `insertIgnore` on `(note_id, name)`.
 - **Search:** `lower(title) like lower(?) escape '\'` with a limit of 20.
+- **Done in DL-T11 (2027-01-01):** `repos/links.ts`, `repos/tags.ts` and `repos/search.ts`. Changes from this plan:
+  - **Search escapes with `!`,** as changed in DL-T3.
+  - **Tags change by adding and removing,** so edits merge.
+  - **`byTitle`** was added for wikilinks, with the helper `equalsTextIgnoringCase`.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T12 Board and timeline.**
 - **Port** the S-R2-1 fixes from `kanban.ts`: columns are checked against the workspace, and every update matches `workspace_id`.

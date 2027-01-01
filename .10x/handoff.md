@@ -1,6 +1,23 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T10, 2027-01-01) → **To:** SDE, DL-T11 (links, tags and search repositories)
+**From:** SDE (`data-layer` DL-T11, 2027-01-01) → **To:** SDE, DL-T12 (board and timeline repositories)
+
+- **DL-T11 done** (`decisions/sde/data-layer.md`):
+  - **`repos/links.ts`:** `forNote`, `graph`, `add` and `remove`. A link shows only when both ends are visible.
+  - **`repos/tags.ts`:** `forNote`, `forNotes`, `workspaceNames` and `change({ add, remove })`.
+  - **`repos/search.ts`:** `titles` (escaped `LIKE`, 20 at most) and `byTitle` (for wikilinks).
+  - **`notes.requireVisibleNote`**, **`parseTag`**, and **`equalsTextIgnoringCase`** in `sql.ts`.
+- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 and DL-T11. That needs the next push [go-ahead].
+- **Still open for the user:** whether deleting a folder also trashes what's in it (DL-T10, below).
+- **DL-T12 next:**
+  - **Port** the S-R2-1 fixes from `kanban.ts`: columns are checked against the workspace, and every update matches `workspace_id`.
+  - **Reorders** update each id and count matched rows. If one is short, throw `NotFound`, so the transaction rolls back.
+  - **Deleting a column** unassigns its notes, within this workspace only.
+  - **A card's note** comes from `requireVisibleNote`, checked as links and tags are: viewers first, then with its real `restricted`.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record, DL-T10 and DL-T11 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T10 (2027-01-01)
 
 - **DL-T10 done** (`decisions/sde/data-layer.md`):
   - **`repos/notes.ts`:** `listTree`, `create`, `rename`, `move`, `setRestricted` and `softDelete`.
@@ -10,13 +27,6 @@
   - **The test fixture:** `src/server/repos/testing/fixture.ts`.
 - **Open for the user:** folder delete marks only the folder, as today. The plan said recursive. Decide before the sidebar is wired.
 - **Not run yet:** Postgres 17 and MySQL 8.4 (the recursive query among them). That needs the next push [go-ahead].
-- **DL-T11 next:**
-  - **Links:** join `notes` twice and filter both ends with `seesRestricted`. The graph returns the visible notes and the links between them.
-  - **Tags:** normalize names as `TagsPanel` does today, and add them with `insertIgnore` on `(note_id, name)`.
-  - **Search:** titles by escaped `LIKE`, at most 20.
-  - **Writes** go through `w.require(...)` and `expectOne`, inside `fn` on `w.db` only.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record (`97910ef`) and DL-T10 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T9 (2026-12-31)
 

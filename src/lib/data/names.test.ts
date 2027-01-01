@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOLDER_NAME_MAX, NOTE_TITLE_MAX, parseName, parseTitle } from './names'
+import { FOLDER_NAME_MAX, NOTE_TITLE_MAX, parseName, parseTag, parseTitle, TAG_NAME_MAX } from './names'
 
 describe('parseName', () => {
   it('trims and keeps names of 1 to max characters', () => {
@@ -22,5 +22,17 @@ describe('parseTitle', () => {
 
   it.each(['x'.repeat(NOTE_TITLE_MAX + 1), 'line\nbreak', 'a\u007fb', null, undefined, 1, []])('refuses %j', (value) => {
     expect(parseTitle(value)).toBeNull()
+  })
+})
+
+describe('parseTag', () => {
+  it('trims and lower-cases, as tags are stored', () => {
+    expect(parseTag('  Work ')).toBe('work')
+    expect(parseTag('ÉTÉ')).toBe('été')
+    expect(parseTag('x'.repeat(TAG_NAME_MAX))).toHaveLength(TAG_NAME_MAX)
+  })
+
+  it.each(['', '  ', 'x'.repeat(TAG_NAME_MAX + 1), 'a\nb', null, 7])('refuses %j', (value) => {
+    expect(parseTag(value)).toBeNull()
   })
 })

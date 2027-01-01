@@ -79,6 +79,15 @@ export function containsText(column: string, term: string): RawBuilder<SqlBool> 
 }
 
 /**
+ * True where `column` equals `text`, ignoring case. Both sides go through the
+ * database's lower(), so each engine folds them the same way; LIKE isn't
+ * used, so `%` and `_` in the text are plain characters.
+ */
+export function equalsTextIgnoringCase(column: string, text: string): RawBuilder<SqlBool> {
+  return sql<SqlBool>`lower(${sql.ref(column)}) = lower(${text})`
+}
+
+/**
  * Locks the selected rows until the transaction ends (FOR UPDATE). SQLite has
  * no row locks and needs none: its writes already run one at a time.
  */

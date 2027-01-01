@@ -25,7 +25,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **Inside `writeWorkspace`'s `fn`,** use only `w.db`, the transaction. SQLite and PGlite have one connection, which the transaction holds, so a query on the outer `db` waits forever (DL-T9).
 - **Ids from outside** (URL, form, body) go through `parseId` (`src/lib/data/ids.ts`) before a query. The scopes and the facts query do this already (DL-T9).
 - **Restricted notes:** every note read and write adds `restricted = false` unless `seesRestricted(w)` (`repos/shared.ts`). So for an editor a restricted note is `NotFound`, as if it weren't there, and no read happens before the write (DL-T10).
-- **Names and titles** from outside go through `parseName` or `parseTitle` (`src/lib/data/names.ts`). A failure is `BadRequest` (DL-T10).
+- **Names and titles** from outside go through `parseName` or `parseTitle` (`src/lib/data/names.ts`), and tags through `parseTag`. A failure is `BadRequest` (DL-T10, DL-T11).
+- **Links and tags** are read and written only through visible notes (`requireVisibleNote`, or the same conditions in a join). A link needs both ends visible (DL-T11).
+- **Writes that depend on a note** first check the action on an unrestricted note, which refuses viewers before anything is read. They then load the note and check again with its real `restricted` (DL-T11).
 - **Success** is counted in matched rows, `Number(result.numUpdatedRows)` or `numDeletedRows`, never changed rows.
   - The `mysql2` pool sets the `FOUND_ROWS` client flag.
   - A contract test updates a row to its own values and expects 1 on all three engines.
@@ -38,7 +40,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - `mysql2` uses `timezone: 'Z'`, and each connection sets `time_zone = '+00:00'`. On SQLite the connection wrapper stores a `Date` as ISO text ending in `Z` (Better Auth's format), so text order is time order. Changed in DL-T3: times were to be bound as text.
 - **Ids:** `newId()` from `uuid` v7. Existing v4 ids stay.
 - **Unique pairs** (tags, links): `insertIgnore(executor, table, values, conflictColumns)` uses `onConflict(...).doNothing()` on Postgres and SQLite. On MySQL it uses a no-op `ON DUPLICATE KEY UPDATE`, not `INSERT IGNORE`, which would also hide foreign-key errors (changed in DL-T3). It returns nothing. `upsert(...)` writes one row, with `onConflict(...).doUpdateSet` or `onDuplicateKeyUpdate`.
-- **Search:** `containsText(column, term)`, which is `lower(col) LIKE ? ESCAPE '!'` with the term lowercased and passed through `escapeLike()`. `!` replaced a backslash in DL-T3, because MySQL writes a backslash in `ESCAPE` differently.
+- **Search:** `containsText(column, term)`, which is `lower(col) LIKE ? ESCAPE '!'` with the term lowercased and passed through `escapeLike()`. `!` replaced a backslash in DL-T3, because MySQL writes a backslash in `ESCAPE` differently. An exact match ignoring case uses `equalsTextIgnoringCase(column, text)`, which is `lower(col) = lower(?)`, never `LIKE` (DL-T11).
 - **Trees:** `WITH RECURSIVE` through Kysely's `withRecursive`.
 - **Dialect branches** live only in `src/server/db/`, through `dialectOf(executor)`. Repositories and services stay dialect-free. Row locks use `forUpdate(executor, query)`.
 - **Column types:**

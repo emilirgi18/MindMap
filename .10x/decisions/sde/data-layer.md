@@ -529,3 +529,55 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **For later tasks:**
   - **DL-T11:** links, tags and search reuse `seesRestricted` and `expectOne`. The graph filters both ends of a link.
   - **Wiring the sidebar:** the layout's `NoteListItem` still has `dm_only`, so switching it to `listTree` maps `restricted`. The routes map `BadRequest`, `NotFound` and `Forbidden`.
+
+## DL-T11 Links, tags and search: done (2027-01-01)
+- **Visible means:** in this workspace, outside the trash, and unrestricted unless the actor is an owner or admin. `notes.requireVisibleNote(w, id)` returns `{ id, restricted }` for such a note, else `NotFound`. Links, tags and search all use it or the same conditions.
+- **`src/server/repos/links.ts`:**
+  - **`forNote(w, noteId)`** returns `{ links, backlinks }` as `{ id, title }`, sorted by title. A link is listed only when its other end is visible. Today a link to a trashed or restricted note showed as "Untitled", and only the source note was checked (spec §7, "slightly tighter").
+  - **`graph(w)`:** the 500 most recently edited visible notes (`GRAPH_NOTE_LIMIT`, as today's graph page), as `{ id, title, folder_id, restricted }`. Links join `notes` at both ends, each end filtered, and links to a note past the limit are dropped.
+  - **`add(w, source, target)`** uses `insertIgnore` on `(source_id, target_id)`; adding a link that exists changes nothing.
+  - **`remove(w, source, target)`:** removing a link that's already gone changes nothing, as today. Another tab may have removed it.
+  - **Checks for both:**
+    - `link.write` on an unrestricted note first, which refuses viewers before anything is read.
+    - Then both ends must be visible.
+    - Then `link.write` with `restricted` set when either end is.
+    - So an editor gets `NotFound` for a restricted end; owners and admins may link it.
+  - **Self-links are allowed,** as today.
+- **`src/server/repos/tags.ts`:**
+  - **`forNote(w, noteId)`:** the note's names, sorted.
+  - **`forNotes(w, noteIds)`:** `{ note_id, name }` for the sidebar and the search palette, at most 200 ids (`TREE_NOTE_LIMIT`). Ids that aren't UUIDs or aren't visible are left out.
+  - **`workspaceNames(w)`:** every name on visible notes, once each, for the suggestions as you type.
+  - **`change(w, noteId, { add, remove })`** returns the note's tags afterwards.
+    - Changes merge, as today's add-or-delete calls do, so a tab that hadn't seen another tab's new tag doesn't remove it.
+    - At most 50 names per call (`TAG_CHANGE_MAX`). A name in both lists is removed.
+    - The checks follow the same order as links.
+- **`src/lib/data/names.ts`:** `parseTag` trims and lower-cases, as `TagsPanel` does today. A tag is 1 to 100 characters (`TAG_NAME_MAX`, the column's `varchar(100)` on MySQL), with no control characters.
+- **`src/server/repos/search.ts`:**
+  - **`titles(w, text, { exclude? })`:** titles containing the text, ignoring case, through `containsText`. `%`, `_` and `!` match themselves. Newest edit first, at most 20 (`SEARCH_LIMIT`).
+    - Empty text, or text longer than a title can be, finds nothing.
+    - `exclude` takes at most 200 ids, such as the note itself and the notes it already links to, so the limit still holds after them.
+  - **`byTitle(w, title)`**, for wikilinks: the id of the one visible note with exactly that title, ignoring case. Null for none or more than one, as today, where an ambiguous title stays unresolved.
+- **`src/server/db/sql.ts`:** new `equalsTextIgnoringCase(column, text)`, which is `lower(col) = lower(?)`. Both sides fold on the database, so each engine agrees with itself. Today's wikilink lookup used `ilike` with the title as the pattern, so a `%` or `_` in a title acted as a wildcard.
+- **`src/lib/data/types.ts`** adds `NoteTitle`, `NoteLinks`, `GraphNote`, `GraphLink`, `Graph` and `NoteTag`.
+- **Deviations from the plan:**
+  - **`byTitle` and `equalsTextIgnoringCase` are new.** The wikilink extension needs an exact-title lookup, and the plan had only the contains search.
+  - **Search uses `!` as its escape character,** not a backslash, as changed in DL-T3.
+  - **Tags change by adding and removing,** not by replacing the list, so concurrent edits merge as they do today.
+  - **The note's graph panel** reads every note today, with no limit of its own. Through `graph(w)` it gets the 500 most recent, the same as the graph page.
+  - **Link lists are sorted by title.** Today they came in stored order.
+- **Tests:**
+  - **`links.contract.test.ts`:** 8 cases per engine, including 503 notes for the graph limit.
+  - **`tags.contract.test.ts`:** 9 per engine, including a 100-character `é` name for MySQL's `varchar(100)`.
+  - **`search.contract.test.ts`:** 7 per engine.
+  - **`helpers.contract.test.ts`:** one case more, for `equalsTextIgnoringCase`. **`names.test.ts`:** 8 `parseTag` cases.
+  - **The fixture** gains `noteRow` (for multi-row inserts with every column named), `addLink` and `addTags`.
+  - **Twenty deliberate breaks:** 18 failed the tests.
+    - **Caught:** the other end's restricted, trash or workspace filter dropped; links past the limit kept; a link's target not checked; viewers allowed to link or tag; restricted notes visible through `requireVisibleNote`; restricted tags in `forNotes`; trashed notes' names and duplicates in `workspaceNames`; names not lower-cased; remove skipped; restricted notes in search; no search limit; `exclude` ignored; the first of two titles taken; `LIKE` instead of equality.
+    - The two viewer breaks were missed at first, because the second check also refuses viewers. A case now proves a viewer gets `Forbidden` even for a note they can't see, and both fail.
+    - **Missed:** the graph's SQL filters on the target's restricted flag and workspace. The final step keeps only links between the notes shown, and those are visible, so the result is the same. The SQL filters only limit the rows read.
+  - **Totals:** 951 passed and 1 skipped (952) in 49 files. Typecheck has 0 errors, and `next build`, `check:boundaries` (204 files) and `git diff --check` pass.
+  - **Not run yet:** Postgres 17 and MySQL 8.4 (DL-T10 and DL-T11), on the next push [go-ahead].
+- **Known limit:** on SQLite, `lower()` folds ASCII letters only, so locally "CAFÉ" doesn't find "café". Postgres and MySQL fold them.
+- **For later tasks:**
+  - **DL-T12:** the board and timeline take a note's restricted from `requireVisibleNote`, with the same check order.
+  - **Wiring:** the panels show "Untitled" for an empty title, as today; the repositories return titles as stored.

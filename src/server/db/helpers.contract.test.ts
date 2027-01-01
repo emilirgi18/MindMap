@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { dialectOf } from './index'
-import { containsText, forUpdate, insertIgnore, upsert } from './sql'
+import { containsText, equalsTextIgnoringCase, forUpdate, insertIgnore, upsert } from './sql'
 import { clearTables, testEngines, testId, testMember, testNote, testProfile, testWorkspace, type TestDb } from './testing'
 import { fromDbBool, fromDbTime, newId, toDbBool, toDbTime } from './values'
 
@@ -131,6 +131,18 @@ for (const engine of testEngines()) {
       expect(await find('!')).toEqual(['A!B'])
       expect(await find('LOR')).toEqual(['Lore'])
       expect(await find('')).toEqual(await tagNames())
+    })
+
+    it('equalsTextIgnoringCase matches the whole text, ignoring case, with wildcards as text', async () => {
+      for (const name of ['a%b', 'a_b', 'axb', 'Lore', 'Lorem']) {
+        await t.db.insertInto('tags').values({ id: newId(), note_id: NOTE, name }).execute()
+      }
+      const find = async (text: string) =>
+        (await t.db.selectFrom('tags').select('name').where(equalsTextIgnoringCase('tags.name', text)).execute()).map((r) => r.name).sort()
+      expect(await find('LORE')).toEqual(['Lore'])
+      expect(await find('a_b')).toEqual(['a_b'])
+      expect(await find('a%b')).toEqual(['a%b'])
+      expect(await find('lor')).toEqual([])
     })
 
     it('forUpdate locks inside a transaction, and a failed transaction rolls back', async () => {
