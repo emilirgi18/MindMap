@@ -12,9 +12,13 @@ import { inReadOnlySnapshot } from './readOnly.ts'
 // query touches a row of app data, so everything it returns is safe to print.
 //
 // The reads run with search_path set to pg_catalog alone, so every name in a
-// definition comes out schema-qualified the same way on both sides.
+// definition comes out schema-qualified the same way on both sides. Lists
+// (grants, roles, settings) come back as arrays and are sorted here, not in
+// SQL: live sorts text by its collation, case-insensitively, and PGlite by
+// byte, so an ORDER BY there put PUBLIC in different places (DL-T29's first
+// live run).
 
-/** Each part of the catalog, and the query that lists it. Every query returns a unique `key` and text fields. */
+/** Each part of the catalog, and the query that lists it. Every query returns a unique `key`, and text or text[] fields. */
 const SECTIONS = {
   tables: `
     select c.relname as key, c.relkind::text as kind, c.relrowsecurity::text as rls,
@@ -40,18 +44,18 @@ const SECTIONS = {
     select tablename || ' ' || indexname as key, indexdef as def
     from pg_indexes where schemaname = 'public'`,
   policies: `
-    select schemaname || '.' || tablename || ' ' || policyname as key, permissive, roles::text as roles, cmd,
+    select schemaname || '.' || tablename || ' ' || policyname as key, permissive, roles::text[] as roles, cmd,
       qual, with_check
     from pg_policies where schemaname in ('public', 'storage', 'realtime')`,
   // The body as a hash; a function an extension owns (pg_trgm's) is left out.
   functions: `
     select p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as key,
       pg_get_function_result(p.oid) as returns, l.lanname as language, p.prosecdef::text as security_definer,
-      p.provolatile::text as volatility, coalesce(array_to_string(p.proconfig, ' '), '') as config,
+      p.provolatile::text as volatility, coalesce(p.proconfig, '{}')::text[] as config,
       md5(p.prosrc) as body_md5,
-      array_to_string(array(
+      array(
         select coalesce(nullif(a.grantee::regrole::text, '-'), 'PUBLIC') || ':' || a.privilege_type
-        from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a order by 1), ' ') as grants
+        from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a)::text[] as grants
     from pg_proc p
     join pg_language l on l.oid = p.prolang
     where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
@@ -69,7 +73,7 @@ const SECTIONS = {
   // left out: the two sides may run different versions.
   tableGrants: `
     select c.relname || ' ' || coalesce(nullif(a.grantee::regrole::text, '-'), 'PUBLIC') as key,
-      string_agg(a.privilege_type, ' ' order by a.privilege_type) as privileges
+      array_agg(a.privilege_type)::text[] as privileges
     from pg_class c
     cross join lateral aclexplode(c.relacl) a
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
@@ -77,7 +81,7 @@ const SECTIONS = {
     group by 1`,
   columnGrants: `
     select c.relname || '.' || att.attname || ' ' || coalesce(nullif(a.grantee::regrole::text, '-'), 'PUBLIC') as key,
-      string_agg(a.privilege_type, ' ' order by a.privilege_type) as privileges
+      array_agg(a.privilege_type)::text[] as privileges
     from pg_class c
     join pg_attribute att on att.attrelid = c.oid
     cross join lateral aclexplode(att.attacl) a
@@ -88,7 +92,7 @@ const SECTIONS = {
     from pg_publication_tables where pubname = 'supabase_realtime'`,
   buckets: `
     select id as key, coalesce(public::text, '') as public, coalesce(file_size_limit::text, '') as file_size_limit,
-      coalesce(array_to_string(allowed_mime_types, ' '), '') as allowed_mime_types
+      coalesce(allowed_mime_types, '{}')::text[] as allowed_mime_types
     from storage.buckets`,
 } as const
 
@@ -102,10 +106,15 @@ export interface CatalogRow {
 
 export type Catalog = Readonly<Record<SectionName, readonly CatalogRow[]>>
 
-function toRow(row: Record<string, unknown>): CatalogRow {
+/** A catalog query's row as text fields; a list is sorted by code unit, whatever the database's collation. */
+export function catalogRow(row: Record<string, unknown>): CatalogRow {
   const { key, ...rest } = row
   const fields: Record<string, string | null> = {}
-  for (const [name, value] of Object.entries(rest)) fields[name] = value === null || value === undefined ? null : String(value)
+  for (const [name, value] of Object.entries(rest)) {
+    if (value === null || value === undefined) fields[name] = null
+    else if (Array.isArray(value)) fields[name] = value.map(String).sort().join(' ')
+    else fields[name] = String(value)
+  }
   return { key: String(key), fields }
 }
 
@@ -116,7 +125,7 @@ export async function readCatalog(db: Kysely<any>): Promise<Catalog> {
     const catalog = {} as Record<SectionName, CatalogRow[]>
     for (const name of SECTION_NAMES) {
       const { rows } = await sql.raw<Record<string, unknown>>(SECTIONS[name]).execute(trx)
-      catalog[name] = rows.map(toRow).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      catalog[name] = rows.map(catalogRow).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     }
     return catalog
   })

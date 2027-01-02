@@ -1,6 +1,6 @@
 
 
-## DL-T29 The drift check and the backup export: built (2027-01-02), not yet run on live
+## DL-T29 The drift check and the backup export: built, and the drift check run on live (2027-01-02)
 - **`src/server/db/readOnly.ts`:** `inReadOnlySnapshot(db, fn)` runs `fn` in one transaction whose first statement is `set transaction isolation level repeatable read, read only`. It checks both settings before calling `fn`, so every query sees one moment and Postgres refuses any write (SQLSTATE 25006). The statement is sent as SQL rather than through Kysely's builder, so it doesn't depend on the dialect passing it on.
 - **`src/server/db/drift.ts`:** `readCatalog(db)` reads 11 sections in one snapshot:
   - tables (kind, RLS on and forced, replica identity) and columns (type, nullability, default, generated, identity);
@@ -9,6 +9,7 @@
   - triggers on public's tables and those elsewhere that call a public function (`auth.users`' sign-up trigger), with whether each is enabled;
   - table and column grants, the `supabase_realtime` publication's tables, and the storage buckets.
   - The reads run with `search_path` set to `pg_catalog` alone, so every name comes out schema-qualified the same way on both sides.
+  - Lists (grants, privileges, roles, settings, MIME types) come back as `text[]` and `catalogRow` sorts them in JavaScript, by code unit. Live sorts text by its collation, case-insensitively, so an `ORDER BY` in SQL put `PUBLIC` in a different place there (below).
   - Left out, so that different Postgres versions compare equal: newer Postgres's NOT NULL rows in `pg_constraint` (columns cover them), Postgres 17's MAINTAIN privilege, and functions an extension owns (`pg_trgm`).
   - `diffCatalogs(live, migrations)` lists what is only on live, missing on live, or different field by field. `formatDrift` prints it. `runDriftCheck(db, openReplay)` refuses a database without `auth.users`, then reads live's catalog and a fresh replay's, and closes the replay.
 - **On the replay,** the catalog counts match the spec and the DL-T4 comparison: 9 tables, 54 columns, 30 constraints, 32 indexes, 39 policies, 13 functions and 6 triggers. There are also 36 table grants, 7 column grants, 3 publication tables and 1 bucket.
@@ -27,15 +28,20 @@
   - **Functions are compared by their attributes and a hash of the body** (`prosrc`), not `pg_get_functiondef`, whose text can change between Postgres versions.
   - **Added:** RLS flags, replica identity, whether each trigger is enabled, the publication and the buckets. DL-T5 found the publication differs on live.
   - **The export is also loaded into a replay** after it is written (spec §10: "checked by loading it into PGlite"), not just counted.
-- **Expected on live,** from DL-T5: live's `supabase_realtime` publication holds no tables, so the check will report `notes`, `tags` and `note_links` as missing from it. This is harmless, because the new app uses no `postgres_changes`.
-- **Tried without live:** both scripts load under Node and refuse without a database setting, or with SQLite (exit 2). Nothing else of them ran: their argument handling and printing are checked only by the typecheck.
-- **Tests (42 new):** drift 12, export 24, script output 6. They use PGlite replays and temporary folders; the export test seeds rows in every table, with Unicode, nested JSON and microsecond times, and checks the round trip value by value.
-- **Checks:** 1503 passed and 1 skipped (110 files) in the full run, plus the snapshot guard test added after it (drift 12/12); typecheck 0 errors; boundaries 317 files, nothing listed; build exit 0; `git diff --check` clean.
-- **Deliberate breaks:** all 55 caught, after one test added and one break fixed.
+- **The drift check on live,** 2027-01-02, with the user's go-ahead ("Run the drift check"), using the main checkout's `.env.local` (the pooler). It was read-only and read the catalog only.
+  - **First run:** 14 differences. 11 were false: the same 11 functions had the same five EXECUTE grants, in a different order, because live's collation sorts `PUBLIC` among the lowercase names and PGlite sorts it first. The fix above sorts lists in code. A test re-grants in another order, and `catalogRow` is tested on its own.
+  - **Second run, after the fix:** 3 differences, all expected from DL-T5. Live's `supabase_realtime` publication holds none of `notes`, `tags` and `note_links`, which `000008` adds.
+  - **Everything else matches the migrations:** 9 tables, 54 columns, 30 constraints, 32 indexes, 39 policies, 13 functions (bodies, settings and grants, `get_invite` and `can_access_collab_topic` closed to `anon`), 6 triggers, 36 table grants, 7 column grants, RLS, replica identity and the bucket.
+  - **No fix migration for the publication:** the old app already runs on live without it, the new one uses no `postgres_changes`, and neither the switch nor its reverse touches the publication. So the rollback target is live as it is. The check exits 1 on this drift, and will go on doing so.
+- **The export is not yet run on live:** it needs its own go-ahead and the user's choice of folder. Its script has only loaded under Node and refused without a database setting, or with SQLite (exit 2). Its argument handling and printing are checked by the typecheck only.
+- **Tests (45 new):** drift 15, export 24, script output 6. They use PGlite replays and temporary folders; the export test seeds rows in every table, with Unicode, nested JSON and microsecond times, and checks the round trip value by value.
+- **Checks:** 1507 passed and 1 skipped (110 files); typecheck 0 errors; boundaries 317 files, nothing listed; build exit 0; `git diff --check` clean.
+- **Deliberate breaks:** all 57 caught, after one test added and one break fixed. Two of them, on the list sorting, came after the live run.
   - **Missed at first:** the snapshot's guard removed. Nothing made the `set transaction` statement fail to take effect, so a test now swaps it for a no-op with a Kysely plugin. The helper must refuse, without running the callback.
   - **A faulty break:** "function grants ignored" added a field instead of hiding the grants. Rewritten to make them a constant, it is caught.
   - **The snapshot:** not read only; read committed; no guard.
   - **The catalog:** no `search_path`; MAINTAIN kept; NOT NULL rows kept; extension functions kept; the `auth.users` trigger lost; storage policies lost; a policy's condition, a function's body or grants, a trigger's enabled state, RLS or defaults ignored; grants without grantee; column grants, the publication or the bucket's `public` flag lost.
+  - **The lists:** left unsorted; read as plain text.
   - **The diff and the output:** the kinds or sides swapped; changes ignored; a missing field not counted as none; whitespace kept; none not shown; a non-Supabase database accepted; the replay left open.
   - **The export:** more auth columns; a public table skipped; a column dropped from rows; any version, format, rows or table name accepted; triggers run on load; unknown columns dropped or unknown tables skipped; a missing count side ignored.
   - **The file:** any suffix; inside a repository; links not followed; an existing file allowed; readable by all; overwriting; a failed file kept; someone else's file removed.

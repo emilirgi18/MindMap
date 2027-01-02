@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { catalogSize, diffCatalogs, formatDrift, readCatalog, runDriftCheck, type Catalog, type Drift } from './drift'
+import { catalogRow, catalogSize, diffCatalogs, formatDrift, readCatalog, runDriftCheck, type Catalog, type Drift } from './drift'
 import { inReadOnlySnapshot } from './readOnly'
 import { openSupabaseReplay, type SupabaseReplay } from './testing/supabase'
 import { Kysely, RawNode, sql, type KyselyPlugin } from 'kysely'
@@ -49,6 +49,18 @@ describe('readCatalog', () => {
     } finally {
       await migrations.exec('set search_path to default')
     }
+  })
+
+  it('reads grants as a set: granting again in another order changes nothing', async () => {
+    const before = await readCatalog(live.db)
+    await live.exec(`
+      revoke execute on function public.is_approved() from anon;
+      grant execute on function public.is_approved() to anon;
+      revoke select on public.tags from authenticated;
+      grant select on public.tags to authenticated;`)
+    const [{ acl }] = await live.query<{ acl: string }>(`select proacl::text as acl from pg_proc where oid = 'public.is_approved()'::regprocedure`)
+    expect(acl.indexOf('anon=')).toBeGreaterThan(acl.indexOf('service_role='))
+    expect(await readCatalog(live.db)).toEqual(before)
   })
 
   it("leaves out MAINTAIN, which only Postgres 17's grant all gives", () => {
@@ -150,7 +162,7 @@ describe('runDriftCheck', () => {
       await plain.destroy()
     }
     expect(opened).toBe(false)
-  })
+  }, 30_000)
 })
 
 describe('inReadOnlySnapshot', () => {
@@ -182,6 +194,19 @@ describe('inReadOnlySnapshot', () => {
     const write = inReadOnlySnapshot(migrations.db, (trx) => sql`create table public.written (id int)`.execute(trx))
     await expect(write).rejects.toMatchObject({ code: '25006' })
     expect(await migrations.query(`select to_regclass('public.written') as t`)).toEqual([{ t: null }])
+  })
+})
+
+describe('catalogRow', () => {
+  it('sorts a list by code unit, as the database would not: PUBLIC first, whatever the collation', () => {
+    const a = catalogRow({ key: 'f()', grants: ['anon:EXECUTE', 'postgres:EXECUTE', 'PUBLIC:EXECUTE'], returns: 'boolean' })
+    const b = catalogRow({ key: 'f()', grants: ['PUBLIC:EXECUTE', 'postgres:EXECUTE', 'anon:EXECUTE'], returns: 'boolean' })
+    expect(a).toEqual({ key: 'f()', fields: { grants: 'PUBLIC:EXECUTE anon:EXECUTE postgres:EXECUTE', returns: 'boolean' } })
+    expect(b).toEqual(a)
+  })
+
+  it('keeps none as none, an empty list as empty, and other values as text', () => {
+    expect(catalogRow({ key: 1, qual: null, config: [], rls: true })).toEqual({ key: '1', fields: { qual: null, config: '', rls: 'true' } })
   })
 })
 

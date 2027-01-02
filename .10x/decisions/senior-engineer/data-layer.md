@@ -350,7 +350,8 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - Exports every `public` table, plus `auth.users` (`id`, `email`, `raw_user_meta_data`) and `auth.identities` (`user_id`, `provider`, `provider_id`, `identity_data`).
   - Writes gzip JSON to a path the user picks outside the repository, with file mode 600. Its row counts are checked against the live counts.
 
-- **Built in DL-T29 (2027-01-02), not yet run on live:** the drift check and the export, both on `inReadOnlySnapshot` (`readOnly.ts`). Changes from this plan:
+- **Built in DL-T29 (2027-01-02):** the drift check and the export, both on `inReadOnlySnapshot` (`readOnly.ts`). The drift check ran on live: only the publication's 3 tables differ, accepted without a fix. The export is not yet run. Changes from this plan:
+  - **Lists are sorted in code,** not in SQL: live's collation put `PUBLIC` elsewhere, which showed as 11 false differences on the first live run.
   - **Grants from the ACLs** (`aclexplode`) rather than `information_schema.role_table_grants`, which depends on the current user's roles; column grants too.
   - **Functions by attributes, grants and an md5 of `prosrc`** rather than the full definition text, which can change between Postgres versions.
   - **Also compared:** RLS flags, replica identity, whether triggers are enabled, the publication and the buckets. Left out so versions compare equal: NOT NULL rows in `pg_constraint`, MAINTAIN, and extension-owned functions.

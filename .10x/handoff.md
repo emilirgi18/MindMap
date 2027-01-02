@@ -1,8 +1,8 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T29's live runs, then DL-T30 (the account import and the access check)
+**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T29's export on live, then DL-T30 (the account import and the access check)
 
-- **DL-T29 built** (`decisions/sde/data-layer.md`), not yet run on live:
+- **DL-T29 built** (`decisions/sde/data-layer.md`). The drift check has run on live; the export hasn't:
   - **`npm run drift:check`** (`scripts/drift-check.ts`, `src/server/db/drift.ts`) compares live's catalog with the old Supabase migrations replayed on PGlite: tables, columns, constraints, indexes, policies, functions, triggers, grants, the publication and the buckets. It reads definitions only, in one read-only snapshot.
   - **`npm run export:live -- --out <file>`** (`scripts/export-live.ts`, `src/server/db/liveExport.ts`) writes every public table plus the named `auth.users` and `auth.identities` columns, from one read-only snapshot, to a new `*.json.gz` outside any git repository with mode 600. It then reads the file back and loads it into a replay, and compares the counts.
   - **`inReadOnlySnapshot`** (`readOnly.ts`) is the read-only transaction for every script that reads live, DL-T30's access check included. **`loadExport`** is ready for DL-T31's rehearsal.
@@ -13,9 +13,9 @@
   node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/export-live.ts --out <the user's folder>/mindmap-live-2027-01-02.json.gz
   ```
 
-  - **Expected drift:** the `supabase_realtime` publication's three tables (DL-T5). Anything else gets its own fix migration first (spec §10).
+- **The drift check on live** (2027-01-02, read-only): only the `supabase_realtime` publication's 3 tables differ (`notes`, `tags`, `note_links`, as DL-T5 found), accepted without a fix migration. Everything else matches the migrations. The first run also showed 11 false differences in function grant order, from live's collation; lists are now sorted in code.
 - **Waiting on the user:**
-  - **A go-ahead for each live run,** and for the export, the folder to write to.
+  - **A go-ahead for the export on live,** and the folder to write it to.
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Not run yet:** CI for DL-T10 to DL-T29 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
 - **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.

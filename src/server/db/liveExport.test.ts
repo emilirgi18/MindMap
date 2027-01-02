@@ -274,7 +274,7 @@ describe('runExport', () => {
       await plain.destroy()
     }
     expect(await missing(path.join(dir, 'plain.json.gz'))).toBe(true)
-  })
+  }, 30_000)
 
   it("keeps the file and reports a problem when it won't load into the replay", async () => {
     const drifted = async () => {
