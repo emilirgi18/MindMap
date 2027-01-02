@@ -4,8 +4,12 @@ import { Node, InputRule, mergeAttributes } from '@tiptap/core'
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { toast } from '@emilirgi/ui'
+import { addLink } from '@/lib/actions/links'
+import { createLinkedNote } from '@/lib/actions/notes'
+import { fetchJson } from '@/lib/data/fetchJson'
 import { notifyWorkspaceChanged } from '@/lib/data/revision'
+import { workspaceRoute } from '@/lib/data/useWorkspaceData'
 import { LinkDot } from '@/components/LinkDot'
 
 // ---------------------------------------------------------------------------
@@ -22,56 +26,62 @@ interface WikilinkAttrs {
 // React node view
 // ---------------------------------------------------------------------------
 
-function WikilinkView({ node, updateAttributes }: NodeViewProps) {
+/** The workspace and note being written, as the editor marks them on its element. */
+function editorPlace(): { workspaceId: string; sourceNoteId: string } {
+  const editorEl = document.querySelector('[data-workspace-id]')
+  return {
+    workspaceId: editorEl?.getAttribute('data-workspace-id') ?? '',
+    sourceNoteId: editorEl?.getAttribute('data-note-id') ?? '',
+  }
+}
+
+/** A wikilink in the text: the note it names, linked; or a button to make it. Exported for its tests. */
+export function WikilinkView({ node, updateAttributes }: NodeViewProps) {
   const attrs = node.attrs as WikilinkAttrs
   const router = useRouter()
-  const supabase = createClient()
   const [resolving, setResolving] = useState(!attrs.noteId)
+  // The lookup failed: shown as plain text, so a click can't make a second note of that name.
+  const [unknown, setUnknown] = useState(false)
   const [creating, setCreating] = useState(false)
   const didResolve = useRef(false)
 
   const { title, noteId, href } = attrs
 
+  // A new wikilink: the note of that title (GET /api/w/[id]/notes/by-title), linked from this one.
   useEffect(() => {
     if (noteId || didResolve.current) return
     didResolve.current = true
 
     async function resolve() {
-      const editorEl = document.querySelector('[data-workspace-id]')
-      const workspaceId = editorEl?.getAttribute('data-workspace-id') ?? ''
-      const sourceNoteId = editorEl?.getAttribute('data-note-id') ?? ''
-
+      const { workspaceId, sourceNoteId } = editorPlace()
       if (!workspaceId) { setResolving(false); return }
 
-      const { data: existing } = await supabase
-        .from('notes')
-        .select('id')
-        .eq('workspace_id', workspaceId)
-        .ilike('title', title)
-        .is('deleted_at', null)
-        .maybeSingle()
-
-      if (!existing) {
-        // Note doesn't exist — show as unresolved, don't auto-create
+      let id: string | null
+      try {
+        ;({ id } = await fetchJson<{ id: string | null }>(workspaceRoute(workspaceId, `notes/by-title?title=${encodeURIComponent(title)}`)))
+      } catch (error) {
+        console.error('[wikilink] could not look up', { title, error })
+        setUnknown(true)
+        setResolving(false)
+        return
+      }
+      if (!id) {
+        // No note of that title (or more than one): shown as missing, not made until clicked
         setResolving(false)
         return
       }
 
-      const resolvedHref = `/workspace/${workspaceId}/note/${existing.id}`
-
       if (sourceNoteId) {
-        await supabase.from('note_links').upsert(
-          { source_id: sourceNoteId, target_id: existing.id },
-          { onConflict: 'source_id,target_id', ignoreDuplicates: true },
-        )
-        notifyWorkspaceChanged(workspaceId)
+        const result = await addLink(sourceNoteId, workspaceId, id)
+        if (result.error === undefined) notifyWorkspaceChanged(workspaceId)
+        else console.error('[wikilink] could not link', { title, error: result.error })
       }
 
-      updateAttributes({ noteId: existing.id, href: resolvedHref })
+      updateAttributes({ noteId: id, href: `/workspace/${workspaceId}/note/${id}` })
       setResolving(false)
     }
 
-    resolve().catch(console.error)
+    void resolve()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleClick(e: React.MouseEvent) {
@@ -81,37 +91,27 @@ function WikilinkView({ node, updateAttributes }: NodeViewProps) {
 
   async function handleCreate(e: React.MouseEvent) {
     e.preventDefault()
-    const editorEl = document.querySelector('[data-workspace-id]')
-    const workspaceId = editorEl?.getAttribute('data-workspace-id') ?? ''
-    const sourceNoteId = editorEl?.getAttribute('data-note-id') ?? ''
+    const { workspaceId, sourceNoteId } = editorPlace()
     if (!workspaceId) return
 
     setCreating(true)
-    const { data: created } = await supabase
-      .from('notes')
-      .insert({ workspace_id: workspaceId, title, body: '' })
-      .select('id')
-      .single()
-
-    if (!created) { setCreating(false); return }
-
-    const resolvedHref = `/workspace/${workspaceId}/note/${created.id}`
-
-    if (sourceNoteId) {
-      await supabase.from('note_links').upsert(
-        { source_id: sourceNoteId, target_id: created.id },
-        { onConflict: 'source_id,target_id', ignoreDuplicates: true },
-      )
+    // The note and the link from this one, in one write.
+    const result = await createLinkedNote(sourceNoteId || null, workspaceId, title)
+    if (result.error !== undefined) {
+      setCreating(false)
+      toast({ title: `The note ${title} could not be made`, description: result.error, tone: 'danger' })
+      return
     }
 
+    const resolvedHref = `/workspace/${workspaceId}/note/${result.data.id}`
     notifyWorkspaceChanged(workspaceId)
-    updateAttributes({ noteId: created.id, href: resolvedHref })
+    updateAttributes({ noteId: result.data.id, href: resolvedHref })
     router.push(resolvedHref)
   }
 
   return (
     <NodeViewWrapper as="span" className="wikilink-wrapper">
-      {resolving ? (
+      {resolving || unknown ? (
         <span className="text-muted">{title}</span>
       ) : !href ? (
         <button

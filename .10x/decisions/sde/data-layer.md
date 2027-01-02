@@ -1182,3 +1182,47 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **The timeline:** the answer ignored; the reorder not marked as edited; nobody told; a refused reorder kept.
   - **The graph:** the answer ignored; the layout lost; an unchanged answer redrawn; links not updated. In `graphData`: targets uncounted, untitled, restricted, folder and the size floor lost. In `sameGraph`: name, restricted, folder or size ignored; laid-out ends compared as text; sources, targets or either count unchecked. In `keepLayout`: the old values winning or the layout dropped. In `endId`: objects read as text.
   - **The tree:** the answer or a new layout render ignored; a change not marked as edited; nobody told after a change or a new note; Refresh notes dead; new folders closed. In `treeItems`: every tag on every note, or tags reversed.
+
+## DL-T26 The note's panels, wikilinks, title, restricted switch and palette on the routes: done (2027-01-02)
+- **The board panel (`BoardPanel`)** reads `notes/[noteId]/board` through `useWorkspaceData`: the columns, the note's column and whether it is on the timeline. It starts from the page's values.
+  - Picking a column calls `setNoteColumn` (null takes it off the board; the server puts the card at the end). The timeline switch calls `addNoteToTimeline` or `removeNoteFromTimeline`.
+  - Each change shows at once, after `edited()`. A refusal puts it back with a toast; a change that lands calls `notifyWorkspaceChanged`. While one change is being saved, another pick or switch is ignored.
+- **The tags panel (`TagsPanel`)** reads `notes/[noteId]/tags`. An editor also reads the workspace's `tags` for suggestions, minus the note's own. Someone who can't edit sees the tags as text, and the workspace's tags aren't read.
+  - A change is trimmed, lower-cased, deduplicated and sorted, then saved through `changeNoteTags` as what was added and removed. The action merges and answers with the note's tags after, which are shown. No change means no save. A refusal says so and reads the tags again.
+- **The links panel (`NoteLinksPanel`)** reads `notes/[noteId]/links`: the note's links and the notes that mention it, with Untitled for an empty title.
+  - The picker searches `notes/search` 200 ms after typing stops. It leaves out this note and those already linked: at most 200 ids go in the address, and the browser filters the rest. It shows the first 8.
+  - A newer search aborts the one in flight, and a late answer is dropped. The empty list says Searching, The notes could not be searched, or No note by that name.
+  - Adding and removing call `addLink` and `removeLink`. Each shows at once after `edited()`, goes back with a toast when refused, and tells the workspace when it lands.
+- **The graph panel (`NoteGraphPanel`)** reads the workspace's `graph` route and draws the note's neighbours up to the chosen depth. A link either way is a line. The route holds at most the 500 latest edited notes (`GRAPH_NOTE_LIMIT`), so a note outside them shows alone.
+- **The wikilinks (`WikilinkExtension`):** a new `[[title]]` looks up `notes/by-title`.
+  - Found: it links from this note through `addLink`, tells the workspace when that lands, and points at the note.
+  - No such note: a button that makes it with its link in one write (`createLinkedNote`), tells the workspace and goes to it. Refused: a toast, and the button comes back.
+  - A failed lookup shows plain text, so a click can't make a second note with that name. `WikilinkView` is exported for its tests.
+- **The title (`useNoteTitle.ts` on `titleSaver.ts`)** is saved with `renameNote` 500 ms after typing rests, and on leaving the field.
+  - Saves run in order. A title already stored isn't saved again, so leaving the field after the last save changes nothing and moves no revision.
+  - A refusal, or an action that throws, marks it unsaved, and the saves after it still run.
+  - A title the page brings shows unless the field is being edited, and counts as stored. `router.refresh()` after a save is gone: the revision brings the tree and the views along.
+- **The restricted switch (`RestrictedControl`)** moves out of `NoteView` and saves through `setNoteRestricted`, which renders the page again. It shows at once and goes back with a toast when refused. Anyone else sees a mark on a restricted note.
+- **The palette (`WorkspacePalette`):** while it is open, `LiveNotes` reads the `tree` route on opening and on each revision move, so it finds a note made or renamed elsewhere. Closed, it asks nothing and keeps the last notes it read, until the layout renders again with its own.
+- **Boundaries:** the six editor files are off the supabase list. What's left there is `lib/supabase/admin.ts`, `client.ts` and `server.ts`, for DL-T28. Still listed: supabase 3, copy 2, server-only 5.
+- **Changes from the plan:**
+  - **No wikilink autocomplete list.** The extension never had one: `[[title]]` resolves on the by-title route. A suggestion list would be new work, outside this task.
+  - **The note's graph reads the workspace's graph** rather than a route of its own, so it shares the 500-note cap.
+  - **The palette reads only while open.** This also closes a staleness DL-T25 brought in when the tree stopped calling `router.refresh()`.
+  - **The title saving and the restricted switch get their own modules,** so they can be tested without the editor.
+- **Closed: DL-T25's gap.** Every write from the note's screen goes through an action, so it moves the revision, and open views in other tabs follow within a poll. The branch can merge again once CI has run.
+- **Tests (77 new):**
+  - `BoardPanel` 15, with the kit's Select and Switch stubbed; `TagsPanel` 10, with TagInput stubbed; `NoteLinksPanel` 18, with ComboBox and `next/link` stubbed.
+  - `NoteGraphPanel` 2, with `next/dynamic` and ResizeObserver stubbed; `WikilinkExtension` 9 (the node view alone, with the editor element made in the test).
+  - `RestrictedControl` 5, `titleSaver` 6, `useNoteTitle` 8, and `WorkspacePalette` 4, with CommandPalette stubbed.
+- **Checks:** 1437 passed and 1 skipped (104 files); typecheck 0 errors; boundaries 306 files; build exit 0; `git diff --check` clean.
+- **Deliberate breaks:** all 95 caught, after one fix round. The first run caught 90, missed 4, and skipped 1 whose pattern had gone stale after a comment edit.
+  - The 4 misses, each now covered by a test: an unencoded search query (no test typed a character that needs encoding); a failed search's label sticking after a search that worked; leaving the title field keeping the typing timer; a title from the page not counted as stored.
+  - **The board panel:** the route's columns, column or timeline unread; a pick or the switch not marked as edited; either working while another change is pending; the same column saved again; add and remove swapped; a refusal kept; nobody told; stuck pending; the page's columns ignored.
+  - **The tags:** the answer ignored; no lower case, no trim, empty tags kept; a no-op saved; not marked as edited or not shown at once; the server's answer ignored; a refusal not read again; nobody told; the workspace's tags read for viewers, unread, or including the note's own.
+  - **The links:** links or backlinks unread; Untitled lost; no delay; this note or the linked ones not excluded; the query unencoded or untrimmed; an older search landing or not aborted; no browser filter; more than 8; a failure shown as none or sticking; the wrong label; adding or removing not marked as edited; the picker kept; a refused add or remove kept; nobody told; the wrong link removed.
+  - **The graph panel:** Untitled lost; links one way only; the answer ignored.
+  - **The wikilinks:** the title unencoded; a failed lookup shown as missing; not linked; a link untold or told when refused; a found note not pointed at; a resolved link looked up again; the source note not passed, or an empty one passed; a refused make stuck or silent; a made note untold or not opened; an unknown title clickable.
+  - **The restricted switch:** a refusal kept; nobody told; not shown at once; the mark or the switch shown to everyone.
+  - **The title:** a stored title saved again; a saved title not kept; saves out of order; a failure stopping the rest; a refusal shown as saved; nobody told; the page's title ignored. In the field: no delay; not unsaved while typing; a timer kept by a blur or by typing; a blur not saving; edits overwritten by the page; the page's title not shown or not stored; focus ignored; a stale status callback; nobody told.
+  - **The palette:** reading while closed; never reading; the read ignored; a new layout render ignored; opening untracked.

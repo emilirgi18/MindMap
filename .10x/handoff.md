@@ -1,6 +1,29 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T25, 2027-01-02) → **To:** SDE, DL-T26 (the note's panels, the wikilinks, the title and restricted switch, and the palette)
+**From:** SDE (`data-layer` DL-T26, 2027-01-02) → **To:** SDE, DL-T27 (the viewer's read-only interface, the invite role choice and the members role menu)
+
+- **DL-T26 done** (`decisions/sde/data-layer.md`):
+  - **The note's panels on their routes:** `BoardPanel` reads `notes/[noteId]/board`, `TagsPanel` reads `notes/[noteId]/tags` (and `tags` for suggestions), `NoteLinksPanel` reads `notes/[noteId]/links` and searches `notes/search`, and `NoteGraphPanel` reads `graph`, all through `useWorkspaceData`.
+  - **Their writes on the actions:** `setNoteColumn`, `addNoteToTimeline`/`removeNoteFromTimeline`, `changeNoteTags`, `addLink`/`removeLink`. Each change shows at once, goes back with a toast when refused, and calls `notifyWorkspaceChanged` once it has landed.
+  - **The wikilinks** look up `notes/by-title`, link through `addLink`, and make a missing note with `createLinkedNote`. A failed lookup shows plain text.
+  - **The title** (`useNoteTitle.ts` on `titleSaver.ts`) saves through `renameNote`, in order, and skips a title already stored. **The restricted switch** is `RestrictedControl`, on `setNoteRestricted`.
+  - **The palette** reads `tree` only while it is open.
+  - **The supabase allowlist** is down to `lib/supabase/admin.ts`, `client.ts` and `server.ts`, for DL-T28.
+- **DL-T25's gap is closed:** every write from the note's screen moves the revision, so the branch can merge again once CI has run.
+- **Not built:** a wikilink suggestion list. The extension never had one; `[[title]]` resolves as before.
+- **Known:** the note's graph panel shares the workspace graph's cap of 500 latest edited notes, so a note outside them shows alone.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T26 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views and the panels run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T27 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `WorkspaceAccessProvider` in the workspace layout with the flags `can()` works out on the server; components hide write controls with it; the editor is read-only for viewers; the board and timeline turn off dragging and the keyboard moves; the invite role choice and the members role menu (Admin, Editor, Viewer; several admins).
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T26 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T25 (2027-01-02)
 
 - **DL-T25 done** (`decisions/sde/data-layer.md`):
   - **`src/lib/data/useWorkspaceData.ts`:** `useWorkspaceData(ws, route, apply, { hold })` → `{ refetch, edited }`. It reads the route on mount and on each revision move; the latest read wins; `edited()` drops an answer from before the view's own change; 401, 403 or 404 renders the page again; failures retry at 5, 10, 20, 40, then 60 s.
@@ -11,14 +34,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the note's panels (board, tags, links, graph), `NoteView`'s title, the wikilink extension and the palette, until DL-T26.
-- **Not run yet:** CI for DL-T10 to DL-T25 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller and the views run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T26 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `BoardPanel`, `TagsPanel`, `NoteLinksPanel`, `NoteGraphPanel`, the wikilink extension, `NoteView`'s title and restricted switch, and `WorkspacePalette` read their routes (through `useWorkspaceData` where they follow the revision) and write through the DL-T19 to DL-T21 actions, then `notifyWorkspaceChanged`.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T25 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T24 (2027-01-02)
 

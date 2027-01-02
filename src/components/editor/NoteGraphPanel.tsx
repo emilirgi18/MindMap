@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { createClient } from '@/lib/supabase/client'
 import { SegmentedControl } from '@emilirgi/ui'
-import { useWorkspaceRevision } from '@/lib/data/revision'
+import type { Graph } from '@/lib/data/types'
+import { useWorkspaceData } from '@/lib/data/useWorkspaceData'
 import { readRoleColor, withAlpha } from '@/lib/roleColors'
 import { useInspectorIsColumn, useShellInspector } from '@/components/shell/shellInspector'
 import type { NodeObject } from 'react-force-graph-2d'
@@ -101,35 +101,22 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
     setColors({ line: readRoleColor('line-strong'), dot: readRoleColor('action') })
   }, [])
 
-  const fetchGraph = useCallback(async () => {
-    const supabase = createClient()
-    const [{ data: notesData }, { data: linksData }] = await Promise.all([
-      supabase.from('notes').select('id, title').eq('workspace_id', workspaceId).is('deleted_at', null),
-      supabase.from('note_links').select('source_id, target_id'),
-    ])
-    if (!notesData) return
-    const idSet = new Set(notesData.map((n) => n.id))
-    const titles = new Map(notesData.map((n) => [n.id, n.title || 'Untitled']))
+  // The workspace's graph (GET /api/w/[id]/graph: the latest edited notes the member may see, and
+  // the links between them), read again whenever the workspace changes. A link either way is a line.
+  useWorkspaceData<Graph>(workspaceId, 'graph', (graph) => {
+    const titles = new Map(graph.nodes.map((n) => [n.id, n.title || 'Untitled']))
     const adj = new Map<string, Set<string>>()
     const addEdge = (a: string, b: string) => {
       if (!adj.has(a)) adj.set(a, new Set())
       adj.get(a)!.add(b)
     }
-    for (const l of linksData ?? []) {
-      if (!idSet.has(l.source_id) || !idSet.has(l.target_id)) continue
+    for (const l of graph.links) {
       addEdge(l.source_id, l.target_id)
       addEdge(l.target_id, l.source_id)
     }
     setNoteTitles(titles)
     setAdjacency(adj)
-  }, [workspaceId])
-
-  useEffect(() => {
-    fetchGraph()
-  }, [fetchGraph])
-
-  // Links made or removed anywhere in the workspace move its revision: read the graph again.
-  useWorkspaceRevision(workspaceId, () => void fetchGraph())
+  })
 
   // The panel changes size with the window and between the phone and desktop layouts.
   useEffect(() => {

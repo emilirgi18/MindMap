@@ -116,6 +116,9 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
   - It shows its page's data first; the hook reads on mount and on each revision move.
   - It calls `edited()` as it shows a change of its own before the action answers, and `notifyWorkspaceChanged` once the action lands.
   - Its tests use `src/lib/data/testing/views.ts`: stub what draws (Board, ListView, the 3D graph) and drive its props, or use the kit's real parts where they render in jsdom (the Tree).
+- **A change shown before its action answers goes back when refused** (DL-T26): put it back, or read the route again, with a toast in plain words. `notifyWorkspaceChanged` runs only once the action has landed.
+- **A field that saves while someone types queues its saves and skips a value already stored** (DL-T26, `titleSaver.ts`). A later value then never lands first, leaving the field moves no revision, and an action that throws counts as refused without stopping the saves after it.
+- **A part that only needs fresh data while it is open reads only while open** (DL-T26: the palette's `LiveNotes`). Mount the reader with it, so a closed one asks nothing.
 - **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
 ## Migrations and scripts

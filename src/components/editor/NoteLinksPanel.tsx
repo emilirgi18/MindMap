@@ -3,8 +3,11 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ComboBox, ComboBoxItem, IconButton, toast } from '@emilirgi/ui'
-import { createClient } from '@/lib/supabase/client'
+import { addLink as saveLink, removeLink as deleteLink } from '@/lib/actions/links'
+import { fetchJson } from '@/lib/data/fetchJson'
 import { notifyWorkspaceChanged } from '@/lib/data/revision'
+import type { NoteLinks, NoteTitle } from '@/lib/data/types'
+import { useWorkspaceData, workspaceRoute } from '@/lib/data/useWorkspaceData'
 import { LinkDot } from '@/components/LinkDot'
 import { UnlinkIcon } from '@/components/icons'
 
@@ -12,6 +15,11 @@ interface LinkedNote { id: string; title: string }
 interface Props { noteId: string; workspaceId: string; canEdit: boolean }
 
 const FOUND_NOTES = 8
+/** The most notes a search leaves out (TREE_NOTE_LIMIT on the server); more linked ones are left out here. */
+const MAX_EXCLUDED = 200
+
+/** A note as a list shows it: "Untitled" for an empty title. */
+const titled = (note: NoteTitle): LinkedNote => ({ id: note.id, title: note.title || 'Untitled' })
 
 /** One note this note links to, or that links here: its title after the rust dot. */
 function NoteLinkRow({ note, workspaceId, onRemove }: {
@@ -36,7 +44,6 @@ function NoteLinkRow({ note, workspaceId, onRemove }: {
 }
 
 export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) {
-  const supabase = createClient()
   const [links, setLinks] = useState<LinkedNote[]>([])
   const [backlinks, setBacklinks] = useState<LinkedNote[]>([])
   const [query, setQuery] = useState('')
@@ -44,52 +51,52 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
   // The text the results are for: until they come, the list says "Searching", not "No note by that name".
   // With nothing typed the list stays shut, so it doesn't open again empty after a pick.
   const [searchedFor, setSearchedFor] = useState('')
+  const [searchFailed, setSearchFailed] = useState(false)
 
-  useEffect(() => {
-    async function load() {
-      const [{ data: outRows }, { data: inRows }] = await Promise.all([
-        supabase.from('note_links').select('target_id').eq('source_id', noteId),
-        supabase.from('note_links').select('source_id').eq('target_id', noteId),
-      ])
-      const outIds = (outRows ?? []).map((r) => r.target_id)
-      const inIds  = (inRows  ?? []).map((r) => r.source_id)
-      const allIds = Array.from(new Set([...outIds, ...inIds]))
-      if (allIds.length === 0) { setLinks([]); setBacklinks([]); return }
-      const { data: notes } = await supabase.from('notes').select('id, title').in('id', allIds)
-      const noteMap = Object.fromEntries((notes ?? []).map((n) => [n.id, n.title || 'Untitled']))
-      setLinks(outIds.map((id) => ({ id, title: noteMap[id] ?? 'Untitled' })))
-      setBacklinks(inIds.map((id) => ({ id, title: noteMap[id] ?? 'Untitled' })))
-    }
-    load()
-  }, [noteId]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The note's links both ways (GET /api/w/[id]/notes/[noteId]/links), read again whenever the workspace changes.
+  const { edited } = useWorkspaceData<NoteLinks>(workspaceId, `notes/${noteId}/links`, (answer) => {
+    setLinks(answer.links.map(titled))
+    setBacklinks(answer.backlinks.map(titled))
+  })
 
-  // The notes that match what's typed, from the server, without the ones already linked.
+  // The notes whose titles hold what's typed (GET /api/w/[id]/notes/search), without this one or those
+  // already linked. A newer search replaces one in flight.
+  const linkedIds = links.map((l) => l.id).join(',')
   useEffect(() => {
     const typed = query.trim()
-    if (!typed) { setResults([]); setSearchedFor(''); return }
+    if (!typed) { setResults([]); setSearchedFor(''); setSearchFailed(false); return }
+    const request = new AbortController()
     const timer = setTimeout(async () => {
-      const { data } = await supabase
-        .from('notes')
-        .select('id, title')
-        .eq('workspace_id', workspaceId)
-        .neq('id', noteId)
-        .ilike('title', `%${typed}%`)
-        .limit(FOUND_NOTES + links.length)
-      const found = (data ?? []).filter((n) => !links.some((l) => l.id === n.id)).slice(0, FOUND_NOTES)
-      setResults(found.map((n) => ({ id: n.id, title: n.title || 'Untitled' })))
+      const exclude = [noteId, ...linkedIds.split(',').filter(Boolean)].slice(0, MAX_EXCLUDED).join(',')
+      const path = workspaceRoute(workspaceId, `notes/search?q=${encodeURIComponent(typed)}&exclude=${encodeURIComponent(exclude)}`)
+      try {
+        const { notes } = await fetchJson<{ notes: NoteTitle[] }>(path, { signal: request.signal })
+        // a newer search took its place: its answer, late, is dropped
+        if (request.signal.aborted) return
+        // past MAX_EXCLUDED the route may send linked ones back
+        const linked = new Set(linkedIds.split(','))
+        setResults(notes.filter((n) => n.id !== noteId && !linked.has(n.id)).slice(0, FOUND_NOTES).map(titled))
+        setSearchFailed(false)
+      } catch {
+        if (request.signal.aborted) return
+        setResults([])
+        setSearchFailed(true)
+      }
       setSearchedFor(typed)
     }, 200)
-    return () => clearTimeout(timer)
-  }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      clearTimeout(timer)
+      request.abort()
+    }
+  }, [query, noteId, workspaceId, linkedIds])
 
   async function addLink(target: LinkedNote) {
     setQuery('')
     setResults([])
+    edited()
     setLinks((prev) => [...prev, target])
-    const { error } = await supabase
-      .from('note_links')
-      .upsert({ source_id: noteId, target_id: target.id }, { onConflict: 'source_id,target_id', ignoreDuplicates: true })
-    if (error) {
+    const result = await saveLink(noteId, workspaceId, target.id)
+    if (result.error !== undefined) {
       setLinks((prev) => prev.filter((l) => l.id !== target.id))
       toast({ title: `The link to ${target.title} could not be added`, tone: 'danger' })
       return
@@ -98,9 +105,10 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
   }
 
   async function removeLink(target: LinkedNote) {
+    edited()
     setLinks((prev) => prev.filter((l) => l.id !== target.id))
-    const { error } = await supabase.from('note_links').delete().eq('source_id', noteId).eq('target_id', target.id)
-    if (error) {
+    const result = await deleteLink(noteId, workspaceId, target.id)
+    if (result.error !== undefined) {
       setLinks((prev) => [...prev, target])
       toast({ title: `The link to ${target.title} could not be removed`, tone: 'danger' })
       return
@@ -141,7 +149,7 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
             }}
             menuTrigger="input"
             allowsEmptyCollection={query.trim() !== ''}
-            emptyLabel={searchedFor === query.trim() ? 'No note by that name' : 'Searching'}
+            emptyLabel={searchedFor !== query.trim() ? 'Searching' : searchFailed ? 'The notes could not be searched' : 'No note by that name'}
           >
             {(note) => <ComboBoxItem id={note.id}>{note.title}</ComboBoxItem>}
           </ComboBox>

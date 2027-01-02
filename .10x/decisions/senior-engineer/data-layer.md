@@ -312,6 +312,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - **All of `boardSync.ts` goes;** the revision covers the in-process board notices too.
   - **Until DL-T26,** the panels' Supabase writes don't move the revision, so other tabs' views show them at the next app write or on reload. Don't merge between the two.
   - Details are in `decisions/sde/data-layer.md`.
+- **Done in DL-T26 (2027-01-02):** the note's panels, the wikilinks, the title, the restricted switch and the palette. DL-T25's gap is closed. Changes from this plan:
+  - **No wikilink autocomplete list:** the extension never had one, and `[[title]]` resolves on `notes/by-title`.
+  - **The note's graph panel reads the workspace's `graph` route,** so it shares its cap of 500 latest edited notes.
+  - **The palette reads `tree` only while open,** through `useWorkspaceData`.
+  - **The title saves through `titleSaver.ts`:** in order, skipped once stored, with no `router.refresh()`. The restricted switch is `RestrictedControl`.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T27 Viewer interface.**
 - `WorkspaceAccessProvider` sits in the workspace layout, with `{ role, canWrite, canSeeRestricted, canInvite, canManageMembers }` computed by `can()` on the server.

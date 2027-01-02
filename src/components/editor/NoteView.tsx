@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useCallback, useId } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -18,7 +17,6 @@ import { STORE } from '@/lib/collab/origins'
 import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus } from '@/lib/collab/saveDoc'
 import { buildSeedUpdate } from '@/lib/collab/seed'
 import { getUserColor } from '@/lib/yjs/utils'
-import { createClient } from '@/lib/supabase/client'
 import { IMAGE_TYPES_LABEL, extensionFor } from '@/lib/images'
 import { uploadNoteImage } from '@/lib/imageUpload'
 import { NoteImage } from './extensions/NoteImage'
@@ -29,10 +27,10 @@ import NoteLinksPanel from './NoteLinksPanel'
 import TagsPanel from './TagsPanel'
 import BoardPanel from './BoardPanel'
 import NoteGraphPanel from './NoteGraphPanel'
-import { setNoteRestricted } from '@/lib/actions/notes'
-import { Button, Switch, toast } from '@emilirgi/ui'
-import { GraphIcon, RestrictedIcon } from '@/components/icons'
-import { RESTRICTED_HELP } from '@/lib/labels'
+import { Button, toast } from '@emilirgi/ui'
+import { GraphIcon } from '@/components/icons'
+import { RestrictedControl } from './RestrictedControl'
+import { useNoteTitle } from './useNoteTitle'
 import { useShellInspector } from '@/components/shell/shellInspector'
 import type { KanbanColumnItem } from '@/lib/types'
 
@@ -74,8 +72,6 @@ interface CollabState {
 }
 
 export default function NoteView({ note, canEdit, canRestrict, profile, kanbanColumns = [] }: Props) {
-  const router = useRouter()
-  const supabase = createClient()
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -184,8 +180,6 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.id, loadAttempt])
 
-  const [title, setTitle] = useState(note.title)
-  const [restricted, setRestricted] = useState(note.restricted)
   // The linked graph lives in the shell's inspector: a column on the right, or a sheet on smaller screens.
   const inspector = useShellInspector()
   const showInInspector = inspector?.show
@@ -197,14 +191,8 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
     return () => showInInspector?.(null)
   }, [showInInspector, note.id, note.workspace_id])
 
-  async function handleRestrictedToggle() {
-    const next = !restricted
-    setRestricted(next)
-    await setNoteRestricted(note.id, note.workspace_id, next)
-  }
-
-  const titleTimer      = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const titleEditingRef = useRef(false)
+  // The title field: saved through renameNote as typing rests and on leaving it (useNoteTitle).
+  const titleField = useNoteTitle({ noteId: note.id, workspaceId: note.workspace_id, title: note.title, onStatus: setSaveStatus })
 
   /**
    * Uploads into the workspace's image folder and returns what the note
@@ -287,32 +275,10 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
 
   useEffect(() => { editorRef.current = editor }, [editor])
   // The page is keyed by note id, so this only follows title changes made elsewhere.
-  useEffect(() => { if (!titleEditingRef.current) setTitle(note.title) }, [note.id, note.title])
-
-  function handleTitleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value
-    setTitle(val)
-    setSaveStatus('unsaved')
-    clearTimeout(titleTimer.current)
-    titleTimer.current = setTimeout(async () => {
-      const { error } = await supabase.from('notes').update({ title: val }).eq('id', note.id)
-      setSaveStatus(error ? 'unsaved' : 'saved')
-    }, 500)
-  }
-
   function handleTitleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') { e.preventDefault(); editor?.commands.focus('start') }
   }
 
-  async function handleTitleBlur() {
-    titleEditingRef.current = false
-    clearTimeout(titleTimer.current)
-    const { error } = await supabase.from('notes').update({ title }).eq('id', note.id)
-    setSaveStatus(error ? 'unsaved' : 'saved')
-    router.refresh()
-  }
-
-  const restrictedHelpId = useId()
   const saveWords = saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Unsaved'
 
   return (
@@ -323,33 +289,17 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
           <input
             type="text"
             aria-label="Title"
-            value={title}
-            onChange={handleTitleChange}
+            value={titleField.title}
+            onChange={(e) => titleField.onChange(e.target.value)}
             onKeyDown={handleTitleKeyDown}
-            onFocus={() => { titleEditingRef.current = true }}
-            onBlur={handleTitleBlur}
+            onFocus={titleField.onFocus}
+            onBlur={titleField.onBlur}
             disabled={!canEdit}
             placeholder="Untitled"
             className="min-w-0 flex-1 basis-72 bg-transparent font-display text-h2 font-medium text-ink outline-none placeholder:text-muted disabled:cursor-default"
           />
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pt-2">
-            {canRestrict ? (
-              <span title={RESTRICTED_HELP}>
-                <Switch isSelected={restricted} onChange={handleRestrictedToggle} aria-describedby={restrictedHelpId}>
-                  Restricted
-                </Switch>
-              </span>
-            ) : restricted ? (
-              <span className="flex items-center gap-1.5 text-small text-muted" title={RESTRICTED_HELP} aria-describedby={restrictedHelpId}>
-                <RestrictedIcon />
-                Restricted
-              </span>
-            ) : null}
-            {(canRestrict || restricted) && (
-              <span id={restrictedHelpId} className="sr-only">
-                {RESTRICTED_HELP}
-              </span>
-            )}
+            <RestrictedControl noteId={note.id} workspaceId={note.workspace_id} canRestrict={canRestrict} initialRestricted={note.restricted} />
             <PresenceBar provider={collab?.provider ?? null} />
             {inspector && (
               <Button

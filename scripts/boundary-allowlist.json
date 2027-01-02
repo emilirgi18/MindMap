@@ -1,12 +1,6 @@
 {
   "//": "Files that break a boundary rule today (scripts/check-boundaries.mjs). Take a file off once it is clean; never add one. DL-T28 empties this list.",
   "supabase": [
-    "src/components/editor/BoardPanel.tsx",
-    "src/components/editor/NoteGraphPanel.tsx",
-    "src/components/editor/NoteLinksPanel.tsx",
-    "src/components/editor/NoteView.tsx",
-    "src/components/editor/TagsPanel.tsx",
-    "src/components/editor/extensions/WikilinkExtension.tsx",
     "src/lib/supabase/admin.ts",
     "src/lib/supabase/client.ts",
     "src/lib/supabase/server.ts"
