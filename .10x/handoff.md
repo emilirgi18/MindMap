@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T23, 2027-01-01) → **To:** SDE, DL-T24 (the client data kit)
+**From:** SDE (`data-layer` DL-T24, 2027-01-02) → **To:** SDE, DL-T25 (the board, timeline, graph and tree on the routes)
+
+- **DL-T24 done** (`decisions/sde/data-layer.md`):
+  - **`src/lib/data/fetchJson.ts`:** `fetchJson<T>(path, { signal })` for the app's own GET routes; anything but a 2xx with JSON throws `FetchJsonError` (`signed-out`, `not-found`, `bad-request`, `conflict`, `server`, `offline`) in the route's words.
+  - **`src/lib/data/revision.ts`:** `useWorkspaceRevision(ws, onChange)` (and `subscribeWorkspaceRevision`) on one poller per workspace per tab; `notifyWorkspaceChanged(ws)` after a write that landed. Every 5 s while visible, at once on show and focus, backoff to 60 s, other tabs through `BroadcastChannel`, listeners told once on a 401 or 404.
+  - **`jsdom` 31.3.0** is a new dev dependency, for these tests.
+  - **Nothing uses the kit yet.**
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the note's panels, the wikilink extension, the views' own reads and `workspaceSync.ts`, until DL-T25 and DL-T26.
+- **Not run yet:** CI for DL-T10 to DL-T24 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages and the poller run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T25 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): the board, timeline, graph and tree read their GET routes with `fetchJson` and refetch on `useWorkspaceRevision`; their writes call the actions, then `notifyWorkspaceChanged`; the board still holds refetches during a drag. `postgres_changes`, `workspaceSync.ts` and the broadcast parts of `boardSync.ts` go. Decide there whether pages pass their revision, to close the window between a page's read and the first poll.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T24 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T23 (2027-01-01)
 
 - **DL-T23 done** (`decisions/sde/data-layer.md`):
   - **Every page under `src/app` reads through `services/pages.ts`:** `pageAccount` (the account read fresh: `/login`, `/pending`), `pageRead` and `sitePageRead` (`NotFound` and `Forbidden` to `notFound()`).
@@ -11,14 +30,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the note's panels, the wikilink extension, the views' own reads and `workspaceSync.ts`, until DL-T25 and DL-T26. `lib/supabase/server.ts` and `admin.ts` have no importers; they go in DL-T28.
-- **Not run yet:** Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23. That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages render in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T24 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `src/lib/data/revision.ts`, `fetchJson`, `useWorkspaceRevision` (one poller per workspace per tab, every 5 s while visible, backoff on errors, a `BroadcastChannel`) and `notifyWorkspaceChanged`, with jsdom tests on fake timers.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T23 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T22 (2027-01-01)
 

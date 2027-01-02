@@ -110,6 +110,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **A write made while typing, or one a panel reloads itself, doesn't refresh the page** (DL-T19, `refresh: false`): `revalidatePath` in an action re-renders the page.
 - **Pages read through `services/pages.ts`** (DL-T23): `pageRead(ws, fn)` for a workspace's page and `sitePageRead(fn)` for the site admin's, both as the account read fresh. Signed out or no profile goes to `/login`, unapproved to `/pending`, and `NotFound` or `Forbidden` to `notFound()`, so a page never shows that a workspace or note exists. A layout doesn't guard its pages: they render alongside it, so each page reads through `pageRead` itself.
 - **A page works out what the member may do with `can()` and passes it to the view as flags** (DL-T23: `NoteView`'s `canEdit` and `canRestrict`). Views don't compare role names.
+- **Browser-side tests run in jsdom** (DL-T24): `// @vitest-environment jsdom` as the file's first line, fake timers, the network stubbed, and no module state left behind (a test stops what it started and checks that). A hook is tested by rendering a small component with `react-dom` inside `act`.
+- **A view listens for changes with `useWorkspaceRevision` and refetches its own route; after a write that landed it calls `notifyWorkspaceChanged`** (DL-T24). It never polls, opens a channel or subscribes to Supabase itself.
 - **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
 ## Migrations and scripts
@@ -136,6 +138,6 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 ## Configuration and dependencies
 - **New server-only variables**, documented in `.env.local.example`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_JWT_SECRET`. `DATABASE_DIALECT` gains `mysql`.
 - **Browser variables:** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` stay, for the Realtime client only.
-- **Added:** `better-auth`, `jose`, `uuid` and `mysql2`, plus `@electric-sql/pglite` for development. `mysql2` joins `serverExternalPackages`.
+- **Added:** `better-auth`, `jose`, `uuid` and `mysql2`, plus `@electric-sql/pglite` and `jsdom` (DL-T24) for development. `mysql2` joins `serverExternalPackages`.
 - **Removed after the switch:** `@supabase/ssr`, `src/lib/supabase/*`, `src/lib/database.types.ts`, `npm run types`, `src/lib/workspaceSync.ts`, and the broadcast parts of `src/lib/boardSync.ts`.
 - **After the clean-up migration,** `labels.ts` drops the `dm`, `player` and `campaign` aliases.

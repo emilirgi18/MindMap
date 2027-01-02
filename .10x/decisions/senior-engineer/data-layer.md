@@ -295,6 +295,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - It backs off on errors (5, 10, 20, 40, then 60 s) and resets on success.
   - `notifyWorkspaceChanged` posts on the channel and calls the local listeners.
 - **Tests** run in jsdom with fake timers.
+- **Done in DL-T24 (2027-01-02):** `fetchJson.ts` and `revision.ts`. Changes from this plan:
+  - **`notifyWorkspaceChanged` asks for the revision at once** instead of calling the local listeners, so this tab's views refetch once, not twice.
+  - **A 401 or 404 from the revision route tells the listeners once,** so a view finds out it lost access at its own next read.
+  - **A poller with nobody listening asks nothing and closes after 3 s;** a view that listens again before then is told of what changed meanwhile.
+  - **`jsdom` 31.3.0 added** as a dev dependency.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T25 and T26 Views and panels.**
 - In each component, replace the Supabase query with `fetchJson` of its route, and the change listener with `useWorkspaceRevision`.
