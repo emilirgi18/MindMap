@@ -73,7 +73,7 @@
 - **QA-5 passed:** no "Saved" on the viewer's note.
 - **Still not run:**
   - the image upload [go-ahead, live Storage];
-  - CI on three engines [push];
   - Google sign-in (DL-T16's values).
 
-  DL-T33 closes when the upload and CI have run.
+  DL-T33 closes when the upload has run.
+- **CI, after the push:** CI run 53279224409 on `4888a92`: green. 117 files, 1988 passed and 3 skipped (the same 3 as DL-T9's run), on SQLite, PGlite, Postgres 17 and MySQL 8.4; the boundaries, the type check and `next build` passed too. Its log showed React Aria's drag-handle warning on a viewer's board, which is now fixed (`decisions/sde/data-layer.md`).

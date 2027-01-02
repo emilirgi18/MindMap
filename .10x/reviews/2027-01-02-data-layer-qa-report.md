@@ -117,5 +117,6 @@ A production build of the fixes, on the same local data, with the browser pane s
 | QA-5 | the save status only for someone who can edit | no "Saved" for the viewer |
 
 - **Gates:** types clean, boundaries pass, Vitest 1568 passed (11 new), `next build` passes, and 13 of 13 deliberate breaks caught.
-- **Still to run:** the image upload [go-ahead]; CI on three engines [push]; Google sign-in (DL-T16's values).
+- **CI:** CI run 53279224409 on `4888a92`: green. 117 files, 1988 passed and 3 skipped (the same 3 as DL-T9's run), on SQLite, PGlite, Postgres 17 and MySQL 8.4; the boundaries, the type check and `next build` passed too. Its log showed a React Aria warning for each card on a viewer's board (a card with drag hooks and no handle), fixed afterwards. That fix is local until the next push.
+- **Still to run:** the image upload [go-ahead]; Google sign-in (DL-T16's values).
 - **A read-only count on live** of the notes with no stored document is no longer needed: viewers now open them.

@@ -245,7 +245,9 @@ function Column<T extends { id: string }>({
         // React Aria keeps each card's rendering while the card object stays the same; its menu's
         // moves come from the whole board, so a move anywhere has to render the cards again
         dependencies={[columns, labels, cardText, cardHref, renderCard, moveCard]}
-        dragAndDropHooks={dragAndDropHooks}
+        // none when cards can't move: React Aria counts a card as draggable whenever the list has
+        // drag hooks, even disabled ones, and warns about every card with no drag handle
+        dragAndDropHooks={moveCard ? dragAndDropHooks : undefined}
         renderEmptyState={() => <p className="px-2 py-6 text-center text-small text-muted">{labels.empty}</p>}
         className="flex min-h-24 flex-1 flex-col overflow-y-auto rounded-box p-1 outline-none transition-colors duration-(--ui-fast) ease-(--ease-ui) data-drop-target:bg-action/8 focus-ring:outline-solid focus-ring:outline-2 focus-ring:outline-focus"
       >
@@ -261,8 +263,7 @@ function Column<T extends { id: string }>({
             >
               {({ allowsDragging }) => (
                 <>
-                  {/* React Aria says a card drags whenever the list has drag hooks, even disabled ones */}
-                  {allowsDragging && moveCard && (
+                  {allowsDragging && (
                     <RACButton slot="drag" className={`${GRIP} ${SHOW_ON_HOVER}`}>
                       <DragHandleIcon />
                     </RACButton>

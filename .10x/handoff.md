@@ -14,17 +14,15 @@
   - Vitest 1568 passed (11 new);
   - `next build` passes;
   - 13 of 13 deliberate breaks caught.
-- **DL-T33 still needs:**
-  - the image upload and view on the local app, which writes one object to live Storage, removed afterwards [go-ahead];
-  - CI on Postgres 17, MySQL 8.4 and SQLite, which needs a push of this branch (it doesn't deploy) [go-ahead].
-
-  Google sign-in waits for DL-T16's values.
+- **CI green on `4888a92`** (run 53279224409, pushed with the user's go-ahead): 1988 passed on SQLite, PGlite, Postgres 17 and MySQL 8.4, with boundaries, types and build.
+- **After CI:** its log showed React Aria's drag-handle warning for each card on a viewer's board, in production builds too. It's fixed in `Board.tsx` (no drag hooks when cards can't move), with a test that nothing is logged. That commit is local, and the next push runs it in CI.
+- **DL-T33 still needs:** the image upload and view on the local app, which writes one object to live Storage, removed afterwards [go-ahead]. Google sign-in waits for DL-T16's values.
 - **Still waiting on the user** (from DL-T32):
   - the production Google redirect URI and the five Vercel variables;
   - DL-T16's local Google values;
   - whether the Supabase plan keeps backups.
 - **Still open:** whether deleting a folder trashes what's in it (DL-T10); workspace names over 80 characters (DL-T14) [go-ahead for a count].
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T33 are local commits.
+- **On GitHub:** everything up to `4888a92` (this branch; it doesn't deploy). The board's warning fix after it is local.
 - **Live changed:** nothing. The recheck used only the local database and Realtime channels for local note ids.
 
 ## Earlier: DL-T33's QA run (2027-01-02)

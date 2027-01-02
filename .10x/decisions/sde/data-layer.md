@@ -1519,3 +1519,12 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - Vitest: 117 files, 1568 passed, 1 skipped (11 new).
   - `next build`: passes.
 - **Deliberate breaks:** 13 of 13 caught (`mutate33.py`), across `viewerStart` (9), the doc store's seed (1) and the board (3). `NoteView`'s wiring has no unit test. It was checked in the browser (`decisions/qa/data-layer.md`, the recheck).
+
+## DL-T33's CI run, and a follow-up to QA-4 (2027-01-02)
+- **Pushed with the user's go-ahead** ("Push for CI"): `60777c9..4888a92`, 31 commits (the DL-T9 record to DL-T33's fixes). `vercel.json` turns deployments off for this branch. Before the push, the commits were scanned for secrets, emails and local paths; the only env file is `.env.local.example`, with placeholders.
+- **CI run 53279224409 on `4888a92`: green. 117 files, 1988 passed and 3 skipped (the same 3 as DL-T9's run), on SQLite, PGlite, Postgres 17 and MySQL 8.4; the boundaries, the type check and `next build` passed too.** The first CI run of DL-T10 to DL-T33. The doc store's contract tests ran 32 times, 8 on each engine.
+- **QA-4 follow-up, found in CI's log:** React Aria logged "Draggable items in a GridList must contain a <Button slot="drag"> element" for every card on a viewer's board. The warning is not limited to dev builds. Hiding the handle had left the list's drag hooks in place, and React Aria counts a card as draggable whenever the list has them.
+  - The card list now gets its drag hooks only when cards can move (`dragAndDropHooks={moveCard ? dragAndDropHooks : undefined}`), so a viewer's cards aren't draggable and show no handle.
+  - `Board.test.ts` now checks that nothing is logged, for a viewer and for an editor. It fails on `4888a92`'s board.
+  - Checks: types clean, boundaries pass, Vitest 1568 passed with no drag warning in the suite.
+  - Not in CI yet, and not rechecked in the browser: the real board renders in the jsdom test.
