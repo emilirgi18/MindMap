@@ -1,6 +1,33 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T31, 2027-01-02) → **To:** SDE, DL-T32 (preparing live, with the user)
+**From:** SDE (`data-layer` DL-T32, 2027-01-02) → **To:** the user (Google and Vercel), then QA, DL-T33
+
+- **DL-T32's live steps done** (`decisions/sde/data-layer.md`), each with the user's go-ahead:
+  - **The baseline is recorded,** in `app_migrations`, which is closed to the browser roles.
+  - **The expand is applied:** `0002_expand` with `000015`, in one transaction. The new tables are closed to the browser, the claim policies are on Realtime, and all 9 profiles are verified and have an image.
+  - **The account import is applied:** 9 rows, each matching its Google identity, with no tokens.
+  - **The old site is unchanged:** before lists taken before the expand, after it and after the import give the same 579 notes for all 9 users.
+- **Live now:** `0001_baseline` and `0002_expand` are applied. `0003_switch` (DL-T35) and `0004_cleanup` (DL-T36) are pending.
+- **Files in `~/Backups/mindmap`** (mode 600):
+  - the pre-expand backup `mindmap-live-2027-01-02-pre-expand.json.gz`, the last one the rehearsal can load;
+  - the before lists `access-before-2027-01-02-pre-expand`, `-post-expand` and `-post-import` (`.json.gz`).
+- **Waiting on the user:**
+  - **DL-T32's own part:**
+    - in Google Cloud Console, add `<production origin>/api/auth/callback/google` as a redirect URI on the OAuth client;
+    - on Vercel, for Production, set `BETTER_AUTH_SECRET` (new and random, for example from `openssl rand -base64 32`), `BETTER_AUTH_URL` (the production origin, with no trailing slash), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_JWT_SECRET`. The running site reads none of them.
+  - **DL-T16's Google round trip** (local): the client id and secret in the worktree's `.env.local`, and `http://localhost:3000/api/auth/callback/google` on the same client.
+  - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
+- **Now possible:** DL-T18's Realtime tokens can be tried against live, since `000015`'s claim policies exist. DL-T33's QA runs locally with live Realtime.
+- **Not run yet:** CI for DL-T10 to DL-T31 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T33 next** (QA, phase 5, `decisions/engineering-manager/data-layer.md`): locally on SQLite with live Realtime. It covers four roles in two tabs, Yjs including a viewer, uploads, invites with both roles, and the admin pages, with screenshots at 1440 and 390 against release 2. It also needs CI green on three engines and the rehearsal passing. It needs DL-T16's Google values or `seed:local -- --sessions`, and a push for CI [go-ahead].
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T32 are local commits.
+- **Live changed in DL-T32:** the baseline record, the expand and 9 account rows. The old site works as before.
+
+## Earlier: DL-T31 (2027-01-02)
 
 - **DL-T31 done** (`decisions/sde/data-layer.md`; the run is in `decisions/qa/data-layer.md`):
   - **`npm run rehearse:cutover -- --export <file>`** (`scripts/rehearse-cutover.ts`, `src/server/db/rehearsal.ts`) loads a backup export into a replay in memory and runs live's sequence. The steps are load, drift, baseline, expand, import, before list, switch, import again, after list, reverse switch and before list again, and it stops at the first check that fails.
@@ -21,20 +48,6 @@
 - **Waiting on the user:**
   - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T31 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T32 next** (`decisions/engineering-manager/data-layer.md`): prepare live, with compatible steps only, each with its own go-ahead:
-  - a drift fix: none (DL-T29);
-  - recording the baseline;
-  - expand: `0002` and `000015` in one transaction, through `scripts/db-migrate.ts --apply --with-supabase`;
-  - the account import with `--apply`.
-
-  The user adds the production Google redirect URI and the five production variables on Vercel.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T31 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T30 (2027-01-02)
 

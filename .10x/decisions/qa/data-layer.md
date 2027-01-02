@@ -26,3 +26,7 @@
   - The switch's locks and timing on live, and sign-in through Better Auth (DL-T33).
   - Data newer than the export. The rehearsal loads a backup from before the expand only, so it can't run on an export taken after DL-T32.
 - **Rehearsal checks proved by deliberate breaks:** see `decisions/sde/data-layer.md` (DL-T31).
+
+## DL-T32 The rehearsal on the pre-expand backup (2027-01-02)
+- **Passed all 11 steps** on `~/Backups/mindmap/mindmap-live-2027-01-02-pre-expand.json.gz` (08:16 UTC), minutes before the expand ran on live. The results were the same as DL-T31's run. It is the last backup the rehearsal can load.
+- **On live,** before lists before the expand, after it and after the account import gave the same notes for all 9 users: the expand and the import changed nothing for the old site.

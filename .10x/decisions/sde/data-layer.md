@@ -1455,3 +1455,43 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **Checks:** tsc 0 errors; boundaries: 331 files pass 7 rules, nothing listed; Vitest 1557 passed and 1 skipped (115 files); build exit 0; `git diff --check` clean.
 - **Not run yet:** nothing on live, and none is needed: the rehearsal reads the export file only. CI for DL-T10 to DL-T31 waits for the next push.
 - **Deliberate breaks:** 37 of 38 caught (`mutate31.py`). They covered the steps, the row comparison, the run and the script, and what the rehearsal rehearses: the switch (a player made a viewer; `restricted` not copied) and the reverse switch (an editor made a DM; a notes policy that shows the trash; `0003_switch` left recorded). The one missed was the check that the publication was empty after the drop, which nothing could fail. It was taken out, and the break that skips the drop is still caught through the step's report.
+
+## DL-T32 Preparing live: the baseline, the expand and the account import, run on live (2027-01-02)
+- **On live, each with the user's go-ahead at that moment,** through the pooler (port 6543), from this branch:
+  1. **Read-only checks first:**
+     - the drift check: only the `supabase_realtime` publication's 3 tables, as in DL-T29, so no drift fix;
+     - the migrate dry run (`--to 0002_expand --mark-applied 0001_baseline --with-supabase`): it would run `0001_baseline` and `0002_expand`;
+     - a fresh export, `~/Backups/mindmap/mindmap-live-2027-01-02-pre-expand.json.gz` (08:16 UTC, 316.8 KiB, mode 600). It has the same counts as the morning's and was checked by loading it into PGlite;
+     - the rehearsal on that export: all 11 steps passed;
+     - a before list (`access-before-2027-01-02-pre-expand.json.gz`): 9 users with 579 readable and 579 editable pairs, the same notes as the 07:22 trial.
+  2. **The baseline recorded:** `db-migrate.ts --apply --to 0001_baseline --mark-applied 0001_baseline`.
+     - Kysely created `app_migrations.kysely_migration` and `kysely_migration_lock`, and only `0001_baseline` is recorded.
+     - `anon` and `authenticated` have no use of the schema, and no Kysely table is in `public`.
+     - It ran on its own, not in one command with the expand as DL-T5 wrote it, so the migrator's tables were checked on live before any DDL.
+  3. **The expand:** `db-migrate.ts --apply --to 0002_expand --with-supabase`, in one transaction; live refused no statement. Afterwards (read-only):
+     - `0002_expand` and `20240101000015` are recorded;
+     - `session`, `account` and `verification` have RLS on, no policies, and no `select` for `anon` or `authenticated`;
+     - `profiles_email_key` is there, and `profiles_id_fkey` is gone;
+     - the 2 claim policies are on `realtime.messages`, beside the 2 old ones;
+     - there are 33 `public` policies, 5 `public` triggers and the `auth.users` trigger, the same counts as the old migrations replayed;
+     - all 9 profiles are verified and have an image; no note is restricted yet, and no revision has moved;
+     - a before list gives the same notes for all 9 users as before the expand.
+  4. **The account import:** the dry run first (9 to add; 0 profiles to fill, since the expand had filled them), then `--apply`, which wrote 9 rows and checked them in the same transaction. Afterwards:
+     - the dry run finds all 9 there;
+     - each row matches its Google identity and profile;
+     - none holds a token or a password, and there are no sessions;
+     - a before list still gives the same notes for all 9 users.
+- **Live now:** `0001_baseline` and `0002_expand` are applied; `0003_switch` and `0004_cleanup` are pending. The old site runs as before.
+- **Found:** nothing was refused and nothing needed a fix. Live's `postgres` could run every statement of `000015`, the Realtime policies included (through `supautils`), as DL-T5 expected but PGlite could not check.
+- **The checks after each step** were scratch scripts outside the repository, read-only in `inReadOnlySnapshot`, printing counts and names only. The policy and trigger counts to compare came from a replay of the old migrations.
+- **The user's part of DL-T32, still to do:**
+  - the production redirect URI (`<production origin>/api/auth/callback/google`) on the Google OAuth client;
+  - the five Production variables on Vercel: `BETTER_AUTH_SECRET` (new and random), `BETTER_AUTH_URL` (the production origin, with no trailing slash), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_JWT_SECRET`.
+
+  The running site reads none of them; the cut-over's deploy does.
+- **From now on:**
+  - Backups of live hold the new tables, so the rehearsal can't load them (DL-T31). The last backup it can load is `mindmap-live-2027-01-02-pre-expand.json.gz`.
+  - Someone who signs up before the cut-over gets a profile from the old trigger. The switch fills their profile fields again, and the import after the switch adds their account row.
+  - DL-T18's Realtime tokens can now be tried against live: `000015`'s claim policies exist.
+- **Not run yet:** CI for DL-T10 to DL-T31. DL-T32 changed no code.
+- **Deliberate breaks:** none: DL-T32 changed no code.

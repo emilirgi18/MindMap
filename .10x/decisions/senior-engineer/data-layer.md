@@ -402,3 +402,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - image upload and view
   - an invite as a viewer
   - the admin pages.
+
+- **Done in DL-T32 (2027-01-02), on live, each step with a go-ahead:** the baseline recorded, the expand applied and the account import applied. Changes from this plan:
+  - **The baseline and the expand ran as two commands** (`--to 0001_baseline --mark-applied 0001_baseline`, then `--to 0002_expand --with-supabase`), not DL-T5's one, so the migrator's own tables were checked on live before any DDL.
+  - **Read-only checks came before and after:**
+    - the drift check;
+    - a fresh pre-expand export and the rehearsal on it;
+    - before lists before the expand, after it and after the import, all the same.
+  - The Google redirect URI and the Vercel variables are still the user's to add.
+  - Details are in `decisions/sde/data-layer.md`.

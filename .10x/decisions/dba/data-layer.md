@@ -5,8 +5,8 @@ Kysely owns the app tables on every engine. The Supabase-only SQL runs inside th
 
 | Step | Kysely | Supabase | Live, when | Reversible |
 |---|---|---|---|---|
-| Baseline | `0001_baseline`, recorded, not run | none | DL-T32 | (nothing done) |
-| Expand | `0002_expand` | `000015`, after | DL-T32 | additive; old app unaffected |
+| Baseline | `0001_baseline`, recorded, not run | none | DL-T32: recorded 2027-01-02 | (nothing done) |
+| Expand | `0002_expand` | `000015`, after | DL-T32: applied 2027-01-02 | additive; old app unaffected |
 | Switch | `0003_switch` | `000016`, before | DL-T35 | `supabase/rollback/data_layer_reverse_switch.sql` |
 | Clean-up | `0004_cleanup` | `000017`, after | DL-T36 | no: `dm_only` is gone |
 
