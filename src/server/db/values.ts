@@ -1,3 +1,4 @@
+import 'server-only'
 import type { SqlBool } from 'kysely'
 import { v7 as uuidv7 } from 'uuid'
 

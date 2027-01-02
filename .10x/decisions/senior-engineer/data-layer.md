@@ -332,6 +332,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T28 Leftovers.** Delete the files and the package, and run the boundary check with an empty allowlist. The build must pass with no Supabase environment variables except the two the browser's Realtime client needs.
+- **Done in DL-T28 (2027-01-02):** the files, the package and the script removed; the allowlist is empty. Changes from this plan:
+  - **Also removed:** the `*.supabase.co` image pattern in `next.config.mjs`, which nothing used, and `cookie`, which only `@supabase/ssr` needed.
+  - **`server-only` added** to `values.ts` and the four Yjs helpers, the last files on the list.
+  - **`.env.local.example`** gains the missing `SUPABASE_JWT_SECRET`.
+  - **A local typecheck can't prove a package is gone:** the worktree resolves the main checkout's `node_modules`. The boundary check catches the import.
+  - Details are in `decisions/sde/data-layer.md`.
 
 ## F. Scripts and rehearsal
 **DL-T29 Drift and export.**

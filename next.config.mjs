@@ -11,15 +11,6 @@ const nextConfig = {
   // loaded through next/dynamic with ssr:false, so they never run on the server.
   // Listing the ESM-only react-force-graph-3d makes Turbopack's build fail.)
   serverExternalPackages: ['pg', 'mysql2', 'better-sqlite3', 'yjs'],
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-        pathname: '/storage/v1/object/**',
-      },
-    ],
-  },
 }
 
 export default nextConfig

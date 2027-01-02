@@ -120,6 +120,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **A field that saves while someone types queues its saves and skips a value already stored** (DL-T26, `titleSaver.ts`). A later value then never lands first, leaving the field moves no revision, and an action that throws counts as refused without stopping the saves after it.
 - **A part that only needs fresh data while it is open reads only while open** (DL-T26: the palette's `LiveNotes`). Mount the reader with it, so a closed one asks nothing.
 - **Screens hide what the member can't do through `useWorkspaceAccess()`** (DL-T27). The workspace layout works out the flags with `can()` (`workspaceAccessOf`); screens never see a role name, and without a provider a screen is read-only. Where a page has a narrower flag of its own, such as the note page's `canEdit` for one note, the page's flag wins. The server checks every write anyway.
+- **The boundary allowlist stays empty** (DL-T28). A file that breaks a rule is fixed in the same change; it is never listed.
+- **In a worktree, a local typecheck or build doesn't prove a package is installed** (DL-T28): TypeScript and Node resolve up into the main checkout's `node_modules`. The boundary check and CI's clean install catch a removed or undeclared package.
 - **A control the member can't use isn't drawn** (DL-T27), rather than drawn disabled, and a value they can't change shows as text. View tests wrap the view in `withAccess` from `testing/views.ts`.
 - **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
@@ -148,5 +150,5 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **New server-only variables**, documented in `.env.local.example`: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SUPABASE_JWT_SECRET`. `DATABASE_DIALECT` gains `mysql`.
 - **Browser variables:** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` stay, for the Realtime client only.
 - **Added:** `better-auth`, `jose`, `uuid` and `mysql2`, plus `@electric-sql/pglite` and `jsdom` (DL-T24) for development. `mysql2` joins `serverExternalPackages`.
-- **Removed after the switch:** `@supabase/ssr`, `src/lib/supabase/*`, `src/lib/database.types.ts`, `npm run types`, `src/lib/workspaceSync.ts`, and the broadcast parts of `src/lib/boardSync.ts`.
+- **Removed after the switch** (all gone by DL-T28): `@supabase/ssr`, `src/lib/supabase/*`, `src/lib/database.types.ts`, `npm run types`, `src/lib/workspaceSync.ts`, and the broadcast parts of `src/lib/boardSync.ts`.
 - **After the clean-up migration,** `labels.ts` drops the `dm`, `player` and `campaign` aliases.

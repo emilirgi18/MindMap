@@ -1271,3 +1271,28 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **The invites:** the role not sent; Viewer chosen first; any role kept; a row without its role; the roles reversed; the page losing an invite's role.
   - **The members:** no Viewer; rows or the list editable by everyone; the owner's row editable; managing checked as inviting; the owner's note shown to inviters.
   - **The home page:** New note for everyone.
+
+## DL-T28 The Supabase leftovers: done (2027-01-02)
+- **Deleted:** `src/lib/supabase/admin.ts`, `client.ts` and `server.ts`, and `src/lib/database.types.ts`. Nothing had imported them since DL-T27.
+- **Packages:** `@supabase/ssr` uninstalled, and with it `cookie`, which only it used. `@supabase/supabase-js` stays, for image storage on the server (`adapters/supabase/storage.supabase.ts`) and Realtime in the browser (`lib/collab/transport.supabase.ts`).
+- **`npm run types`** is gone from `package.json`. The Kysely `Database` type is kept by hand, as the CTO file decided.
+- **`next.config.mjs`:** the `images.remotePatterns` entry for `*.supabase.co` is gone. Nothing uses `next/image`: images come through `/api/images/…`, which redirects to a signed URL.
+- **`server-only`** is now in the five files that were listed for it: `db/values.ts`, and `mergeDocs.ts`, `saveRequest.ts`, `saveWithMerge.ts` and `validateState.ts` in `server/docs/`. The client's test double still uses the Yjs helpers under Vitest, where `server-only` is empty. The scripts that use `values.ts` run with `--conditions=react-server`. The comments that said these files had no `server-only` are updated.
+- **The boundary allowlist is empty:** every list. Its note says to fix a file, never to list one. 308 files pass 7 rules.
+- **`.env.local.example`:**
+  - says what Supabase is still for (Realtime and image storage) and what the app does without it;
+  - adds `SUPABASE_JWT_SECRET`, which was missing, with where it is in the dashboard;
+  - no longer calls the admin id `auth.uid()`.
+- **The build** passes with no Supabase variables at all, and with only the browser's two (CI's placeholders). Both adapters read their variables per request, so no page needs them while building.
+- **Not changed:**
+  - CI keeps its two placeholders on the build step.
+  - `lib/images.ts` still reads `NEXT_PUBLIC_SUPABASE_URL`, to map old public image URLs in notes to the image route.
+  - The boundary rule still counts `src/lib/supabase/` as Supabase, so the wrapper can't come back under its old name.
+- **Found:** in this worktree, TypeScript resolves packages up into the main checkout's `node_modules` (and Node the same way), which still has `@supabase/ssr`. So a local typecheck passes an import of a removed package. CI's clean `npm ci` would fail it, and the boundary check fails it everywhere.
+- **Tests:** none new. The boundary check's own tests already cover the package rule and the wrapper.
+- **Checks:** 1462 passed and 1 skipped (107 files); typecheck 0 errors; boundaries 308 files, nothing listed; build exit 0 with no Supabase variables and with the browser's two; `git diff --check` clean.
+- **Deliberate breaks:** all 11 caught, after one change of detector. The typecheck didn't catch a page importing `@supabase/ssr` (see Found); the boundary check does.
+  - **Supabase back:** a view importing supabase-js; a page importing `@supabase/ssr`; the wrapper file recreated; the generated types imported again.
+  - **`server-only` taken out** of each of the five files, one at a time.
+  - **The allowlist:** a stale entry.
+  - **A client view** importing the server's doc rules.

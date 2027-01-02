@@ -1,3 +1,5 @@
+import 'server-only'
+
 // Parses the body of PUT /api/notes/[noteId]/doc. Pure, so it is tested on
 // its own (ADR-003 §4). No schema library: one small, explicit shape.
 

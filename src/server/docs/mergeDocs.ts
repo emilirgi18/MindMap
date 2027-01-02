@@ -1,8 +1,9 @@
+import 'server-only'
 import * as Y from 'yjs'
 
 // Yjs helpers for saves that arrive on an old version (ADR-006). Pure: no
-// database and no `server-only`, so the client's test double runs the same
-// rules as the route.
+// database, so the client's test double runs the same rules as the route
+// (under Vitest, where `server-only` is empty).
 
 /**
  * Does `incoming` already hold everything in `stored`, insertions and

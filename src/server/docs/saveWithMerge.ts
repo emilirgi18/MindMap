@@ -1,8 +1,9 @@
+import 'server-only'
 import type { DocStore, SaveInput, StoredDoc } from './docStore'
 import { coversStored, mergeStates } from './mergeDocs'
 
-// No `server-only` here either: the client's test double (`FakeDocServer`)
-// answers saves with this same function.
+// The client's test double (`FakeDocServer`) answers saves with this same
+// function, under Vitest, where `server-only` is empty.
 
 export interface MergeSaveInput extends SaveInput {
   /** Sent by the page as it closes or hides, when it can't retry. */

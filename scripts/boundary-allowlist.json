@@ -1,20 +1,10 @@
 {
-  "//": "Files that break a boundary rule today (scripts/check-boundaries.mjs). Take a file off once it is clean; never add one. DL-T28 empties this list.",
-  "supabase": [
-    "src/lib/supabase/admin.ts",
-    "src/lib/supabase/client.ts",
-    "src/lib/supabase/server.ts"
-  ],
+  "//": "Files that break a boundary rule (scripts/check-boundaries.mjs). Empty since DL-T28: every file keeps every rule. Never add one; fix the file instead.",
+  "supabase": [],
   "db": [],
   "client-server": [],
   "copy": [],
-  "server-only": [
-    "src/server/db/values.ts",
-    "src/server/docs/mergeDocs.ts",
-    "src/server/docs/saveRequest.ts",
-    "src/server/docs/saveWithMerge.ts",
-    "src/server/docs/validateState.ts"
-  ],
+  "server-only": [],
   "migrations": [],
   "node-imports": []
 }

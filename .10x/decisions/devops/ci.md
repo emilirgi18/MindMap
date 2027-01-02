@@ -16,8 +16,8 @@ GitHub Actions workflow `.github/workflows/ci.yml`, on branch `claude/quizzical-
 
 ## Environment
 - **No secrets.** The tests use in-memory SQLite and need none.
-- The build passes without any Supabase variables today: only `/login` and `/_not-found` are prerendered, and neither creates a client.
-- The build step still gets two placeholders, so it doesn't fail once a prerendered page creates a client (`@supabase/ssr` throws if the URL or key is unset):
+- The build passes without any Supabase variables today: only `/login` and `/_not-found` are prerendered, and neither creates a client. Checked again in `data-layer` DL-T28, after `@supabase/ssr` was removed.
+- The build step still gets two placeholders, so it doesn't fail once a prerendered page creates a client (supabase-js throws if the URL or key is unset; `@supabase/ssr` is gone since DL-T28):
   - `NEXT_PUBLIC_SUPABASE_URL=https://ci-placeholder.invalid` (`.invalid` is a reserved domain that never resolves)
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key-not-a-secret`
 - They are set on the build step only, so the tests run with the same environment as locally.

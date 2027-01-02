@@ -1,6 +1,27 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T27, 2027-01-02) → **To:** SDE, DL-T28 (removing the Supabase leftovers)
+**From:** SDE (`data-layer` DL-T28, 2027-01-02) → **To:** SDE, DL-T29 (the drift check and backup export)
+
+- **DL-T28 done** (`decisions/sde/data-layer.md`):
+  - **Deleted:** `src/lib/supabase/*` and `src/lib/database.types.ts`. `@supabase/ssr` is uninstalled and `npm run types` is gone. So is the unused `*.supabase.co` image pattern in `next.config.mjs`.
+  - **`@supabase/supabase-js` stays** for image storage on the server and Realtime in the browser, in the two adapter files only.
+  - **`server-only`** is in `db/values.ts` and the four Yjs helpers in `server/docs/`.
+  - **The boundary allowlist is empty.** 308 files pass 7 rules.
+  - **The build** passes with no Supabase variables, and with only the browser's two.
+  - **`.env.local.example`** has `SUPABASE_JWT_SECRET` now, and says what Supabase is still for.
+- **Found:** this worktree resolves packages up into the main checkout's `node_modules`, which still has `@supabase/ssr`, so a local typecheck passes an import of it. The boundary check catches it, and CI's clean install would.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T28 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead]. It will also be the first clean install without `@supabase/ssr`.
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T29 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `scripts/drift-check.ts` and the backup export, both read-only. Running them on live needs a go-ahead at that moment, and the export, which copies member emails to a file outside the repository, needs its own.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T28 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T27 (2027-01-02)
 
 - **DL-T27 done** (`decisions/sde/data-layer.md`):
   - **`WorkspaceAccessProvider`** (`components/shell/workspaceAccess.tsx`) sits in the workspace layout, with the flags `workspaceAccessOf(r)` works out with `can()`: `canWrite`, `canSeeRestricted`, `canInvite` and `canManageMembers` (`lib/data/access.ts`). `useWorkspaceAccess()` reads them; without a provider a screen is read-only.
@@ -10,14 +31,6 @@
 - **Not covered by tests:** `NoteView`'s read-only editor and hidden toolbar (there are no `NoteView` tests); the production viewer check covers them.
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T27 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T28 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): delete `src/lib/supabase/*`, `database.types.ts`, `@supabase/ssr` and `npm run types`, and run the boundary check with an empty allowlist. The build must pass with no Supabase environment variables except the two the browser's Realtime client needs.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T27 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T26 (2027-01-02)
 
