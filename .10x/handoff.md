@@ -1,6 +1,6 @@
 # Handoff
 
-**From:** SDE and QA (`data-layer` DL-T33's fixes, 2027-01-02) → **To:** the user (the go-aheads for the upload and the push), then QA (the rest of DL-T33)
+**From:** SDE and QA (`data-layer` DL-T33, passed, 2027-01-02) → **To:** Security (DL-T34)
 
 - **DL-T33's findings are fixed and rechecked** (`decisions/sde/data-layer.md`, `decisions/qa/data-layer.md`, the report's "After the fixes"):
   - **QA-1:** doc saves and seeds set `updated_at` (`src/server/docs/docStore.ts`), with a contract test on every engine.
@@ -16,7 +16,9 @@
   - 13 of 13 deliberate breaks caught.
 - **CI green on `4888a92`** (run 53279224409, pushed with the user's go-ahead): 1988 passed on SQLite, PGlite, Postgres 17 and MySQL 8.4, with boundaries, types and build.
 - **After CI:** its log showed React Aria's drag-handle warning for each card on a viewer's board, in production builds too. It's fixed in `Board.tsx` (no drag hooks when cards can't move), with a test that nothing is logged. That commit is local, and the next push runs it in CI.
-- **DL-T33 still needs:** the image upload and view on the local app, which writes one object to live Storage, removed afterwards [go-ahead]. Google sign-in waits for DL-T16's values.
+- **The upload passed** (the user's go-ahead, "Run the upload test"): a PNG uploaded through the toolbar into a local note went to live Storage (200, one object), showed for the owner and for a viewer, and the route refused a signed-out request (401). The image was then deleted from the note and the object removed by name. The live folder is back to empty, and the route answers 404. The viewer's board logged no drag warnings in the browser.
+- **DL-T33 passed.** Google sign-in waits for DL-T16's values.
+- **Next: DL-T34, the security review** (`decisions/engineering-manager/data-layer.md`).
 - **Still waiting on the user** (from DL-T32):
   - the production Google redirect URI and the five Vercel variables;
   - DL-T16's local Google values;

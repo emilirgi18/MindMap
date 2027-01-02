@@ -75,5 +75,25 @@
   - the image upload [go-ahead, live Storage];
   - Google sign-in (DL-T16's values).
 
-  DL-T33 closes when the upload has run.
+  DL-T33 closed when the upload ran (below).
 - **CI, after the push:** CI run 53279224409 on `4888a92`: green. 117 files, 1988 passed and 3 skipped (the same 3 as DL-T9's run), on SQLite, PGlite, Postgres 17 and MySQL 8.4; the boundaries, the type check and `next build` passed too. Its log showed React Aria's drag-handle warning on a viewer's board, which is now fixed (`decisions/sde/data-layer.md`).
+
+## DL-T33: passed (2027-01-02)
+- **The last check,** the image upload on live Storage, with the user's go-ahead ("Run the upload test"), on a production build of `a5e9732`:
+  - **Before:** the live bucket's folder for the local Atlas workspace (`<ws>/images`, a seed id no live workspace has) held 0 objects.
+  - **The upload:** Ola (owner) put a 96×48 PNG (1120 bytes, drawn in the page) into "Interview: Maya" through the toolbar's Insert image picker. The signed upload answered 200, the folder then held that one object (`image/png`, 1120 B), the note showed it at 96×48, and the saved body holds its `/api/images/…` address.
+  - **The view:** Vic (viewer) saw it at 96×48 through the image route, with no toolbar and no file picker. Signed out, the route answered 401; a malformed file name, 404.
+  - **Removed:** Ola deleted the image from the note, which saved. Then the script removed that one object by name (`qa-images33.ts remove`, 1 removed). The folder is back to 0 objects, a signed read finds none, and the route answers the owner 404.
+  - **The board fix in the browser:** the viewer's board had 3 cards, with no handles, menus or draggable cards, and no React Aria warning in the console.
+- **DL-T33 passes.** Its plan is done:
+  - four roles in two tabs;
+  - Yjs, including a viewer (QA-2 fixed);
+  - uploads;
+  - invites with both roles;
+  - admin;
+  - the screens at 1440 and 390 against release 2;
+  - CI green on three engines (`4888a92`);
+  - the rehearsal (DL-T32).
+- **Left outside DL-T33:**
+  - Google sign-in, which waits for DL-T16's values;
+  - `a5e9732` (the board's warning fix) and this record go through CI on the next push.

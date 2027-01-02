@@ -1,7 +1,7 @@
 # QA report: data-layer, DL-T33 (2027-01-02)
 Branch `claude/awesome-shtern-af3bba` at `6a6c762` (DL-T1 to DL-T32). ADR-008.
 
-**After the fixes (same day, below):** QA-1, QA-2, QA-4 and QA-5 are fixed and pass in the browser, and QA-3 is withdrawn: the hidden test pane caused it, not the app. The upload and CI still have to run.
+**After the fixes (same day, below):** QA-1, QA-2, QA-4 and QA-5 are fixed and pass in the browser, and QA-3 is withdrawn: the hidden test pane caused it, not the app. CI passed on three engines and the upload passed: **DL-T33 passed.**
 
 Verdict of the first run: **not passed yet.** Three findings block the cut-over (QA-1 to QA-3) and two are small (QA-4, QA-5). Everything else that was run passed: two tabs live both ways, the poller, the viewer's read-only interface, live Realtime refusing a viewer's send, restricted notes, invites with both roles, the site admin pages, and every screen at both widths next to release 2. Not run:
 - the image upload, which writes to live Storage [go-ahead];
@@ -118,5 +118,12 @@ A production build of the fixes, on the same local data, with the browser pane s
 
 - **Gates:** types clean, boundaries pass, Vitest 1568 passed (11 new), `next build` passes, and 13 of 13 deliberate breaks caught.
 - **CI:** CI run 53279224409 on `4888a92`: green. 117 files, 1988 passed and 3 skipped (the same 3 as DL-T9's run), on SQLite, PGlite, Postgres 17 and MySQL 8.4; the boundaries, the type check and `next build` passed too. Its log showed a React Aria warning for each card on a viewer's board (a card with drag hooks and no handle), fixed afterwards. That fix is local until the next push.
-- **Still to run:** the image upload [go-ahead]; Google sign-in (DL-T16's values).
+- **The upload (passed):** the image upload on live Storage, with the user's go-ahead ("Run the upload test"), on a production build of `a5e9732`:
+  - **Before:** the live bucket's folder for the local Atlas workspace (`<ws>/images`, a seed id no live workspace has) held 0 objects.
+  - **The upload:** Ola (owner) put a 96×48 PNG (1120 bytes, drawn in the page) into "Interview: Maya" through the toolbar's Insert image picker. The signed upload answered 200, the folder then held that one object (`image/png`, 1120 B), the note showed it at 96×48, and the saved body holds its `/api/images/…` address.
+  - **The view:** Vic (viewer) saw it at 96×48 through the image route, with no toolbar and no file picker. Signed out, the route answered 401; a malformed file name, 404.
+  - **Removed:** Ola deleted the image from the note, which saved. Then the script removed that one object by name (`qa-images33.ts remove`, 1 removed). The folder is back to 0 objects, a signed read finds none, and the route answers the owner 404.
+  - **The board fix in the browser:** the viewer's board had 3 cards, with no handles, menus or draggable cards, and no React Aria warning in the console.
+
+**Verdict: DL-T33 passed.** Not run: Google sign-in, which waits for DL-T16's values.
 - **A read-only count on live** of the notes with no stored document is no longer needed: viewers now open them.
