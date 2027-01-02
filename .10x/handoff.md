@@ -1,6 +1,33 @@
 # Handoff
 
-**From:** QA (`data-layer` DL-T33, 2027-01-02) → **To:** the user (which fixes, and the go-aheads), then SDE (the fixes)
+**From:** SDE and QA (`data-layer` DL-T33's fixes, 2027-01-02) → **To:** the user (the go-aheads for the upload and the push), then QA (the rest of DL-T33)
+
+- **DL-T33's findings are fixed and rechecked** (`decisions/sde/data-layer.md`, `decisions/qa/data-layer.md`, the report's "After the fixes"):
+  - **QA-1:** doc saves and seeds set `updated_at` (`src/server/docs/docStore.ts`), with a contract test on every engine.
+  - **QA-2:** a viewer opening a note with no stored document reads its own conversion, never saved and kept apart from the live channel, and reopens from the stored document a gap's wait after the first edit arrives (`src/lib/collab/viewerStart.ts`, used by `NoteView`). No conversion is needed at the cut-over.
+  - **QA-3:** withdrawn. In the hidden browser pane React never reveals a streamed page, because the pane draws no frames. With the pane shown, every load opened. Future QA judges full loads with the pane shown.
+  - **QA-4:** a viewer's board has no column menus and no drag handles (`src/components/board/Board.tsx`, `Board.test.ts`).
+  - **QA-5:** no "Saved" for a viewer.
+- **Gates:**
+  - types clean;
+  - boundaries pass;
+  - Vitest 1568 passed (11 new);
+  - `next build` passes;
+  - 13 of 13 deliberate breaks caught.
+- **DL-T33 still needs:**
+  - the image upload and view on the local app, which writes one object to live Storage, removed afterwards [go-ahead];
+  - CI on Postgres 17, MySQL 8.4 and SQLite, which needs a push of this branch (it doesn't deploy) [go-ahead].
+
+  Google sign-in waits for DL-T16's values.
+- **Still waiting on the user** (from DL-T32):
+  - the production Google redirect URI and the five Vercel variables;
+  - DL-T16's local Google values;
+  - whether the Supabase plan keeps backups.
+- **Still open:** whether deleting a folder trashes what's in it (DL-T10); workspace names over 80 characters (DL-T14) [go-ahead for a count].
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T33 are local commits.
+- **Live changed:** nothing. The recheck used only the local database and Realtime channels for local note ids.
+
+## Earlier: DL-T33's QA run (2027-01-02)
 
 - **DL-T33's QA run: not passed yet** (`reviews/2027-01-02-data-layer-qa-report.md`, `decisions/qa/data-layer.md`). It ran locally on SQLite with live Realtime and the seeded accounts, one host per role.
 - **To fix before the cut-over:**
@@ -20,17 +47,6 @@
   - invites with both roles;
   - the site admin pages, with revoke and approve;
   - every screen at 1440 and 390, with contact sheets in the session scratchpad (`shots-dl33/`), out of the repo.
-- **Not run:**
-  - the image upload and view, which writes to live Storage [go-ahead];
-  - CI on three engines, which needs a push [go-ahead];
-  - Google sign-in (DL-T16's values).
-- **Still waiting on the user** (from DL-T32):
-  - the production Google redirect URI and the five Vercel variables;
-  - DL-T16's local Google values;
-  - whether the Supabase plan keeps backups.
-- **Still open:** whether deleting a folder trashes what's in it (DL-T10); workspace names over 80 characters (DL-T14) [go-ahead for a count].
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T33 are local commits.
-- **Live changed in DL-T33:** nothing in the database or Storage. Only Realtime channels for local note ids were used, and a probe event that stores nothing.
 
 ## Earlier: DL-T32 (2027-01-02)
 

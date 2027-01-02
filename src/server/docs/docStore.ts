@@ -1,6 +1,7 @@
 import 'server-only'
 import type { Kysely } from 'kysely'
 import type { Database } from '@/server/db'
+import { toDbTime } from '@/server/db/values'
 
 /** A note's collaborative document as stored. `state` is base64 Yjs. */
 export interface StoredDoc {
@@ -42,7 +43,9 @@ export interface DocStore {
 /**
  * Portable SQL only (spec §11): no RETURNING, so success is "exactly one row
  * updated". The version always changes, so the row always changes, which
- * keeps MySQL's affected-rows count right.
+ * keeps MySQL's affected-rows count right. Every write sets `updated_at`,
+ * which orders the tree, search and "Recent notes": no trigger does it since
+ * the switch (000016).
  */
 export function createKyselyDocStore(db: Kysely<Database>): DocStore {
   async function load(noteId: string): Promise<StoredDoc | null> {
@@ -67,7 +70,7 @@ export function createKyselyDocStore(db: Kysely<Database>): DocStore {
     async save({ noteId, expectedVersion, state, body }) {
       const result = await db
         .updateTable('notes')
-        .set((eb) => ({ yjs_state: state, body, yjs_version: eb('yjs_version', '+', 1) }))
+        .set((eb) => ({ yjs_state: state, body, yjs_version: eb('yjs_version', '+', 1), updated_at: toDbTime() }))
         .where('id', '=', noteId)
         .where('yjs_version', '=', expectedVersion)
         .where('deleted_at', 'is', null)
@@ -79,7 +82,7 @@ export function createKyselyDocStore(db: Kysely<Database>): DocStore {
     async seed({ noteId, state, body }) {
       const result = await db
         .updateTable('notes')
-        .set((eb) => ({ yjs_state: state, body, yjs_version: eb('yjs_version', '+', 1) }))
+        .set((eb) => ({ yjs_state: state, body, yjs_version: eb('yjs_version', '+', 1), updated_at: toDbTime() }))
         .where('id', '=', noteId)
         .where('yjs_version', '=', 0)
         .where('yjs_state', 'is', null)

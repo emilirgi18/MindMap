@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clearTables, testEngines, testId, testNote, testWorkspace, type TestDb } from '@/server/db/testing'
-import { toDbBool, toDbTime } from '@/server/db/values'
+import { fromDbTime, toDbBool, toDbTime } from '@/server/db/values'
 import { createKyselyDocStore, type DocStore } from './docStore'
 
 // Contract tests for DocStore, on every engine available: SQLite and PGlite
@@ -9,6 +9,7 @@ const WS = testId('workspace')
 const N1 = testId('n1')
 const LEGACY = testId('legacy')
 const GONE = testId('gone')
+const LONG_AGO = '2026-12-01T00:00:00.000Z'
 
 for (const engine of testEngines()) {
   describe(`DocStore on ${engine.name}`, () => {
@@ -29,8 +30,8 @@ for (const engine of testEngines()) {
       await t.db
         .insertInto('notes')
         .values([
-          testNote({ id: N1, workspace_id: WS, body: 'hello', yjs_state: 'AAA=', yjs_version: 0, restricted: toDbBool(false) }),
-          testNote({ id: LEGACY, workspace_id: WS, body: '# Old note', yjs_state: null, yjs_version: 0, restricted: toDbBool(false) }),
+          testNote({ id: N1, workspace_id: WS, body: 'hello', yjs_state: 'AAA=', yjs_version: 0, restricted: toDbBool(false), updated_at: toDbTime(LONG_AGO) }),
+          testNote({ id: LEGACY, workspace_id: WS, body: '# Old note', yjs_state: null, yjs_version: 0, restricted: toDbBool(false), updated_at: toDbTime(LONG_AGO) }),
           testNote({ id: GONE, workspace_id: WS, body: '', yjs_state: 'AAA=', yjs_version: 0, restricted: toDbBool(false), deleted_at: toDbTime('2026-12-01T00:00:00Z') }),
         ])
         .execute()
@@ -88,6 +89,26 @@ for (const engine of testEngines()) {
         reason: 'conflict',
         current: { state: 'SEED1', body: '# Old note', version: 1 },
       })
+    })
+
+    it('sets updated_at on a save and a seed that land, and leaves it on ones that are refused', async () => {
+      const updatedAt = async (id: string) =>
+        fromDbTime((await t.db.selectFrom('notes').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow()).updated_at)
+      // A second's slack: MySQL's DATETIME may drop the fraction.
+      const startedAt = Date.now() - 1000
+
+      expect(await store.save({ noteId: N1, expectedVersion: 0, state: 'BBB=', body: 'two' })).toMatchObject({ ok: true })
+      expect(await store.seed({ noteId: LEGACY, state: 'SEED1', body: '# Old note' })).toMatchObject({ ok: true })
+      const saved = await updatedAt(N1)
+      const seeded = await updatedAt(LEGACY)
+      expect(Date.parse(saved)).toBeGreaterThanOrEqual(startedAt)
+      expect(Date.parse(seeded)).toBeGreaterThanOrEqual(startedAt)
+
+      await t.db.updateTable('notes').set({ updated_at: toDbTime(LONG_AGO) }).where('id', 'in', [N1, LEGACY]).execute()
+      expect(await store.save({ noteId: N1, expectedVersion: 0, state: 'CCC=', body: 'stale' })).toMatchObject({ reason: 'conflict' })
+      expect(await store.seed({ noteId: LEGACY, state: 'SEED2', body: '# Old note' })).toMatchObject({ reason: 'conflict' })
+      expect(await updatedAt(N1)).toBe(LONG_AGO)
+      expect(await updatedAt(LEGACY)).toBe(LONG_AGO)
     })
 
     it('does not seed over a note that already has a document', async () => {

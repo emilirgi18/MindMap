@@ -16,6 +16,7 @@ import { fromBase64 } from '@/lib/collab/encoding'
 import { STORE } from '@/lib/collab/origins'
 import { createDocSaver, onLocalEdits, seedDoc, type DocSaver, type SaveStatus } from '@/lib/collab/saveDoc'
 import { buildSeedUpdate } from '@/lib/collab/seed'
+import { startForViewer, watchForStoredDoc } from '@/lib/collab/viewerStart'
 import { getUserColor } from '@/lib/yjs/utils'
 import { IMAGE_TYPES_LABEL, extensionFor } from '@/lib/images'
 import { uploadNoteImage } from '@/lib/imageUpload'
@@ -69,6 +70,8 @@ interface CollabState {
   ydoc: Y.Doc
   provider: CollabProvider
   saver: DocSaver
+  /** A viewer's own conversion of a note with no stored document (viewerStart.ts): no cursors to place in it. */
+  own: boolean
 }
 
 export default function NoteView({ note, canEdit, canRestrict, profile, kanbanColumns = [] }: Props) {
@@ -97,10 +100,23 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
     async function open() {
       const ydoc = new Y.Doc()
       let version = note.yjs_version ?? 0
+      let own = false
 
       try {
         if (note.yjs_state) {
           Y.applyUpdate(ydoc, fromBase64(note.yjs_state), STORE)
+        } else if (note.body.trim() && !canEdit) {
+          // A viewer can't store the first conversion. It reads the stored
+          // one if an editor has made it since the page was rendered, or
+          // else its own, never saved (viewerStart.ts).
+          const start = await startForViewer({ loadStored: () => getDoc(note.id), buildSeed: () => buildSeedUpdate(note.body) })
+          if (start.kind === 'stored') {
+            Y.applyUpdate(ydoc, start.state, STORE)
+            version = start.version
+          } else {
+            Y.applyUpdate(ydoc, start.seed, STORE)
+            own = true
+          }
         } else if (note.body.trim()) {
           // A note from before collaborative editing: convert it once. The
           // server keeps the first conversion; everyone else loads that one.
@@ -120,14 +136,21 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
       }
 
       // Someone who can't edit never sends on the channel, and reloads the
-      // stored document for edits it missed (ADR-008).
-      const provider = new CollabProvider({ doc: ydoc, transport: createSupabaseTransport(note.id), canSend: canEdit })
-      const stopGapReload = canEdit
+      // stored document for edits it missed (ADR-008). A viewer's own
+      // conversion never meets the channel: that gets an empty document, and
+      // the first edit to arrive there reopens the note from the stored one.
+      const liveDoc = own ? new Y.Doc() : ydoc
+      const provider = new CollabProvider({ doc: liveDoc, transport: createSupabaseTransport(note.id), canSend: canEdit })
+      const stopFollowing = canEdit
         ? () => {}
-        : reloadOnGaps(ydoc, async () => {
-            const stored = await getDoc(note.id)
-            return stored.kind === 'loaded' && stored.state ? fromBase64(stored.state) : null
-          })
+        : own
+          ? watchForStoredDoc(liveDoc, () => {
+              if (!cancelled) setLoadAttempt((n) => n + 1)
+            })
+          : reloadOnGaps(ydoc, async () => {
+              const stored = await getDoc(note.id)
+              return stored.kind === 'loaded' && stored.state ? fromBase64(stored.state) : null
+            })
       provider.setUser({ name: profile.full_name ?? profile.email, color: getUserColor(profile.id) })
 
       const saver = createDocSaver({
@@ -158,15 +181,16 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
         window.removeEventListener('pagehide', flushNow)
         document.removeEventListener('visibilitychange', onVisibility)
         stopTracking()
-        stopGapReload()
+        stopFollowing()
         provider.destroy()
+        if (liveDoc !== ydoc) liveDoc.destroy()
         // Save what is left before letting the document go.
         void saver.flush().finally(() => {
           saver.destroy()
           ydoc.destroy()
         })
       }
-      const state = { noteId: note.id, ydoc, provider, saver }
+      const state = { noteId: note.id, ydoc, provider, saver, own }
       collabRef.current = state
       setCollab(state)
     }
@@ -237,7 +261,8 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
       NoteImage,
       Placeholder.configure({ placeholder: 'Start writing…' }),
-      ...(collab ? [Collaboration.configure({ document: collab.ydoc }), CollaborationCursor.configure({
+      ...(collab ? [Collaboration.configure({ document: collab.ydoc })] : []),
+      ...(collab && !collab.own ? [CollaborationCursor.configure({
         provider: collab.provider,
         // The extension writes this into the shared presence state when it
         // starts; without it, peers see "User: <number>" instead of a name.
@@ -313,9 +338,12 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
                 Linked graph
               </Button>
             )}
-            <span className={`text-small tabular-nums ${saveStatus === 'unsaved' ? 'text-danger' : 'text-muted'}`}>
-              {saveWords}
-            </span>
+            {/* Only for someone who can save: a viewer's note is never saved. */}
+            {canEdit && (
+              <span className={`text-small tabular-nums ${saveStatus === 'unsaved' ? 'text-danger' : 'text-muted'}`}>
+                {saveWords}
+              </span>
+            )}
           </div>
         </div>
       </div>

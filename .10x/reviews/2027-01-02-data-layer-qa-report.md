@@ -1,7 +1,9 @@
 # QA report: data-layer, DL-T33 (2027-01-02)
 Branch `claude/awesome-shtern-af3bba` at `6a6c762` (DL-T1 to DL-T32). ADR-008.
 
-Verdict: **not passed yet.** Three findings block the cut-over (QA-1 to QA-3) and two are small (QA-4, QA-5). Everything else that was run passed: two tabs live both ways, the poller, the viewer's read-only interface, live Realtime refusing a viewer's send, restricted notes, invites with both roles, the site admin pages, and every screen at both widths next to release 2. Not run:
+**After the fixes (same day, below):** QA-1, QA-2, QA-4 and QA-5 are fixed and pass in the browser, and QA-3 is withdrawn: the hidden test pane caused it, not the app. The upload and CI still have to run.
+
+Verdict of the first run: **not passed yet.** Three findings block the cut-over (QA-1 to QA-3) and two are small (QA-4, QA-5). Everything else that was run passed: two tabs live both ways, the poller, the viewer's read-only interface, live Realtime refusing a viewer's send, restricted notes, invites with both roles, the site admin pages, and every screen at both widths next to release 2. Not run:
 - the image upload, which writes to live Storage [go-ahead];
 - CI on three engines, which needs a push [go-ahead];
 - Google sign-in, which needs DL-T16's values.
@@ -20,7 +22,7 @@ Verdict: **not passed yet.** Three findings block the cut-over (QA-1 to QA-3) an
 |---|---|---|
 | QA-1 | blocks the cut-over | Saving a note's text doesn't set `updated_at` |
 | QA-2 | blocks viewers | A viewer can't open a note that has no stored document yet |
-| QA-3 | blocks viewers, intermittent | A viewer's note sometimes never opens on a full page load |
+| QA-3 | withdrawn: the test browser | A viewer's note sometimes never opens on a full page load |
 | QA-4 | small | A viewer's board columns have a menu that opens empty |
 | QA-5 | small | A viewer's note says "Saved" |
 
@@ -102,3 +104,18 @@ The header's save status shows for someone who can't save. Hide it when `!canEdi
 - **CI on Postgres 17, MySQL 8.4 and SQLite:** not run since DL-T9; needs a push of the branch, which doesn't deploy [go-ahead].
 - **Google sign-in, keeping your workspaces:** needs DL-T16's Google values.
 - **A count on live of the notes with no stored document** (QA-2), read-only [go-ahead].
+
+## After the fixes (2027-01-02)
+A production build of the fixes, on the same local data, with the browser pane shown this time.
+
+| # | Fix | Recheck |
+|---|---|---|
+| QA-1 | `docStore` `save` and `seed` set `updated_at`, with a contract test on every engine | the owner's saves set it (09:31:49Z), and the note sorts first |
+| QA-2 | a viewer checks for a stored document, or else reads its own conversion, never saved, kept apart from the live channel; it reopens from the stored one a gap's wait after the first edit arrives (`viewerStart.ts`) | "Interview: Maya", with no document: read-only at once, no save; the owner's first line reached the viewer in 3.2 s (the reopen), with the text once, and the second line live in 100 ms |
+| QA-3 | none: not the app | React 19.3 reveals a streamed part of the page on the next animation frame, and a hidden pane draws none. The owner got stuck the same way; one screenshot released the page; with the pane shown, 6 of 6 reloads as a viewer opened |
+| QA-4 | column moves and drag handles only for someone who can move things | the viewer's board: no column menus, card menus or grips; the owner's: all of them |
+| QA-5 | the save status only for someone who can edit | no "Saved" for the viewer |
+
+- **Gates:** types clean, boundaries pass, Vitest 1568 passed (11 new), `next build` passes, and 13 of 13 deliberate breaks caught.
+- **Still to run:** the image upload [go-ahead]; CI on three engines [push]; Google sign-in (DL-T16's values).
+- **A read-only count on live** of the notes with no stored document is no longer needed: viewers now open them.

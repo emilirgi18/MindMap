@@ -261,7 +261,8 @@ function Column<T extends { id: string }>({
             >
               {({ allowsDragging }) => (
                 <>
-                  {allowsDragging && (
+                  {/* React Aria says a card drags whenever the list has drag hooks, even disabled ones */}
+                  {allowsDragging && moveCard && (
                     <RACButton slot="drag" className={`${GRIP} ${SHOW_ON_HOVER}`}>
                       <DragHandleIcon />
                     </RACButton>
@@ -313,7 +314,8 @@ function ColumnHeader<T extends { id: string }>({
       if (move) reorderColumns?.(move)
     },
   })
-  const { left, right } = columnMenuMoves(columns, column.id)
+  // Moves only for someone who may reorder the columns; no menu at all when it would be empty.
+  const { left, right } = reorderColumns ? columnMenuMoves(columns, column.id) : { left: null, right: null }
   const extra = columnMenu?.(column)
 
   return (
@@ -347,9 +349,9 @@ function ColumnHeader<T extends { id: string }>({
               if (key === 'right' && right) reorderColumns?.(right)
             }}
           >
-            {left && reorderColumns ? <MenuItem id="left">{labels.moveLeft}</MenuItem> : null}
-            {right && reorderColumns ? <MenuItem id="right">{labels.moveRight}</MenuItem> : null}
-            {(left || right) && reorderColumns && extra ? <MenuSeparator /> : null}
+            {left ? <MenuItem id="left">{labels.moveLeft}</MenuItem> : null}
+            {right ? <MenuItem id="right">{labels.moveRight}</MenuItem> : null}
+            {(left || right) && extra ? <MenuSeparator /> : null}
             {extra}
           </DropdownMenu>
         </MenuTrigger>

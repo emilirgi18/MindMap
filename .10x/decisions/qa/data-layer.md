@@ -55,3 +55,25 @@
   - Google sign-in (DL-T16's values);
   - a read-only count on live of the notes with no document [go-ahead].
 - **For the next QA run:** the four findings that need code come back as tests. QA-1 as a contract test on every engine. QA-2 and QA-3 each as a viewer's first full load of a note in the browser, several times, with the pane shown.
+
+## DL-T33 recheck after the fixes (2027-01-02)
+- **The run:** a production build of the fixes, on the local SQLite data, with the browser pane shown.
+- **QA-3 withdrawn:** the test browser, not the app (`decisions/sde/data-layer.md`).
+  - In the hidden pane, a reload left the note's part of the page unrevealed (`$~`, `$RB` with 2 entries, no `$RT`), for the viewer and the owner alike.
+  - One screenshot released it.
+  - With the pane shown, 6 of 6 reloads as a viewer opened.
+- **QA-2 passed:**
+  - Vic (viewer) opened "Interview: Maya", which had text but no stored document. It showed read-only, with no error, one GET of the doc and no save, and the row stayed without a document.
+  - Ola (owner) then opened it, which stored the conversion (version 1), and the viewer listed Ola as present.
+  - Ola's first line reached the viewer 3.2 s after typing began: the reopen. The note's text showed once, not twice.
+  - Ola's second line arrived live, 100 ms after typing began, and Ola's cursor showed.
+  - The viewer made two GETs in all and no PUT.
+- **QA-1 passed:** Ola's saves set the note's `updated_at` (09:31:49Z), and it sorts first in the workspace.
+- **QA-4 passed:** the viewer's board has 3 columns and 3 cards, with no column menus, card menus or grips. The owner's has 3 of each.
+- **QA-5 passed:** no "Saved" on the viewer's note.
+- **Still not run:**
+  - the image upload [go-ahead, live Storage];
+  - CI on three engines [push];
+  - Google sign-in (DL-T16's values).
+
+  DL-T33 closes when the upload and CI have run.

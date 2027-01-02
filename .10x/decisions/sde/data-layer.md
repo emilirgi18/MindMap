@@ -1495,3 +1495,27 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - DL-T18's Realtime tokens can now be tried against live: `000015`'s claim policies exist.
 - **Not run yet:** CI for DL-T10 to DL-T31. DL-T32 changed no code.
 - **Deliberate breaks:** none: DL-T32 changed no code.
+
+## DL-T33's findings fixed: QA-1, QA-2, QA-4, QA-5; QA-3 was the test browser (2027-01-02)
+- **QA-1, `updated_at` on doc saves:** `createKyselyDocStore`'s `save` and `seed` set `updated_at: toDbTime()`, as every other note write does. Release 2 relied on `notes_set_updated_at`, which `000016` drops. A contract test on every engine checks that a save and a seed that land set it, and that refused ones leave it alone.
+- **QA-2, a viewer and a note with no stored document:** new `src/lib/collab/viewerStart.ts`, used by `NoteView` when the page has no `yjs_state`, the body has text, and the member can't edit.
+  - `startForViewer` asks for the stored document first (`getDoc`), in case an editor converted the note after the page was rendered. If there is none, the viewer converts the text itself (`buildSeedUpdate`), read-only and never saved. If the check fails, it still shows the text, which the page already delivered, and logs only the status.
+  - Two conversions of one text are different Yjs documents: each is a new client. Merging them would show the text twice. So the viewer's own conversion never meets the stored one: it stays alone in the editor, and the provider gets a separate, empty document.
+  - `watchForStoredDoc` waits for the first transaction a peer brings to that empty document. An editor stores the conversion before it joins the channel, so this means a stored document exists. Then, after `GAP_RELOAD_FIRST_MS` (long enough for the editor's first save), it reopens the note (`setLoadAttempt`), this time from the stored document.
+  - It watches transactions, not `update` events: an edit that builds on text the empty document doesn't have goes to Yjs's pending queue, and Yjs emits no `update` for it.
+  - With its own conversion, a viewer shows no cursors (`CollaborationCursor` is left out: their positions belong to the stored document), but the presence bar still lists editors.
+  - **Limits:** a viewer whose connection is down when the first edit arrives stays on its own conversion until the next edit or a reload. After the reopen, edits made before it reconnected wait for a gap or a save, as for any viewer who joins mid-session (ADR-008).
+  - **Not done:** there is no conversion of notes on the server, so none is needed at the cut-over.
+- **QA-3, a page that never opened:** not the app. React 19.3 reveals a streamed part of the page on the next `requestAnimationFrame` (`$RC`, `$RV`), and while the browser pane is hidden it draws no frames, so nothing is revealed. The page's `visibilityState` still reads "visible".
+  - This held for any role: the owner's reload got stuck the same way.
+  - A screenshot draws a frame, which is why some stuck pages showed the server's HTML and still never hydrated: React's hydration retry waits for the frame after that.
+  - With the pane shown, 6 of 6 reloads as a viewer opened. No code change.
+  - **For QA:** judge a full load only with the pane shown, or after a screenshot. The text "Loading the note" is in the React Server Components payload in the page's scripts, so `textContent` finds it even on a page that opened.
+- **QA-4, a viewer's board:** `Board.tsx`'s column header computes the column moves only when the board can reorder columns, and shows its menu only when that leaves something in it. Cards show their drag handle only when cards can move: React Aria's `allowsDragging` is true whenever the list has drag hooks, even disabled ones. New `Board.test.ts` (jsdom) renders the real board for someone who can move things, someone who can't, and a column menu with only its own entries.
+- **QA-5:** `NoteView` shows the save status only to someone who can edit.
+- **Checks:**
+  - `npm run typecheck`: clean.
+  - `npm run check:boundaries`: 334 files pass 7 rules.
+  - Vitest: 117 files, 1568 passed, 1 skipped (11 new).
+  - `next build`: passes.
+- **Deliberate breaks:** 13 of 13 caught (`mutate33.py`), across `viewerStart` (9), the doc store's seed (1) and the board (3). `NoteView`'s wiring has no unit test. It was checked in the browser (`decisions/qa/data-layer.md`, the recheck).
