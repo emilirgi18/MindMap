@@ -1,8 +1,8 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T29's export on live, then DL-T30 (the account import and the access check)
+**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T30 (the account import and the access check)
 
-- **DL-T29 built** (`decisions/sde/data-layer.md`). The drift check has run on live; the export hasn't:
+- **DL-T29 done** (`decisions/sde/data-layer.md`), both run on live:
   - **`npm run drift:check`** (`scripts/drift-check.ts`, `src/server/db/drift.ts`) compares live's catalog with the old Supabase migrations replayed on PGlite: tables, columns, constraints, indexes, policies, functions, triggers, grants, the publication and the buckets. It reads definitions only, in one read-only snapshot.
   - **`npm run export:live -- --out <file>`** (`scripts/export-live.ts`, `src/server/db/liveExport.ts`) writes every public table plus the named `auth.users` and `auth.identities` columns, from one read-only snapshot, to a new `*.json.gz` outside any git repository with mode 600. It then reads the file back and loads it into a replay, and compares the counts.
   - **`inReadOnlySnapshot`** (`readOnly.ts`) is the read-only transaction for every script that reads live, DL-T30's access check included. **`loadExport`** is ready for DL-T31's rehearsal.
@@ -14,14 +14,16 @@
   ```
 
 - **The drift check on live** (2027-01-02, read-only): only the `supabase_realtime` publication's 3 tables differ (`notes`, `tags`, `note_links`, as DL-T5 found), accepted without a fix migration. Everything else matches the migrations. The first run also showed 11 false differences in function grant order, from live's collation; lists are now sorted in code.
+- **The export on live** (2027-01-02, read-only): `~/Backups/mindmap/mindmap-live-2027-01-02.json.gz`, 316.8 KiB, mode 600, in the folder the user chose. It holds 125 notes, 9 profiles, 9 users and 9 Google identities. The file read back and loaded into PGlite gave the same counts. DL-T30 and DL-T31 can read it with `readExportFile` and load it with `loadExport`.
 - **Waiting on the user:**
-  - **A go-ahead for the export on live,** and the folder to write it to.
+  - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Not run yet:** CI for DL-T10 to DL-T29 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
 - **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
 - **Still open for the user:**
   - whether deleting a folder also trashes what's in it (DL-T10);
   - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T30 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `scripts/import-supabase-accounts.ts`, a dry run by default, with `--apply` inserting `account` rows with `insertIgnore` and filling `profiles.image` and `email_verified` in one transaction. Also `scripts/access-check.ts` (`--before` on live under RLS, read-only in `inReadOnlySnapshot`; `--after` through `openWorkspace` and `can()`; `--compare`), with ids-only output written outside the repository. Tests on fixtures; each live run needs a go-ahead.
 - **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T29 are local commits.
 - **Nothing live changed.**
 

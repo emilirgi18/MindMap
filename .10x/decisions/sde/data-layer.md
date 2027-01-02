@@ -1,6 +1,6 @@
 
 
-## DL-T29 The drift check and the backup export: built, and the drift check run on live (2027-01-02)
+## DL-T29 The drift check and the backup export: done, both run on live (2027-01-02)
 - **`src/server/db/readOnly.ts`:** `inReadOnlySnapshot(db, fn)` runs `fn` in one transaction whose first statement is `set transaction isolation level repeatable read, read only`. It checks both settings before calling `fn`, so every query sees one moment and Postgres refuses any write (SQLSTATE 25006). The statement is sent as SQL rather than through Kysely's builder, so it doesn't depend on the dialect passing it on.
 - **`src/server/db/drift.ts`:** `readCatalog(db)` reads 11 sections in one snapshot:
   - tables (kind, RLS on and forced, replica identity) and columns (type, nullability, default, generated, identity);
@@ -33,7 +33,11 @@
   - **Second run, after the fix:** 3 differences, all expected from DL-T5. Live's `supabase_realtime` publication holds none of `notes`, `tags` and `note_links`, which `000008` adds.
   - **Everything else matches the migrations:** 9 tables, 54 columns, 30 constraints, 32 indexes, 39 policies, 13 functions (bodies, settings and grants, `get_invite` and `can_access_collab_topic` closed to `anon`), 6 triggers, 36 table grants, 7 column grants, RLS, replica identity and the bucket.
   - **No fix migration for the publication:** the old app already runs on live without it, the new one uses no `postgres_changes`, and neither the switch nor its reverse touches the publication. So the rollback target is live as it is. The check exits 1 on this drift, and will go on doing so.
-- **The export is not yet run on live:** it needs its own go-ahead and the user's choice of folder. Its script has only loaded under Node and refused without a database setting, or with SQLite (exit 2). Its argument handling and printing are checked by the typecheck only.
+- **The export on live,** 2027-01-02, with the user's go-ahead ("Run the export"), read-only, using the main checkout's `.env.local`:
+  - **Where:** the folder the user chose, `~/Backups/mindmap` (created with mode 700), as `mindmap-live-2027-01-02.json.gz`: 316.8 KiB, mode 600. It is outside every git repository and is never committed.
+  - **Counts in the snapshot:** folders 20, invites 9, kanban_columns 6, note_links 236, notes 125, profiles 9, tags 20, workspace_members 17, workspaces 12, auth.users 9, auth.identities 9. The 9 profiles and 9 identities agree with DL-T2's count.
+  - **Checked:** the file read back, and loaded into a PGlite replay, gives the same counts (exit 0).
+  - **Not checked:** whether the user's Supabase plan keeps backups of its own, and when (spec §10 asks for their time to be noted). That needs the dashboard.
 - **Tests (45 new):** drift 15, export 24, script output 6. They use PGlite replays and temporary folders; the export test seeds rows in every table, with Unicode, nested JSON and microsecond times, and checks the round trip value by value.
 - **Checks:** 1507 passed and 1 skipped (110 files); typecheck 0 errors; boundaries 317 files, nothing listed; build exit 0; `git diff --check` clean.
 - **Deliberate breaks:** all 57 caught, after one test added and one break fixed. Two of them, on the list sorting, came after the live run.
