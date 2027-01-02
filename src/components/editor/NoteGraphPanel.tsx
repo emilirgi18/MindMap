@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { createClient } from '@/lib/supabase/client'
 import { SegmentedControl } from '@emilirgi/ui'
-import { onWorkspaceRefresh } from '@/lib/workspaceSync'
+import { useWorkspaceRevision } from '@/lib/data/revision'
 import { readRoleColor, withAlpha } from '@/lib/roleColors'
 import { useInspectorIsColumn, useShellInspector } from '@/components/shell/shellInspector'
 import type { NodeObject } from 'react-force-graph-2d'
@@ -128,7 +128,8 @@ export default function NoteGraphPanel({ noteId, workspaceId }: Props) {
     fetchGraph()
   }, [fetchGraph])
 
-  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchGraph()), [workspaceId, fetchGraph])
+  // Links made or removed anywhere in the workspace move its revision: read the graph again.
+  useWorkspaceRevision(workspaceId, () => void fetchGraph())
 
   // The panel changes size with the window and between the phone and desktop layouts.
   useEffect(() => {

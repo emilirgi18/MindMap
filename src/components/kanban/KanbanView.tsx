@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button, EmptyState, MenuItem, PageHeader, reorderItems, toast, type ReorderEvent } from '@emilirgi/ui'
 import { Board, type BoardCardMove, type BoardColumn } from '@/components/board/Board'
 import { applyCardMove } from '@/components/board/boardMoves'
@@ -14,26 +14,14 @@ import {
   renameKanbanColumn,
   reorderKanbanColumns,
 } from '@/lib/actions/board'
-import { createClient } from '@/lib/supabase/client'
-import { excerpt } from '@/lib/utils'
-import { freshChannelName, broadcastRefresh, onWorkspaceRefresh } from '@/lib/workspaceSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
+import type { Board as BoardData, BoardCard } from '@/lib/data/types'
+import { useWorkspaceData } from '@/lib/data/useWorkspaceData'
 import type { KanbanColumnItem } from '@/lib/types'
 import { ColumnNameDialog, ConfirmDeleteColumnDialog } from './ColumnDialogs'
 
-/**
- * A note on the board, as this view keeps it. The page sends `excerpt`; the
- * browser's own reads send `body` until they move onto the board route (DL-T25).
- */
-export interface BoardNote {
-  id: string
-  title: string
-  body?: string
-  excerpt?: string
-  restricted: boolean
-  tags: string[]
-  kanban_column_id: string | null
-  kanban_position: number | null
-}
+/** A card on the board, as the board route answers it (GET /api/w/[id]/board). */
+export type BoardNote = BoardCard
 
 interface Props {
   initialColumns: KanbanColumnItem[]
@@ -63,123 +51,16 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   const whenIdle = hold.run
   const onDraggingChange = hold.setDragging
 
-  // Fetch the board directly from Supabase (bypasses all Next.js caches)
-  const fetchBoard = useCallback(async () => {
-    const supabase = createClient()
-    const [{ data: freshColumns }, { data }] = await Promise.all([
-      supabase
-        .from('kanban_columns')
-        .select('id, name, position, color')
-        .eq('workspace_id', workspaceId)
-        .order('position', { ascending: true }),
-      supabase
-        .from('notes')
-        .select('id, title, body, dm_only, updated_at, kanban_column_id, kanban_position, timeline_position, folder_id')
-        .eq('workspace_id', workspaceId)
-        .is('deleted_at', null)
-        .not('kanban_column_id', 'is', null),
-    ])
-    if (freshColumns) whenIdle(() => setColumns(freshColumns as KanbanColumnItem[]))
-    if (!data) return
-    if (data.length === 0) {
-      whenIdle(() => setNotes([]))
-      return
-    }
-    const noteIds = data.map((n) => n.id)
-    const { data: tagData } = await supabase.from('tags').select('note_id, name').in('note_id', noteIds)
-    const tagsMap = new Map<string, string[]>()
-    for (const t of tagData ?? []) {
-      const arr = tagsMap.get(t.note_id) ?? []
-      arr.push(t.name)
-      tagsMap.set(t.note_id, arr)
-    }
-    const fresh = data.map(
-      (n): BoardNote => ({
-        id: n.id,
-        title: n.title,
-        body: n.body,
-        restricted: n.dm_only,
-        kanban_column_id: n.kanban_column_id,
-        kanban_position: n.kanban_position,
-        tags: tagsMap.get(n.id) ?? [],
-      }),
-    )
-    whenIdle(() => setNotes(fresh))
-  }, [workspaceId, whenIdle])
-
-  useEffect(() => {
-    fetchBoard()
-    const timer = setTimeout(fetchBoard, 2000)
-    return () => clearTimeout(timer)
-  }, [workspaceId, fetchBoard])
-
-  // Realtime: postgres_changes + broadcast (cross-tab)
-  useEffect(() => {
-    const supabase = createClient()
-    const updateNotes = (update: (prev: BoardNote[]) => BoardNote[]) => whenIdle(() => setNotes(update))
-
-    // Database changes on a channel of this view's own. Refresh broadcasts
-    // use the workspace's shared channel (onWorkspaceRefresh above or below).
-    const channel = supabase
-      .channel(freshChannelName(`kanban-db-${workspaceId}`))
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'notes', filter: `workspace_id=eq.${workspaceId}` },
-        (payload) => {
-          const { eventType } = payload
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const row = (payload.new ?? {}) as any
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const oldRow = (payload.old ?? {}) as any
-
-          if (eventType === 'DELETE') {
-            updateNotes((prev) => prev.filter((n) => n.id !== oldRow.id))
-            return
-          }
-          if (row.deleted_at || !row.kanban_column_id) {
-            updateNotes((prev) => prev.filter((n) => n.id !== row.id))
-            return
-          }
-
-          updateNotes((prev) => {
-            const exists = prev.some((n) => n.id === row.id)
-            const patched: BoardNote = exists
-              ? { ...prev.find((n) => n.id === row.id)!, title: row.title, body: row.body, excerpt: undefined, restricted: row.dm_only, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position }
-              : { id: row.id, title: row.title, body: row.body, restricted: row.dm_only, kanban_column_id: row.kanban_column_id, kanban_position: row.kanban_position, tags: [] }
-            return exists ? prev.map((n) => n.id === row.id ? patched : n) : [...prev, patched]
-          })
-
-          supabase.from('tags').select('name').eq('note_id', row.id).then(({ data }) => {
-            if (!data) return
-            updateNotes((prev) => prev.map((n) => n.id === row.id ? { ...n, tags: data.map((t) => t.name).sort() } : n))
-          })
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tags' },
-        (payload) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const row = ((payload.new && (payload.new as any).note_id) ? payload.new : payload.old) as any
-          const noteId: string | undefined = row?.note_id
-          if (!noteId) return
-          supabase.from('tags').select('name').eq('note_id', noteId).then(({ data }) => {
-            if (!data) return
-            const tagNames = data.map((t) => t.name).sort()
-            updateNotes((prev) => {
-              if (!prev.some((n) => n.id === noteId)) return prev
-              return prev.map((n) => n.id === noteId ? { ...n, tags: tagNames } : n)
-            })
-          })
-        },
-      )
-      .subscribe()
-
-    return () => { void supabase.removeChannel(channel) }
-  }, [workspaceId, whenIdle])
-
-  // Another tab moved a card or changed a column: fetch the board again.
-  useEffect(() => onWorkspaceRefresh(workspaceId, () => fetchBoard()), [workspaceId, fetchBoard])
+  // The board route, read again whenever the workspace changes; a change lands after any drag.
+  const { refetch: fetchBoard, edited } = useWorkspaceData<BoardData>(
+    workspaceId,
+    'board',
+    (board) => {
+      setColumns([...board.columns])
+      setNotes([...board.cards])
+    },
+    { hold: whenIdle },
+  )
 
   // A new column is added at the end: bring it into view, the board may be wider than the screen.
   useEffect(() => {
@@ -190,8 +71,9 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     revealColumn.current = null
   }, [columns])
 
+  /** After a write that landed: this tab's views and the workspace's other tabs read again. */
   function broadcast() {
-    broadcastRefresh(workspaceId)
+    notifyWorkspaceChanged(workspaceId)
   }
 
   const boardColumns = useMemo(
@@ -213,6 +95,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     if (!target) return
     const updates = target.cards.map((n, i) => ({ noteId: n.id, columnId: target.id, position: i * 1000 }))
     const byId = new Map(updates.map((u) => [u.noteId, u]))
+    edited()
     setNotes((prev) =>
       prev.map((n) => {
         const u = byId.get(n.id)
@@ -232,6 +115,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
   function onReorderColumns(event: ReorderEvent) {
     const previous = columns
     const reordered = reorderItems(columns, event)
+    edited()
     setColumns(reordered)
     reorderKanbanColumns(workspaceId, reordered.map((c) => c.id)).then((result) => {
       if (result.error) {
@@ -250,6 +134,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
       return
     }
     const id = result.data
+    edited()
     setColumns((prev) => [
       ...prev,
       { id, name, position: (prev.at(-1)?.position ?? -1000) + 1000, color: null },
@@ -262,6 +147,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     const before = columns.find((c) => c.id === id)?.name
     if (before === undefined) return
     const setName = (to: string) => setColumns((prev) => prev.map((c) => (c.id === id ? { ...c, name: to } : c)))
+    edited()
     setName(name)
     renameKanbanColumn(id, workspaceId, name).then((result) => {
       if (result.error) {
@@ -278,6 +164,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
     if (index === -1) return
     const { name } = columns[index]
     const neighbour = columns[index + 1] ?? columns[index - 1]
+    edited()
     setColumns((prev) => prev.filter((c) => c.id !== id))
     setNotes((prev) => prev.filter((n) => n.kanban_column_id !== id))
     // the dialog hands focus back to a menu that went with the column: the next column's instead
@@ -329,7 +216,7 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
             cardText={(note) => note.title || 'Untitled'}
             cardHref={(note) => `/workspace/${workspaceId}/note/${note.id}`}
             renderCard={(note) => {
-              const ex = note.excerpt ?? excerpt(note.body)
+              const ex = note.excerpt
               return (
                 <>
                   <span className="flex items-start gap-1.5 text-small text-ink">

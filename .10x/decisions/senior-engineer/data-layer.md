@@ -306,6 +306,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - In each component, replace the Supabase query with `fetchJson` of its route, and the change listener with `useWorkspaceRevision`.
 - Writes call the T19–T21 actions, then `notifyWorkspaceChanged`.
 - The board keeps queuing refetches during a drag (`decisions/senior-engineer/platform-upgrade.md`).
+- **Done in DL-T25 (2027-01-02):** the board, timeline, graph and tree. Changes from this plan:
+  - **One hook, `useWorkspaceData`,** reads a view's route on mount and on each revision move. The latest read wins, an answer from before the view's own change is dropped (`edited()`), lost access renders the page again, and failures retry with the poller's backoff. The board passes its drag hold.
+  - **Pages don't pass their revision:** the read on mount brings what changed since the page rendered.
+  - **All of `boardSync.ts` goes;** the revision covers the in-process board notices too.
+  - **Until DL-T26,** the panels' Supabase writes don't move the revision, so other tabs' views show them at the next app write or on reload. Don't merge between the two.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T27 Viewer interface.**
 - `WorkspaceAccessProvider` sits in the workspace layout, with `{ role, canWrite, canSeeRestricted, canInvite, canManageMembers }` computed by `can()` on the server.

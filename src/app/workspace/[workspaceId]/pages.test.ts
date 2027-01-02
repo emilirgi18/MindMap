@@ -240,8 +240,8 @@ describe('the workspace pages', () => {
     const graph = propsOf(await rendered(GraphPage(params(f.W))), h.ui.GraphPageClient)
     expect(graph).toEqual({
       initialNodes: expect.arrayContaining([
-        { id: A, name: 'Alpha', dmOnly: false, folderId: FOLDER, val: 1 },
-        { id: B, name: 'Beta', dmOnly: false, folderId: null, val: 1 },
+        { id: A, name: 'Alpha', restricted: false, folderId: FOLDER, val: 1 },
+        { id: B, name: 'Beta', restricted: false, folderId: null, val: 1 },
       ]),
       initialLinks: [{ source: A, target: B }],
       workspaceId: f.W,
@@ -255,9 +255,9 @@ describe('the workspace pages', () => {
     const owners = propsOf(await rendered(GraphPage(params(f.W))), h.ui.GraphPageClient)
     expect(owners.initialNodes).toEqual(
       expect.arrayContaining([
-        { id: A, name: 'Alpha', dmOnly: false, folderId: FOLDER, val: 2 },
-        { id: B, name: 'Beta', dmOnly: false, folderId: null, val: 2 },
-        { id: SECRET, name: 'Secret plan', dmOnly: true, folderId: null, val: 2 },
+        { id: A, name: 'Alpha', restricted: false, folderId: FOLDER, val: 2 },
+        { id: B, name: 'Beta', restricted: false, folderId: null, val: 2 },
+        { id: SECRET, name: 'Secret plan', restricted: true, folderId: null, val: 2 },
       ]),
     )
     // The owner sees all three links; the editor above saw only Alpha to Beta.

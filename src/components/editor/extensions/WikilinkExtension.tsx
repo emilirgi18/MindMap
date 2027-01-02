@@ -5,7 +5,7 @@ import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from '@tip
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { broadcastRefresh } from '@/lib/boardSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import { LinkDot } from '@/components/LinkDot'
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function WikilinkView({ node, updateAttributes }: NodeViewProps) {
           { source_id: sourceNoteId, target_id: existing.id },
           { onConflict: 'source_id,target_id', ignoreDuplicates: true },
         )
-        broadcastRefresh(workspaceId)
+        notifyWorkspaceChanged(workspaceId)
       }
 
       updateAttributes({ noteId: existing.id, href: resolvedHref })
@@ -104,7 +104,7 @@ function WikilinkView({ node, updateAttributes }: NodeViewProps) {
       )
     }
 
-    broadcastRefresh(workspaceId)
+    notifyWorkspaceChanged(workspaceId)
     updateAttributes({ noteId: created.id, href: resolvedHref })
     router.push(resolvedHref)
   }

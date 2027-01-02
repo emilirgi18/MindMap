@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FolderItem, NoteListItem } from '@/lib/types'
-import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, type NoteTreeNode } from './noteTree'
+import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, treeItems, type NoteTreeNode } from './noteTree'
 
 const note = (id: string, folder_id: string | null, title = id, tags: string[] = [], restricted = false): NoteListItem => ({
   id,
@@ -69,5 +69,32 @@ describe('folderPath', () => {
     expect(folderPath(folders, 'r')).toBe('Research')
     expect(folderPath(folders, 'x')).toBe('Y / X')
     expect(folderPath(folders, 'missing')).toBe('')
+  })
+})
+
+describe('treeItems', () => {
+  it('gives each note its own tags, in the order the route sent them, and keeps both lists in order', () => {
+    const items = treeItems({
+      folders: [
+        { id: 'f2', name: 'Later', parent_id: 'f1' },
+        { id: 'f1', name: 'First', parent_id: null },
+      ],
+      notes: [
+        { id: 'n2', title: 'Two', folder_id: 'f1', restricted: true, updated_at: '2026-12-02T00:00:00Z' },
+        { id: 'n1', title: '', folder_id: null, restricted: false, updated_at: '2026-12-01T00:00:00Z' },
+        { id: 'n3', title: 'Three', folder_id: null, restricted: false, updated_at: '2026-11-30T00:00:00Z' },
+      ],
+      tags: [
+        { note_id: 'n1', name: 'zeta' },
+        { note_id: 'n2', name: 'lore' },
+        { note_id: 'n1', name: 'alpha' },
+      ],
+    })
+    expect(items.folders).toEqual([folder('f2', 'f1', 'Later'), folder('f1', null, 'First')])
+    expect(items.notes).toEqual([
+      { ...note('n2', 'f1', 'Two', ['lore'], true), updated_at: '2026-12-02T00:00:00Z' },
+      { ...note('n1', null, '', ['zeta', 'alpha']), updated_at: '2026-12-01T00:00:00Z' },
+      { ...note('n3', null, 'Three', []), updated_at: '2026-11-30T00:00:00Z' },
+    ])
   })
 })

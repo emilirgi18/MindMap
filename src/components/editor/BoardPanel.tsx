@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Select, SelectItem, Switch, toast } from '@emilirgi/ui'
 import { createClient } from '@/lib/supabase/client'
-import { notifyBoardUpdate, broadcastRefresh } from '@/lib/boardSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import type { KanbanColumnItem } from '@/lib/types'
 
 interface Props {
@@ -62,7 +62,7 @@ export default function BoardPanel({ noteId, workspaceId, kanbanColumns, initial
     }
 
     if (!mounted.current) {
-      if (!error) { notifyBoardUpdate(workspaceId, noteId); broadcastRefresh(workspaceId) }
+      if (!error) notifyWorkspaceChanged(workspaceId)
       return
     }
     setPending(false)
@@ -71,8 +71,7 @@ export default function BoardPanel({ noteId, workspaceId, kanbanColumns, initial
       setOnTimeline(removing) // revert
       toast({ title: removing ? 'The note could not be taken off the timeline' : 'The note could not be put on the timeline', tone: 'danger' })
     } else {
-      notifyBoardUpdate(workspaceId, noteId)
-      broadcastRefresh(workspaceId)
+      notifyWorkspaceChanged(workspaceId)
     }
   }
 
@@ -112,7 +111,7 @@ export default function BoardPanel({ noteId, workspaceId, kanbanColumns, initial
     }
 
     if (!mounted.current) {
-      if (!error) { notifyBoardUpdate(workspaceId, noteId); broadcastRefresh(workspaceId) }
+      if (!error) notifyWorkspaceChanged(workspaceId)
       return
     }
     setPending(false)
@@ -121,8 +120,7 @@ export default function BoardPanel({ noteId, workspaceId, kanbanColumns, initial
       setKanbanColumnId(previous) // revert
       toast({ title: colId ? 'The note could not be put in that column' : 'The note could not be taken off the board', tone: 'danger' })
     } else {
-      notifyBoardUpdate(workspaceId, noteId)
-      broadcastRefresh(workspaceId)
+      notifyWorkspaceChanged(workspaceId)
     }
   }
 

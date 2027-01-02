@@ -5,7 +5,7 @@ import { CommandPalette, CommandPaletteTrigger, toast, type CommandItem, type Co
 import { NewNoteIcon, NoteIcon, RestrictedIcon, WorkspaceIcon } from '@/components/icons'
 import { noteKey } from '@/components/notes/noteTree'
 import { createNote } from '@/lib/actions/notes'
-import { broadcastRefresh } from '@/lib/workspaceSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import type { NoteListItem, WorkspaceWithRole } from '@/lib/types'
 import { paletteGroups, type PaletteEntry } from './palette'
 import { PLACE_ICONS } from './placeIcons'
@@ -63,7 +63,7 @@ export function WorkspacePalette({
                 toast({ title: 'The note could not be made', description: result.error, tone: 'danger' })
                 return
               }
-              broadcastRefresh(currentWorkspaceId)
+              notifyWorkspaceChanged(currentWorkspaceId)
             }),
         }
     }

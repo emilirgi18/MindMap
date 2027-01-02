@@ -1,6 +1,26 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T24, 2027-01-02) → **To:** SDE, DL-T25 (the board, timeline, graph and tree on the routes)
+**From:** SDE (`data-layer` DL-T25, 2027-01-02) → **To:** SDE, DL-T26 (the note's panels, the wikilinks, the title and restricted switch, and the palette)
+
+- **DL-T25 done** (`decisions/sde/data-layer.md`):
+  - **`src/lib/data/useWorkspaceData.ts`:** `useWorkspaceData(ws, route, apply, { hold })` → `{ refetch, edited }`. It reads the route on mount and on each revision move; the latest read wins; `edited()` drops an answer from before the view's own change; 401, 403 or 404 renders the page again; failures retry at 5, 10, 20, 40, then 60 s.
+  - **The board, timeline, graph and tree** read `board`, `timeline`, `graph` and `tree` through it, and call `notifyWorkspaceChanged` after an action lands. The board holds answers during a drag. `graphData.ts` (`toGraphData`) and `treeItems` are shared with their pages.
+  - **Gone:** `postgres_changes`, `workspaceSync.ts` and its test, and all of `boardSync.ts`. The DL-T26 components call `notifyWorkspaceChanged` in place of `broadcastRefresh`; `NoteGraphPanel` listens with `useWorkspaceRevision`.
+  - **View tests** use `src/lib/data/testing/views.ts`.
+- **Until DL-T26, don't merge:** the note's panels, the title and the wikilinks still write through Supabase, which doesn't move the revision. So an open board, timeline, graph or tree in another tab shows those changes only at the next app write or on reload.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Still on Supabase on this branch:** the note's panels (board, tags, links, graph), `NoteView`'s title, the wikilink extension and the palette, until DL-T26.
+- **Not run yet:** CI for DL-T10 to DL-T25 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller and the views run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T26 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `BoardPanel`, `TagsPanel`, `NoteLinksPanel`, `NoteGraphPanel`, the wikilink extension, `NoteView`'s title and restricted switch, and `WorkspacePalette` read their routes (through `useWorkspaceData` where they follow the revision) and write through the DL-T19 to DL-T21 actions, then `notifyWorkspaceChanged`.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T25 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T24 (2027-01-02)
 
 - **DL-T24 done** (`decisions/sde/data-layer.md`):
   - **`src/lib/data/fetchJson.ts`:** `fetchJson<T>(path, { signal })` for the app's own GET routes; anything but a 2xx with JSON throws `FetchJsonError` (`signed-out`, `not-found`, `bad-request`, `conflict`, `server`, `offline`) in the route's words.
@@ -10,14 +30,6 @@
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Still on Supabase on this branch:** the note's panels, the wikilink extension, the views' own reads and `workspaceSync.ts`, until DL-T25 and DL-T26.
-- **Not run yet:** CI for DL-T10 to DL-T24 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages and the poller run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T25 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): the board, timeline, graph and tree read their GET routes with `fetchJson` and refetch on `useWorkspaceRevision`; their writes call the actions, then `notifyWorkspaceChanged`; the board still holds refetches during a drag. `postgres_changes`, `workspaceSync.ts` and the broadcast parts of `boardSync.ts` go. Decide there whether pages pass their revision, to close the window between a page's read and the first poll.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T24 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T23 (2027-01-01)
 

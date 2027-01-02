@@ -7,22 +7,15 @@
     "src/components/editor/NoteView.tsx",
     "src/components/editor/TagsPanel.tsx",
     "src/components/editor/extensions/WikilinkExtension.tsx",
-    "src/components/graph/GraphView.tsx",
-    "src/components/kanban/KanbanView.tsx",
-    "src/components/timeline/TimelineView.tsx",
     "src/lib/supabase/admin.ts",
     "src/lib/supabase/client.ts",
-    "src/lib/supabase/server.ts",
-    "src/lib/workspaceSync.ts"
+    "src/lib/supabase/server.ts"
   ],
   "db": [],
   "client-server": [],
   "copy": [
     "src/app/workspace/[workspaceId]/members/page.tsx",
-    "src/components/graph/GraphView.tsx",
-    "src/components/kanban/KanbanView.tsx",
-    "src/components/members/InvitePanel.tsx",
-    "src/components/timeline/TimelineView.tsx"
+    "src/components/members/InvitePanel.tsx"
   ],
   "server-only": [
     "src/server/db/values.ts",

@@ -43,7 +43,6 @@ export default function GraphPageClient({
           initialNodes={initialNodes}
           initialLinks={initialLinks}
           workspaceId={workspaceId}
-          nodeLimit={nodeLimit}
           hiddenFolderIds={hiddenFolderIds}
           onCountsChange={setCounts}
         />

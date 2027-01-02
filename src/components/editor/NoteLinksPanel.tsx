@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ComboBox, ComboBoxItem, IconButton, toast } from '@emilirgi/ui'
 import { createClient } from '@/lib/supabase/client'
-import { broadcastRefresh } from '@/lib/boardSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import { LinkDot } from '@/components/LinkDot'
 import { UnlinkIcon } from '@/components/icons'
 
@@ -94,7 +94,7 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
       toast({ title: `The link to ${target.title} could not be added`, tone: 'danger' })
       return
     }
-    broadcastRefresh(workspaceId)
+    notifyWorkspaceChanged(workspaceId)
   }
 
   async function removeLink(target: LinkedNote) {
@@ -105,7 +105,7 @@ export default function NoteLinksPanel({ noteId, workspaceId, canEdit }: Props) 
       toast({ title: `The link to ${target.title} could not be removed`, tone: 'danger' })
       return
     }
-    broadcastRefresh(workspaceId)
+    notifyWorkspaceChanged(workspaceId)
   }
 
   return (

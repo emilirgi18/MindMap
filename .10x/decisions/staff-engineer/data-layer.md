@@ -112,6 +112,10 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **A page works out what the member may do with `can()` and passes it to the view as flags** (DL-T23: `NoteView`'s `canEdit` and `canRestrict`). Views don't compare role names.
 - **Browser-side tests run in jsdom** (DL-T24): `// @vitest-environment jsdom` as the file's first line, fake timers, the network stubbed, and no module state left behind (a test stops what it started and checks that). A hook is tested by rendering a small component with `react-dom` inside `act`.
 - **A view listens for changes with `useWorkspaceRevision` and refetches its own route; after a write that landed it calls `notifyWorkspaceChanged`** (DL-T24). It never polls, opens a channel or subscribes to Supabase itself.
+- **A view reads its route with `useWorkspaceData(ws, route, apply, { hold })`** (DL-T25), not with `fetchJson` and `useWorkspaceRevision` by hand.
+  - It shows its page's data first; the hook reads on mount and on each revision move.
+  - It calls `edited()` as it shows a change of its own before the action answers, and `notifyWorkspaceChanged` once the action lands.
+  - Its tests use `src/lib/data/testing/views.ts`: stub what draws (Board, ListView, the 3D graph) and drive its props, or use the kit's real parts where they render in jsdom (the Tree).
 - **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
 ## Migrations and scripts

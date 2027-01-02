@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useOptimistic, useState, useTransition } from 'react'
+import { useId, useOptimistic, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import type { Key, Selection } from 'react-aria-components'
 import {
@@ -30,10 +30,11 @@ import {
 import { createNote, deleteNote, setNoteFolder } from '@/lib/actions/notes'
 import { createFolder, createSubfolder, deleteFolder, renameFolder, setFolderParent } from '@/lib/actions/folders'
 import { wouldNestInItself } from '@/lib/folderNesting'
-import { broadcastRefresh, subscribeBoardUpdates } from '@/lib/boardSync'
-import { onWorkspaceRefresh } from '@/lib/workspaceSync'
+import { notifyWorkspaceChanged } from '@/lib/data/revision'
+import type { WorkspaceTree } from '@/lib/data/types'
+import { useWorkspaceData } from '@/lib/data/useWorkspaceData'
 import type { FolderItem, NoteListItem, WorkspaceRole } from '@/lib/types'
-import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, type NoteTreeNode } from './noteTree'
+import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, treeItems, type NoteTreeNode } from './noteTree'
 import { ConfirmDeleteDialog, RenameFolderDialog } from './TreeDialogs'
 
 type Pending =
@@ -67,8 +68,18 @@ export function NotesTree({
   workspaceId: string
   currentRole: WorkspaceRole
 }) {
+  // The tree as last read: the layout's render (again after each change made here), or the tree
+  // route's answer, read again whenever the workspace changes, whichever came last.
+  const [tree, setTree] = useState({ folders, notes })
+  const [rendered, setRendered] = useState({ folders, notes })
+  if (rendered.folders !== folders || rendered.notes !== notes) {
+    setRendered({ folders, notes })
+    setTree({ folders, notes })
+  }
+  const { refetch, edited } = useWorkspaceData<WorkspaceTree>(workspaceId, 'tree', (answer) => setTree(treeItems(answer)))
+
   // A move shows at once and holds until the server's answer brings the new tree (or undoes it).
-  const [shown, showMove] = useOptimistic({ folders, notes }, (state, move: Move) =>
+  const [shown, showMove] = useOptimistic(tree, (state, move: Move) =>
     move.kind === 'note'
       ? { ...state, notes: state.notes.map((n) => (n.id === move.id ? { ...n, folder_id: move.parentId } : n)) }
       : { ...state, folders: state.folders.map((f) => (f.id === move.id ? { ...f, parent_id: move.parentId } : f)) }
@@ -83,7 +94,7 @@ export function NotesTree({
   const canSeeRestricted = currentRole === 'owner' || currentRole === 'admin'
 
   // Every folder starts open, as before, and so does each new one.
-  const folderKeys = folders.map((f) => folderKey(f.id))
+  const folderKeys = tree.folders.map((f) => folderKey(f.id))
   const [expanded, setExpanded] = useState<Set<Key>>(() => new Set(folderKeys))
   const [knownFolders, setKnownFolders] = useState<Set<Key>>(() => new Set(folderKeys))
   const fresh = folderKeys.filter((k) => !knownFolders.has(k))
@@ -92,22 +103,16 @@ export function NotesTree({
     setExpanded(new Set([...expanded, ...fresh]))
   }
 
-  // Changes from other tabs and people: the workspace refresh broadcast and the database feed.
-  useEffect(() => {
-    const offRefresh = onWorkspaceRefresh(workspaceId, () => router.refresh())
-    const offBoard = subscribeBoardUpdates(workspaceId, () => router.refresh())
-    return () => {
-      offRefresh()
-      offBoard()
-    }
-  }, [workspaceId, router])
-
   const notePrefix = `/workspace/${workspaceId}/note/`
   const currentNoteId = pathname.startsWith(notePrefix) ? pathname.slice(notePrefix.length).split('/')[0] : null
   const selectedKeys = currentNoteId ? [noteKey(currentNoteId)] : []
 
-  /** Runs a change, then refreshes this page and tells the workspace's other tabs. */
+  /**
+   * Runs a change. The action renders the layout again, which brings this tab's tree; then the
+   * workspace's views, here and in other tabs, read again.
+   */
   function change(run: () => Promise<{ error?: string } | void>, failure: string) {
+    edited()
     startTransition(async () => {
       try {
         const result = await run()
@@ -119,8 +124,7 @@ export function NotesTree({
         toast({ title: failure, description: err instanceof Error ? err.message : undefined, tone: 'danger' })
         return
       }
-      router.refresh()
-      broadcastRefresh(workspaceId)
+      notifyWorkspaceChanged(workspaceId)
     })
   }
 
@@ -132,7 +136,7 @@ export function NotesTree({
         toast({ title: 'The note could not be made', description: result.error, tone: 'danger' })
         return
       }
-      broadcastRefresh(workspaceId)
+      notifyWorkspaceChanged(workspaceId)
     })
   }
 
@@ -321,7 +325,7 @@ export function NotesTree({
         <h2 id={headingId} className="flex-1 text-small font-medium text-muted">
           Notes
         </h2>
-        <IconButton label="Refresh notes" size="sm" onPress={() => router.refresh()}>
+        <IconButton label="Refresh notes" size="sm" onPress={() => void refetch()}>
           <RefreshIcon />
         </IconButton>
         <IconButton label="New folder" size="sm" isDisabled={isPending} onPress={() => newFolder()}>

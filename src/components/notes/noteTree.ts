@@ -3,7 +3,25 @@
 // folder its folders come first, then its notes, as in a file list. No position is stored for
 // either, so nothing here reorders.
 
+import type { WorkspaceTree } from '@/lib/data/types'
 import type { FolderItem, NoteListItem } from '@/lib/types'
+
+/** The tree route's answer (and the layout's read) as the sidebar keeps it: each note with its tags. */
+export function treeItems(tree: WorkspaceTree): { folders: FolderItem[]; notes: NoteListItem[] } {
+  const tagsOf = new Map<string, string[]>()
+  for (const t of tree.tags) tagsOf.set(t.note_id, [...(tagsOf.get(t.note_id) ?? []), t.name])
+  return {
+    folders: tree.folders.map((f) => ({ id: f.id, name: f.name, parent_id: f.parent_id })),
+    notes: tree.notes.map((n) => ({
+      id: n.id,
+      title: n.title,
+      restricted: n.restricted,
+      folder_id: n.folder_id,
+      updated_at: n.updated_at,
+      tags: tagsOf.get(n.id) ?? [],
+    })),
+  }
+}
 
 export type NoteTreeNode =
   | { kind: 'folder'; key: string; id: string; name: string; children: NoteTreeNode[] }

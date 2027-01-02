@@ -1130,3 +1130,55 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - **Checks:**
   - 1296 passed and 1 skipped (90 files); typecheck 0 errors; boundaries 288 files; build exit 0; `git diff --check` clean.
 - **Deliberate breaks:** all 40 caught, after five more cases. The first run missed a poll with nobody listening, another tab's message while a poll was in flight, a late answer scheduling a timer after the close, a return within 3 s not cancelling the close, and leaving without clearing the next poll. Across the poller (hidden or nobody listening still asking, the baseline telling, recovery untold, refusals ignored or told every time, failures never reset, no backoff, backoff a step early or uncapped, the number unchecked, a write during a poll lost, focus, showing or other tabs ignored, released at once or never, the first listener not polling), `notifyWorkspaceChanged` (no local poll, not fresh, other tabs untold with or without a poller here), a throwing view stopping the rest, the hook (a stale callback, a new listener every render, never leaving), and `fetchJson` (cached, no session, other origins, 403 as a server error, 401 as not found, the route's words dropped or empty ones kept, an abort as offline, a refusal without JSON as a server error).
+
+## DL-T25 Board, timeline, graph and tree on the routes: done (2027-01-02)
+- **`src/lib/data/useWorkspaceData.ts`:** `useWorkspaceData<T>(ws, route, apply, { hold })` returns `{ refetch, edited }`, and `workspaceRoute(ws, route)` builds the path. Every view that reads one of its workspace's GET routes goes through it.
+  - It reads the route once on mount, since the page's data may be older than a change that landed since, and again each time `useWorkspaceRevision` says the revision moved.
+  - A newer read aborts the one in flight, and only the latest read's answer lands.
+  - `edited()` means the view just showed a change of its own. An answer to a read started before it is dropped, because it would undo the change until the next read; the write's own revision brings that next read.
+  - On a 401, 403 or 404 it calls `router.refresh()`, so the page's own rules decide (sign-in, not found or home), and asks nothing again.
+  - With no answer or another error, it asks again after 5, 10, 20 and 40 s, then every 60 s (`nextPollDelay`), until an answer comes. A revision move asks at once, in place of the wait.
+  - `hold(apply)`: the board passes its drag hold, so an answer lands when the drag ends. A held answer is dropped if the view edits or unmounts first.
+  - When the view goes, the read in flight is aborted, the retry cleared and a late answer dropped.
+- **The board (`KanbanView`)** reads `board` through the hook with `{ hold: whenIdle }`.
+  - Gone: the Supabase reads, the second read after 2 s, the `postgres_changes` channel and the refresh broadcast.
+  - `BoardNote` is now the route's `BoardCard`, and the page passes the route's cards as they are.
+  - Each change it shows before its action answers calls `edited()`: a card moved, columns reordered, a column added, renamed or deleted. After an action that landed it calls `notifyWorkspaceChanged(ws)`. A refused move or delete still reads the board again.
+- **The timeline (`TimelineView`)** reads `timeline`. `TimelineNote` is now `TimelineItem`, in the route's order. A reorder calls `edited()`, then `notifyWorkspaceChanged`.
+- **The graph (`GraphView`)** reads `graph`.
+  - `src/components/graph/graphData.ts` maps the route's answer to what the 3D view draws (`toGraphData`, which the page uses too).
+  - An answer that changes nothing is left alone (`sameGraph`), and the dots that stay keep where the library laid them out (`keepLayout`). The old code patched single rows instead.
+  - `GraphNode.dmOnly` is now `restricted`, and `GraphView` no longer takes `nodeLimit` (the route applies it).
+- **The tree (`NotesTree`)** reads `tree`.
+  - `treeItems` (in `noteTree.ts`, which the layout uses too) gives each note its tags.
+  - It shows whichever came last: the layout's render or the route's answer. Its own changes render the layout again through the action's `revalidatePath`, so an optimistic move still holds until then.
+  - `change()` calls `edited()`, then `notifyWorkspaceChanged`. Refresh notes reads the route instead of calling `router.refresh()`.
+  - New folders in an answer start open, as they do from the layout.
+- **The note's panels and the palette (DL-T26's)** call `notifyWorkspaceChanged` in place of `broadcastRefresh`, and `NoteGraphPanel` listens with `useWorkspaceRevision`. Their reads and writes stay on Supabase until DL-T26.
+- **Removed:** `src/lib/workspaceSync.ts` and its test, and all of `src/lib/boardSync.ts`. Its in-process `notifyBoardUpdate` and `subscribeBoardUpdates` made the tree refresh after a board panel change, which the revision does now; `getRecentUpdate` had no users.
+- **Boundaries:** the three views are off the supabase and copy lists, and `workspaceSync.ts` is off the supabase list. Still listed: supabase 9, copy 2, server-only 5.
+- **Changes from the plan:**
+  - **A shared hook** instead of `fetchJson` and `useWorkspaceRevision` in each view, so its rules are written and tested once: the latest read wins, the view's own changes aren't undone, lost access, retries.
+  - **Pages don't pass their revision** (DL-T24's open window). Each view reads its route once on mount instead, which also brings whatever changed since the page rendered. What's left is a change landing between that read and the poller's first answer, both sent on mount; it shows at the next change.
+  - **All of `boardSync.ts` goes,** not only its broadcast parts.
+- **Known, until DL-T26:** the note's panels, the title and the wikilinks still write through Supabase, which doesn't move the revision.
+  - An open board, timeline, graph or tree in another tab shows those changes at the next change made through the app, or on reload. Until now `postgres_changes` showed them at once.
+  - DL-T26 moves those writes onto the actions. **Don't merge between DL-T25 and DL-T26.**
+- **By design (spec, decision 7):** saving a note's text doesn't move the revision. On an open board or timeline, a card's or row's excerpt follows at the next change or on reload, not while someone types.
+- **Tests:**
+  - **Shared helper:** `src/lib/data/testing/views.ts`. It puts the routes behind a stubbed fetch (answered, or held in flight), fakes the revision module so a test moves it by hand (`notifyWorkspaceChanged` is a spy), and gives `render` and `settle` under `act`.
+  - **`useWorkspaceData.test.ts` (22):** the mount read, revision moves, the latest read winning, `edited()`, 401, 403 and 404, the retry steps and their reset, the hold, unmounting (including a failing read in flight), `refetch()`, new callbacks, and a new route.
+  - **`KanbanView.test.ts` (16),** with Board and the dialogs stubbed: the page's board, then the route's; a revision move; the drag hold; each change shown at once, then told, not undone by an older answer, and put back or read again when refused.
+  - **`TimelineView.test.ts` (5),** with the kit's `ListView` stubbed.
+  - **`GraphView.test.ts` (3),** with `next/dynamic` stubbed: the route's answer, the layout kept, an unchanged answer left alone. **`graphData.test.ts` (16).**
+  - **`NotesTree.test.ts` (7),** on the kit's real Tree: the route's answer, revision moves and Refresh notes, a new layout render, a change (told, an older answer dropped, refused), a new note. **`treeItems`** in `noteTree.test.ts`.
+  - The page test checks the graph's `restricted`.
+- **Checks:** 1360 passed and 1 skipped (95 files); typecheck 0 errors; boundaries 294 files; build exit 0; `git diff --check` clean.
+- **Deliberate breaks:** all 68 caught, after two fixes to the first run of 69.
+  - It missed a failure after unmounting being retried without the hook's mounted check in its catch. That check was redundant, because unmounting clears the request, so it went.
+  - It missed a line whose target alone changed. A new `sameGraph` case covers it.
+  - **The hook:** no mount read; the revision unheard; an older answer landing or not aborted; edits ignored; a held answer landing after unmounting; `edited()` doing nothing; a refusal retried or not rendering the page again; 401 or 404 retried; no retry, no backoff, failures never reset; a pending retry kept on a read; a replaced read's failure retried; the hold ignored; unmounting without aborting, keeping the retry or staying mounted; `refetch()` after unmounting; stale callbacks; the workspace id unencoded.
+  - **The board:** no hold; columns or cards unread; a move, reorder, add, rename or delete not marked as edited; nobody told; a refused move or delete not read again.
+  - **The timeline:** the answer ignored; the reorder not marked as edited; nobody told; a refused reorder kept.
+  - **The graph:** the answer ignored; the layout lost; an unchanged answer redrawn; links not updated. In `graphData`: targets uncounted, untitled, restricted, folder and the size floor lost. In `sameGraph`: name, restricted, folder or size ignored; laid-out ends compared as text; sources, targets or either count unchecked. In `keepLayout`: the old values winning or the layout dropped. In `endId`: objects read as text.
+  - **The tree:** the answer or a new layout render ignored; a change not marked as edited; nobody told after a change or a new note; Refresh notes dead; new folders closed. In `treeItems`: every tag on every note, or tags reversed.
