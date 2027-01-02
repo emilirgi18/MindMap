@@ -350,6 +350,14 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - Exports every `public` table, plus `auth.users` (`id`, `email`, `raw_user_meta_data`) and `auth.identities` (`user_id`, `provider`, `provider_id`, `identity_data`).
   - Writes gzip JSON to a path the user picks outside the repository, with file mode 600. Its row counts are checked against the live counts.
 
+- **Built in DL-T29 (2027-01-02), not yet run on live:** the drift check and the export, both on `inReadOnlySnapshot` (`readOnly.ts`). Changes from this plan:
+  - **Grants from the ACLs** (`aclexplode`) rather than `information_schema.role_table_grants`, which depends on the current user's roles; column grants too.
+  - **Functions by attributes, grants and an md5 of `prosrc`** rather than the full definition text, which can change between Postgres versions.
+  - **Also compared:** RLS flags, replica identity, whether triggers are enabled, the publication and the buckets. Left out so versions compare equal: NOT NULL rows in `pg_constraint`, MAINTAIN, and extension-owned functions.
+  - **The export is loaded into a PGlite replay** after it is written, with triggers off, as well as counted. DL-T31 can use `loadExport` as it is.
+  - **The sequences live in the modules** (`runDriftCheck`, `runExport`), so tests run them on replays; the scripts only parse arguments and print.
+  - Details are in `decisions/sde/data-layer.md`.
+
 **DL-T30 Import and access check.**
 - **`scripts/import-supabase-accounts.ts`:**
   - Reads Google identities read-only.

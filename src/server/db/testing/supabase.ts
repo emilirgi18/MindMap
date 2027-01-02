@@ -30,6 +30,16 @@ create table auth.users (
   email_confirmed_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- The columns the export (DL-T29) and the account import (DL-T30) read.
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null,
+  provider_id text not null,
+  identity_data jsonb not null,
+  created_at timestamptz default now(),
+  unique (provider_id, provider)
+);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;

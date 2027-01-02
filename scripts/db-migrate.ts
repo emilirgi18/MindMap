@@ -19,7 +19,7 @@
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import type { Migration } from 'kysely/migration'
-import { createDb, readDbConfig, type DbConfig } from '../src/server/db/index.ts'
+import { createDb, readDbConfig } from '../src/server/db/index.ts'
 import {
   SUPABASE_STEPS,
   isSupabase,
@@ -30,26 +30,10 @@ import {
   withSupabaseSteps,
 } from '../src/server/db/migrateOps.ts'
 import { createMigrator } from '../src/server/db/migrator.ts'
+import { describeError, describeTarget } from '../src/server/db/scriptOutput.ts'
 import { migrations } from '../src/server/db/migrations/index.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-
-/** Where the script points, without credentials. */
-function describeTarget({ dialect, url }: DbConfig): string {
-  if (dialect === 'sqlite') return `sqlite ${url.replace(/^file:/, '')}`
-  const parsed = new URL(url)
-  return `${dialect} ${parsed.hostname}${parsed.port ? `:${parsed.port}` : ''}${parsed.pathname}`
-}
-
-/** The error's name and code only: a database message can quote row data. */
-function describeError(error: unknown): string {
-  let e = error as { name?: string; code?: unknown; message?: string; cause?: unknown }
-  const where = e.message?.startsWith('[db] ') ? `${e.message} ` : ''
-  while (e.cause && !e.code) e = e.cause as typeof e
-  // The reverse switch's own refusal lists ids only, and says what to change.
-  if (e.code === 'P0001' && e.message?.startsWith('reverse switch refused')) return e.message
-  return `${where}${e.name ?? 'Error'}${e.code ? ` ${String(e.code)}` : ''}`
-}
 
 function fail(message: string): never {
   console.error(`[db:migrate] ${message}`)

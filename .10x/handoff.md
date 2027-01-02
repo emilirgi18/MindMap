@@ -1,6 +1,31 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T28, 2027-01-02) → **To:** SDE, DL-T29 (the drift check and backup export)
+**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T29's live runs, then DL-T30 (the account import and the access check)
+
+- **DL-T29 built** (`decisions/sde/data-layer.md`), not yet run on live:
+  - **`npm run drift:check`** (`scripts/drift-check.ts`, `src/server/db/drift.ts`) compares live's catalog with the old Supabase migrations replayed on PGlite: tables, columns, constraints, indexes, policies, functions, triggers, grants, the publication and the buckets. It reads definitions only, in one read-only snapshot.
+  - **`npm run export:live -- --out <file>`** (`scripts/export-live.ts`, `src/server/db/liveExport.ts`) writes every public table plus the named `auth.users` and `auth.identities` columns, from one read-only snapshot, to a new `*.json.gz` outside any git repository with mode 600. It then reads the file back and loads it into a replay, and compares the counts.
+  - **`inReadOnlySnapshot`** (`readOnly.ts`) is the read-only transaction for every script that reads live, DL-T30's access check included. **`loadExport`** is ready for DL-T31's rehearsal.
+- **For the live runs,** use the main checkout's `.env.local` (its `DATABASE_URL` is the pooler):
+
+  ```
+  node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/drift-check.ts
+  node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/export-live.ts --out <the user's folder>/mindmap-live-2027-01-02.json.gz
+  ```
+
+  - **Expected drift:** the `supabase_realtime` publication's three tables (DL-T5). Anything else gets its own fix migration first (spec §10).
+- **Waiting on the user:**
+  - **A go-ahead for each live run,** and for the export, the folder to write to.
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T29 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T29 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T28 (2027-01-02)
 
 - **DL-T28 done** (`decisions/sde/data-layer.md`):
   - **Deleted:** `src/lib/supabase/*` and `src/lib/database.types.ts`. `@supabase/ssr` is uninstalled and `npm run types` is gone. So is the unused `*.supabase.co` image pattern in `next.config.mjs`.
@@ -12,14 +37,6 @@
 - **Found:** this worktree resolves packages up into the main checkout's `node_modules`, which still has `@supabase/ssr`, so a local typecheck passes an import of it. The boundary check catches it, and CI's clean install would.
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T28 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead]. It will also be the first clean install without `@supabase/ssr`.
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T29 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `scripts/drift-check.ts` and the backup export, both read-only. Running them on live needs a go-ahead at that moment, and the export, which copies member emails to a file outside the repository, needs its own.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T28 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T27 (2027-01-02)
 
