@@ -30,3 +30,28 @@
 ## DL-T32 The rehearsal on the pre-expand backup (2027-01-02)
 - **Passed all 11 steps** on `~/Backups/mindmap/mindmap-live-2027-01-02-pre-expand.json.gz` (08:16 UTC), minutes before the expand ran on live. The results were the same as DL-T31's run. It is the last backup the rehearsal can load.
 - **On live,** before lists before the expand, after it and after the account import gave the same notes for all 9 users: the expand and the import changed nothing for the old site.
+
+## DL-T33 QA, phase 5: not passed yet (2027-01-02)
+- **The run:** a production build on SQLite with the seeded accounts and live Realtime, one host per role, two tabs at a time. The report is `reviews/2027-01-02-data-layer-qa-report.md`.
+- **Findings:**
+  - **QA-1, blocks the cut-over:** `docStore.save` and `seed` don't set `updated_at`, which sorts the tree, search, the graph's limit and "Recent notes". Release 2 had the trigger that `000016` drops.
+  - **QA-2, blocks viewers:** a note with no stored document can't be opened by a viewer ("Note not found"). The first conversion needs `note.edit`.
+  - **QA-3, blocks viewers, intermittent:** 4 of about 15 full loads as a viewer stayed on "Opening note". The note view never hydrated, and there was no console error. Cause not found.
+  - **QA-4, small:** a viewer's board column menu opens empty (`Board.tsx`).
+  - **QA-5, small:** a viewer's note says "Saved".
+- **Passed:**
+  - live typing both ways, in about 100 ms;
+  - the tree within 1.7 s and the board within 4.7 s;
+  - the viewer's read-only interface, live updates and absence from presence;
+  - live Realtime refusing a viewer's send (a probe event);
+  - the server refusing a viewer's save;
+  - restricted notes hidden, with 404s from their routes;
+  - invites with both roles, used and reused;
+  - the site admin pages, with revoke and approve;
+  - every screen at 1440 and 390 beside release 2.
+- **Not run:**
+  - the image upload [go-ahead, live Storage];
+  - CI on three engines [push];
+  - Google sign-in (DL-T16's values);
+  - a read-only count on live of the notes with no document [go-ahead].
+- **For the next QA run:** the four findings that need code come back as tests. QA-1 as a contract test on every engine. QA-2 and QA-3 each as a viewer's first full load of a note in the browser, several times, with the pane shown.

@@ -1,6 +1,38 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T32, 2027-01-02) → **To:** the user (Google and Vercel), then QA, DL-T33
+**From:** QA (`data-layer` DL-T33, 2027-01-02) → **To:** the user (which fixes, and the go-aheads), then SDE (the fixes)
+
+- **DL-T33's QA run: not passed yet** (`reviews/2027-01-02-data-layer-qa-report.md`, `decisions/qa/data-layer.md`). It ran locally on SQLite with live Realtime and the seeded accounts, one host per role.
+- **To fix before the cut-over:**
+  - **QA-1:** `src/server/docs/docStore.ts` `save` and `seed` don't set `updated_at`. Release 2's trigger did, and `000016` drops it, so editing text doesn't move a note up the tree, search or "Recent notes". Fix it, with a contract test on every engine.
+  - **QA-2:** a viewer opening a note with no stored document gets "Note not found": the first conversion (`PUT …/doc` with `seed`) needs `note.edit`. The options are in the report. A read-only count on live of such notes would size it [go-ahead].
+  - **QA-3:** a viewer's full page load sometimes stays on "Opening note": 4 of about 15, none for the other roles. The note view never hydrates and logs nothing. Next: a run with the pane shown and React's recoverable errors logged, then the fix.
+- **Small:**
+  - **QA-4:** the viewer's board column menu opens empty (`Board.tsx`: gate Move left and right on `reorderColumns`).
+  - **QA-5:** hide "Saved" for a viewer.
+- **Passed:**
+  - live typing both ways, in about 100 ms, with presence;
+  - the tree in 1.7 s and the board in 4.7 s;
+  - the viewer's read-only view and live updates, with no presence;
+  - live Realtime refusing a viewer's send;
+  - the server refusing a viewer's save;
+  - restricted notes;
+  - invites with both roles;
+  - the site admin pages, with revoke and approve;
+  - every screen at 1440 and 390, with contact sheets in the session scratchpad (`shots-dl33/`), out of the repo.
+- **Not run:**
+  - the image upload and view, which writes to live Storage [go-ahead];
+  - CI on three engines, which needs a push [go-ahead];
+  - Google sign-in (DL-T16's values).
+- **Still waiting on the user** (from DL-T32):
+  - the production Google redirect URI and the five Vercel variables;
+  - DL-T16's local Google values;
+  - whether the Supabase plan keeps backups.
+- **Still open:** whether deleting a folder trashes what's in it (DL-T10); workspace names over 80 characters (DL-T14) [go-ahead for a count].
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T33 are local commits.
+- **Live changed in DL-T33:** nothing in the database or Storage. Only Realtime channels for local note ids were used, and a probe event that stores nothing.
+
+## Earlier: DL-T32 (2027-01-02)
 
 - **DL-T32's live steps done** (`decisions/sde/data-layer.md`), each with the user's go-ahead:
   - **The baseline is recorded,** in `app_migrations`, which is closed to the browser roles.
@@ -18,14 +50,6 @@
   - **DL-T16's Google round trip** (local): the client id and secret in the worktree's `.env.local`, and `http://localhost:3000/api/auth/callback/google` on the same client.
   - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
 - **Now possible:** DL-T18's Realtime tokens can be tried against live, since `000015`'s claim policies exist. DL-T33's QA runs locally with live Realtime.
-- **Not run yet:** CI for DL-T10 to DL-T31 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T33 next** (QA, phase 5, `decisions/engineering-manager/data-layer.md`): locally on SQLite with live Realtime. It covers four roles in two tabs, Yjs including a viewer, uploads, invites with both roles, and the admin pages, with screenshots at 1440 and 390 against release 2. It also needs CI green on three engines and the rehearsal passing. It needs DL-T16's Google values or `seed:local -- --sessions`, and a push for CI [go-ahead].
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T32 are local commits.
-- **Live changed in DL-T32:** the baseline record, the expand and 9 account rows. The old site works as before.
 
 ## Earlier: DL-T31 (2027-01-02)
 

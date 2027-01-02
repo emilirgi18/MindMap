@@ -4,4 +4,4 @@
 - Active: [platform-upgrade](platform-upgrade.md) (release 1 verified 2026-12-31; release 2 verified 2026-12-31 (R2-T17): 228 tests, board pass by keyboard in two tabs, screenshots at both widths; pointer drags and typing checks left for the user)
 - Active: [leave-flush-fix](leave-flush-fix.md) (R1-T6 reproduction passes; 93 tests)
 - Active: [private-images](private-images.md) (upload, reload, browser cache, signed-out 401, old link, second tab and SVG refusal pass; 134 tests)
-- Active: [data-layer](data-layer.md) (DL-T31: the cut-over rehearsal passed all 11 steps on live's export, 2027-01-02, and again on the pre-expand backup in DL-T32; QA proper is DL-T33)
+- Active: [data-layer](data-layer.md) (DL-T31: the cut-over rehearsal passed all 11 steps on live's export, 2027-01-02, and again on the pre-expand backup in DL-T32. DL-T33's QA, 2027-01-02: not passed yet, QA-1 to QA-3 block (doc saves leave `updated_at`; a viewer can't open a note with no stored document; a viewer's note sometimes never opens), QA-4 and QA-5 small; report `reviews/2027-01-02-data-layer-qa-report.md`)
