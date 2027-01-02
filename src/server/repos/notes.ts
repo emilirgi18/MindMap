@@ -21,15 +21,24 @@ import { expectOne, seesRestricted } from './shared'
 /** As today: the sidebar shows the 200 most recently edited notes. */
 export const TREE_NOTE_LIMIT = 200
 
+/**
+ * The notes this actor may see, the one rule every read here uses: in the
+ * scope's workspace, outside the trash, and restricted ones only for owners
+ * and admins.
+ */
+function visibleNotes(w: WorkspaceReader | WorkspaceWriter) {
+  const query = w.db.selectFrom('notes').where('workspace_id', '=', w.workspaceId).where('deleted_at', 'is', null)
+  return seesRestricted(w) ? query : query.where('restricted', '=', toDbBool(false))
+}
+
 /** The sidebar's notes: most recently edited first, restricted ones only for owners and admins. */
 export async function listTree(w: WorkspaceReader | WorkspaceWriter): Promise<TreeNote[]> {
-  let query = w.db
-    .selectFrom('notes')
+  const rows = await visibleNotes(w)
     .select(['id', 'title', 'folder_id', 'restricted', 'updated_at'])
-    .where('workspace_id', '=', w.workspaceId)
-    .where('deleted_at', 'is', null)
-  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
-  const rows = await query.orderBy('updated_at', 'desc').orderBy('id').limit(TREE_NOTE_LIMIT).execute()
+    .orderBy('updated_at', 'desc')
+    .orderBy('id')
+    .limit(TREE_NOTE_LIMIT)
+    .execute()
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -62,16 +71,18 @@ export async function requireVisibleNote(
 ): Promise<{ id: string; restricted: boolean }> {
   const id = parseId(noteId)
   if (id === null) throw new NotFound()
-  let query = w.db
-    .selectFrom('notes')
-    .select(['id', 'restricted'])
-    .where('id', '=', id)
-    .where('workspace_id', '=', w.workspaceId)
-    .where('deleted_at', 'is', null)
-  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
-  const row = await query.executeTakeFirst()
+  const row = await visibleNotes(w).select(['id', 'restricted']).where('id', '=', id).executeTakeFirst()
   if (!row) throw new NotFound()
   return { id, restricted: fromDbBool(row.restricted) }
+}
+
+/**
+ * Every note this actor may see, by id, with no limit: for the per-user
+ * access check (DL-T30), which compares it with what the old RLS let them read.
+ */
+export async function listVisible(w: WorkspaceReader | WorkspaceWriter): Promise<{ id: string; restricted: boolean }[]> {
+  const rows = await visibleNotes(w).select(['id', 'restricted']).orderBy('id').execute()
+  return rows.map((r) => ({ id: r.id, restricted: fromDbBool(r.restricted) }))
 }
 
 /** A visible note as its page opens it. NotFound when the member can't see it. */
@@ -92,14 +103,7 @@ export async function get(w: WorkspaceReader | WorkspaceWriter, noteId: string):
  */
 export async function requireVisibleNotes(w: WorkspaceReader | WorkspaceWriter, ids: readonly string[]): Promise<{ restricted: boolean }> {
   if (ids.length === 0) return { restricted: false }
-  let query = w.db
-    .selectFrom('notes')
-    .select(['id', 'restricted'])
-    .where('id', 'in', [...ids])
-    .where('workspace_id', '=', w.workspaceId)
-    .where('deleted_at', 'is', null)
-  if (!seesRestricted(w)) query = query.where('restricted', '=', toDbBool(false))
-  const rows = await query.execute()
+  const rows = await visibleNotes(w).select(['id', 'restricted']).where('id', 'in', [...ids]).execute()
   if (rows.length !== ids.length) throw new NotFound()
   return { restricted: rows.some((r) => fromDbBool(r.restricted)) }
 }

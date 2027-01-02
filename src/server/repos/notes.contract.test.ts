@@ -60,7 +60,7 @@ for (const engine of testEngines()) {
         }
       })
 
-      it('shows the 200 most recently edited notes', async () => {
+      it('shows the 200 most recently edited notes, where listVisible has no limit', async () => {
         const big = testId('notes-big')
         await t.db.insertInto('workspaces').values(testWorkspace(big, f.U.owner)).execute()
         await t.db.insertInto('workspace_members').values(testMember(big, f.U.owner, 'owner')).execute()
@@ -71,6 +71,27 @@ for (const engine of testEngines()) {
         expect(listed).toHaveLength(notes.TREE_NOTE_LIMIT)
         expect(listed[0].title).toBe('#204')
         expect(listed.at(-1)?.title).toBe('#5')
+        expect(await notes.listVisible(await openWorkspace(t.db, { id: f.U.owner }, big))).toHaveLength(205)
+      })
+    })
+
+    describe('listVisible', () => {
+      const visible = async (user: string) =>
+        (await notes.listVisible(await openWorkspace(t.db, { id: user }, f.W))).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      const sorted = <T extends { id: string }>(rows: T[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+
+      it('lists the same notes as the tree: outside the trash, restricted ones for owners and admins', async () => {
+        const open = [
+          { id: id.open, restricted: false },
+          { id: id.top, restricted: false },
+        ]
+        expect(await visible(f.U.editor)).toEqual(sorted(open))
+        expect(await visible(f.U.viewer)).toEqual(sorted(open))
+        for (const user of [f.U.owner, f.U.admin]) expect(await visible(user)).toEqual(sorted([...open, { id: id.secret, restricted: true }]))
+      })
+
+      it('lists only the scope’s workspace', async () => {
+        expect(await notes.listVisible(await openWorkspace(t.db, { id: f.U.owner }, f.OTHER))).toEqual([{ id: id.other, restricted: false }])
       })
     })
 

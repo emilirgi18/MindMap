@@ -68,7 +68,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` (accepted) · Spec: 
 |---|---|---|---|
 | DL-T29 | **Drift check and backup export,** both read-only. Run them on live, with a **[go-ahead]** for the export, which copies member data (emails) to a file outside the repository | ½ day | T5 |
 | DL-T30 | **Account import** (a dry run by default) **and the per-user access check** (before: RLS, read-only; after: repositories); tests on fixtures | ½ day | T14, T29 |
-| DL-T31 | **Rehearsal on PGlite:** load the export with stub `auth`, `realtime` and `storage` schemas, then run drift fix, baseline, expand, import, before list, switch, after list, compare, reverse switch and compare again. Fix what it finds | ½ day | T29, T30, T5 |
+| DL-T31 | **Rehearsal on PGlite:** load the export with stub `auth`, `realtime` and `storage` schemas, then run drift fix, baseline, expand, import, before list, switch, import again, after list, compare, reverse switch and compare again. Fix what it finds | ½ day | T29, T30, T5 |
 
 ### G. Prepare live, verify, ship (about 2 days and the user's time)
 | # | Task | Size | Depends on |
@@ -76,7 +76,7 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` (accepted) · Spec: 
 | DL-T32 | **Prepare live,** compatible steps only:<br>• **[go-ahead]** each of: a drift fix (if any), recording the baseline, expand (Kysely `0002` and `000015` in one transaction), the account import<br>• **[user]** the production Google redirect URI, and the five production variables on Vercel | 2 h + user | T31 |
 | DL-T33 | **QA (phase 5),** locally on SQLite with live Realtime: four roles in two tabs, Yjs including a viewer, uploads, invites with both roles, admin; screenshots at 1440 and 390 against release 2; CI green on three engines; the rehearsal passes. QA report | ½ day | T28, T32 |
 | DL-T34 | **Security review (phase 5):**<br>• threat model: sessions, CSRF on actions and Better Auth, the `next` redirect, token claims, grants on new tables, the revision leak, input parsing, `approved`, viewers<br>• `npm audit`<br>Report | ½ day | T28, T32 |
-| DL-T35 | **Cut-over (phase 6),** with the user at a quiet time:<br>1. import again (idempotent)<br>2. before list<br>3. **[go-ahead]** switch<br>4. **[go-ahead]** `git merge --no-ff` into `main` and push<br>5. watch CI and the deploy<br>6. after list and compare<br>7. production checks<br>Roll back (revert and reverse switch) if the lists differ, sign-in fails or a data path breaks | 2 h + user | T33, T34, **[user]** members told |
+| DL-T35 | **Cut-over (phase 6),** with the user at a quiet time:<br>1. before list<br>2. **[go-ahead]** switch<br>3. **[go-ahead]** import again, right after the switch, so nobody who signed up in between is left without an account row (DL-T30)<br>4. **[go-ahead]** `git merge --no-ff` into `main` and push<br>5. watch CI and the deploy<br>6. after list and compare<br>7. production checks<br>Roll back (revert and reverse switch) if the lists differ, sign-in fails or a data path breaks | 2 h + user | T33, T34, **[user]** members told |
 | DL-T36 | **Clean-up, three or more days later:**<br>• **[go-ahead]** `0004_cleanup` and `000017`<br>• `labels.ts` drops the old aliases<br>• **[user]** Supabase Auth's Google provider off<br>• **[go-ahead]** merge and push | 1 h + user | T35 |
 
 ## Estimate

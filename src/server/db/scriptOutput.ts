@@ -13,7 +13,7 @@ export function describeTarget({ dialect, url }: DbConfig): string {
 }
 
 /** Messages this code writes itself, which name tables, columns and files, never values. */
-const OWN_MESSAGE = /^\[(db|export|drift)\] /
+const OWN_MESSAGE = /^\[(db|export|drift|import|access)\] /
 
 /**
  * The error's name and code only. When this code wrote the message, the

@@ -259,9 +259,10 @@ The portable SQL rules from parent spec §11 apply:
 **The cut-over,** in one sitting at a quiet time, about 10 minutes:
 1. Run the per-user "before" listing (§12).
 2. Run the switch.
-3. Merge into `main` with `--no-ff` and push at once, with the user's go-ahead. While the deploy runs, about 2 minutes, the old site shows errors. Everyone signs in again with Google.
-4. Run the "after" listing and compare.
-5. Production checks (§12).
+3. Run the account import again (found in DL-T30). It adds a row only for anyone who signed up since the first run. After the switch nobody new gets a profile through Supabase, since the old sign-up trigger is gone.
+4. Merge into `main` with `--no-ff` and push at once, with the user's go-ahead. While the deploy runs, about 2 minutes, the old site shows errors. Everyone signs in again with Google.
+5. Run the "after" listing and compare.
+6. Production checks (§12).
 
 **Rollback:**
 - Revert the merge and push, then run the rehearsed `reverse-switch` SQL:

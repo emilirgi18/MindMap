@@ -23,6 +23,8 @@ describe('describeError', () => {
       '[db] supabase 000015: statement 3 of 9 failed (DatabaseError 42P01)',
     )
     expect(describeError(new Error('[drift] not a Supabase database'))).toBe('[drift] not a Supabase database')
+    expect(describeError(new Error('[import] there is no account table yet'))).toBe('[import] there is no account table yet')
+    expect(describeError(new Error('[access] public.notes has no row-level security'))).toBe('[access] public.notes has no row-level security')
   })
 
   it('treats any other message as a database message', () => {

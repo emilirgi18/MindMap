@@ -369,6 +369,17 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
   - `--compare a b` compares two runs.
   - The output files hold ids only, written outside the repository.
 
+- **Done in DL-T30 (2027-01-02), on fixtures; nothing run on live yet.** Changes from this plan:
+  - **The before list covers every profile,** not only approved ones. An unapproved user must come out empty on both sides.
+  - **Editable** takes UPDATE and ALL policies, permissive ones joined by `or` and restrictive ones by `and`, as Postgres combines them. Both claim settings are set, `request.jwt.claim.sub` and `request.jwt.claims`, because Supabase's `auth.uid()` has read each in turn.
+  - **The before list refuses** a `notes` without RLS or SELECT policies, so it can't run after the switch by mistake. The after list refuses unless `0003_switch` is recorded.
+  - **The after list uses `notes.listVisible`,** new, on the same `visibleNotes` rule as the tree, with no limit.
+  - **The import also refuses** an identity whose `identity_data.sub` isn't its `provider_id`. It checks, before it commits, that every importable identity has its row.
+  - **The import runs again right after the switch** (spec §10, DL-T35), not only before it. A sign-up in between would otherwise have no account row, and couldn't sign in.
+  - **Scripts load app code through `scripts/appModules.ts`** (a `module.registerHooks` resolve hook), because `openWorkspace` and the notes repository use `@/` imports.
+  - **The lists are gzip JSON** through `exportTarget` and `writeExportFile`, like the export.
+  - Details are in `decisions/sde/data-layer.md`.
+
 **DL-T31 Rehearsal.** `scripts/rehearse-cutover.ts` runs the whole sequence on PGlite from the export, and stops at the first difference. Run it until it passes from start to end, and record the run in `decisions/qa/data-layer.md`.
 
 ## G. Prepare, verify, ship

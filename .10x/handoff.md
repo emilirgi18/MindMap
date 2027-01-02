@@ -1,6 +1,35 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T29, 2027-01-02) → **To:** SDE, DL-T30 (the account import and the access check)
+**From:** SDE (`data-layer` DL-T30, 2027-01-02) → **To:** SDE, DL-T31 (the rehearsal on PGlite)
+
+- **DL-T30 done, on fixtures** (`decisions/sde/data-layer.md`):
+  - **`npm run accounts:import [-- --apply]`** (`scripts/import-supabase-accounts.ts`, `src/server/db/accountImport.ts`) writes one `account` row per Google identity (`google`, the Google `sub`). It also fills `email_verified` and `image` by the expand step's rule. A dry run unless `--apply`; a second run adds only what is new. It refuses before the expand step, and when a Google id is on another profile's row or an identity's `sub` disagrees. Better Auth's `findAccountOwnerByKey` finds each profile from its row (tested).
+  - **`npm run access:check`** (`scripts/access-check.ts`): `--before --out <file>` under the old RLS as `authenticated` (`src/server/db/accessCheck.ts`), `--after --out <file>` through `openWorkspace`, `notes.listVisible` and `can()` (`src/server/services/accessAfter.ts`), and `--compare <first> <second>`. Lists hold ids only, as `*.json.gz` outside any repository, mode 600. It prints counts only.
+  - **`scripts/appModules.ts`** lets a script `import()` app code under plain Node (`@/` and extensionless imports, and Next's server build of `next/navigation`).
+  - **The SDE record is whole again** (`aa42cc7`). DL-T29's record write had emptied it before reading it.
+- **Found:** a sign-up between the import and the switch would have no account row, and couldn't sign in. The import now also runs right after the switch, before the merge. Spec §10's cut-over, DL-T35 and DL-T31's sequence are changed.
+- **For DL-T31:** the rehearsal can call the modules directly, on one replay loaded with `loadExport`: `applyAccountImport`, `readAccessBefore`, the switch through `createMigrator(... withSupabaseSteps(withBaselineMarked(...)))`, `applyAccountImport` again, `readAccessAfter` and `compareAccess`. `accessCheck.test.ts` runs the same order on fixtures. A script that imports `accessAfter.ts` must `registerAppModules()` first.
+- **For the live runs,** use the main checkout's `.env.local`:
+
+  ```
+  node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/import-supabase-accounts.ts
+  node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/access-check.ts --before --out <the user's folder>/access-before-YYYY-MM-DD.json.gz
+  ```
+
+- **Waiting on the user:**
+  - **Optional, read-only [go-ahead each]:** the import's dry run on live (expected: 9 identities, 9 rows to add, nothing to look at), and a trial before list. The trial shows whether live lets `postgres` act as `authenticated`, and that live's `auth.uid()` reads the claims as the stub's does.
+  - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T30 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T31 next** (`decisions/engineering-manager/data-layer.md`, `senior-engineer/data-layer.md`): `scripts/rehearse-cutover.ts` on PGlite from the export. Drift fix, baseline, expand, import, before list, switch, import again, after list, compare, reverse switch and compare again, stopping at the first difference. Record the run in `decisions/qa/data-layer.md`.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T30 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T29 (2027-01-02)
 
 - **DL-T29 done** (`decisions/sde/data-layer.md`), both run on live:
   - **`npm run drift:check`** (`scripts/drift-check.ts`, `src/server/db/drift.ts`) compares live's catalog with the old Supabase migrations replayed on PGlite: tables, columns, constraints, indexes, policies, functions, triggers, grants, the publication and the buckets. It reads definitions only, in one read-only snapshot.
@@ -18,14 +47,6 @@
 - **Waiting on the user:**
   - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T29 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T30 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `scripts/import-supabase-accounts.ts`, a dry run by default, with `--apply` inserting `account` rows with `insertIgnore` and filling `profiles.image` and `email_verified` in one transaction. Also `scripts/access-check.ts` (`--before` on live under RLS, read-only in `inReadOnlySnapshot`; `--after` through `openWorkspace` and `can()`; `--compare`), with ids-only output written outside the repository. Tests on fixtures; each live run needs a go-ahead.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T29 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T28 (2027-01-02)
 

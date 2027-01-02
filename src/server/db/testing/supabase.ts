@@ -8,7 +8,10 @@ import { Kysely } from 'kysely'
 // Supabase migrations (supabase/migrations/2024010100000{0-14}) to replay,
 // and for the data-layer steps and the reverse switch to run against them.
 // It checks the SQL and the catalog it leaves, not Supabase's own behaviour:
-// RLS as the browser roles, Realtime and Storage are out of its reach.
+// Realtime and Storage are out of its reach. Row-level security does run as
+// `authenticated` (the access check, DL-T30), but with this stub's auth.uid(),
+// not Supabase's. The browser roles get no use of the auth schema: the notes
+// policies call auth.uid() only inside security-definer functions.
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 

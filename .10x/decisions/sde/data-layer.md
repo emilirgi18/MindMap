@@ -1349,3 +1349,55 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **The sequence:** the path checked after the database; a non-Supabase database accepted; the load not checked; a load failure thrown instead of reported; the replay left open.
   - **The output helpers:** the user shown in the target; a database message shown; the cause dropped.
   - **Boundaries:** `drift.ts` without `server-only`; the `@/` alias in `liveExport.ts`.
+
+## DL-T30 The account import and the per-user access check: done, on fixtures (2027-01-02)
+- **Also in this task:** the SDE record is whole again (`aa42cc7`). DL-T29's record had been written with `open(p, 'w').write(open(p).read() + …)`, which empties the file before reading it, so since `5f8225f` it held only the DL-T29 section. It is now the version before that commit plus DL-T29's section.
+- **`src/server/repos/notes.ts`:** one visibility rule, `visibleNotes(w)` (this workspace, outside the trash, restricted ones only for owners and admins), used by `listTree`, `requireVisibleNote` and `requireVisibleNotes`. New `listVisible(w)`: every visible note's id and `restricted`, with no limit, for the after list. Contract tests on all three engines.
+- **`src/server/db/accountImport.ts`** (Postgres with Supabase's `auth` schema only):
+  - `planAccountImport(db)`, the dry run, in one read-only snapshot. `applyAccountImport(db, now)` reads again inside its own transaction.
+  - **Per Google identity:** an `account` row to add (`provider_id` `'google'`, `account_id` the identity's `provider_id`, a UUIDv7 id, both times `now`), already there for the same profile, or one of the problems below.
+  - **Blocking, so `--apply` writes nothing:** a Google id already on another profile's account row; an identity whose `identity_data.sub` isn't its `provider_id` (an identity with no `sub` is taken as it is).
+  - **Reported, not blocking:** Google identities without a profile (skipped); profiles without a Google identity (they can't sign in after the switch); identities of other providers.
+  - **Profiles:** `email_verified` and `image` are filled by the expand and switch steps' rule, counting only rows that change.
+  - **Refuses** a database without `auth.users`, and `--apply` before the expand step. It rolls back unless, afterwards, every importable identity has its row and no profile is left to fill.
+  - `added` is counted from the rows there afterwards, not the rows sent.
+- **`src/server/db/accessCheck.ts`,** the before list and what both sides share:
+  - `readAccessBefore(db)`: one read-only snapshot. It refuses a database without `auth.users`, or whose `notes` has no row-level security or no SELECT policy (so after the switch it refuses), or whose `authenticated` role can bypass it.
+  - Then `set local role authenticated`, and per profile both claim settings (`request.jwt.claim.sub` and `request.jwt.claims`, local to the transaction). Readable is `select id from public.notes`. Editable adds the USING condition of notes' UPDATE and ALL policies for `authenticated`, read from `pg_policies`: permissive ones joined by `or`, restrictive ones by `and`; none permissive means nothing editable.
+  - The list: `mindmap-access-list` version 1, the side, the time, and per profile two id lists, all sorted in code. `encodeAccess` is gzip JSON. `decodeAccess` takes ids only (UUIDs) and refuses anything else.
+  - `compareAccess` gives users in both, users in one list only, and per user the readable and editable ids missing and extra. `formatComparison` prints counts, never an id.
+- **`src/server/services/accessAfter.ts`:** `readAccessAfter(db)`, in one read-only snapshot. It refuses unless `0003_switch` is recorded. For each profile and each membership: `openWorkspace`, then `listVisible`; editable is what `can('note.edit', { restricted })` allows. NotFound (unapproved, or a role the app doesn't know) gives no notes; any other error stops it.
+- **`scripts/appModules.ts`:** `registerAppModules()` installs a `module.registerHooks` resolve hook (Node 22.15 or newer), so a script can `import()` app code under plain Node. `@/x` and extensionless imports from files in `src/` resolve to `x.ts` or `x/index.ts`; `next/navigation` resolves to Next's own server build (`next/dist/client/components/navigation.react-server.js`, as `create-compiler-aliases.js` maps it for the react-server layer), since the browser build needs React's client half. It must be a dynamic `import()` after the call, because Node resolves static imports before any code runs.
+- **Scripts:**
+  - `npm run accounts:import [-- --apply]`. Exit 0: nothing to look at. 1: read or written, but a problem is reported. 2: refused or failed, nothing written.
+  - `npm run access:check -- --before --out <file>`, `--after --out <file>`, `--compare <first> <second>`. The file goes through `exportTarget` and `writeExportFile`: a new `*.json.gz` outside any repository, mode 600. The path is checked before the database is touched. Exit 0: written, or the same. 1: they differ. 2: refused or failed.
+  - Both print counts only, and answer an unknown option with the usage line, exit 2.
+- **`scriptOutput.ts`:** `[import]` and `[access]` messages print in full, like `[db]`, `[export]` and `[drift]`.
+- **`testing/supabase.ts`:** its comment no longer says RLS as the browser roles is out of reach. It runs, as `authenticated`, with the stub's `auth.uid()`.
+- **Tests:**
+  - `accountImport.test.ts` (8), on a replay:
+    - refusals without `auth.users`, and the dry run and the refusal before expand;
+    - the import after expand, with three late sign-ups' profiles filled by the rule: confirmed with an avatar, unconfirmed with a `picture`, and one who has their own image;
+    - a second run adding nothing; the two refusals, writing nothing;
+    - a rollback when a written row isn't there afterwards (a trigger drops it);
+    - a run after the switch for a sign-up in between. A Supabase sign-up after the switch, with no profile, is skipped and reported, and another provider's row with the same account id is ignored.
+    - Better Auth's own `findAccountOwnerByKey`, which its Google callback calls first, finds each profile from its row.
+  - `accessCheck.test.ts` (14), on a replay in the cut-over's order:
+    - the before list after expand (owner, DM, player, a non-member with a personal note, an unapproved member; a restricted and a trashed note), with no role or claims left after its snapshot;
+    - no update policy for `authenticated` (nothing editable), and a restrictive one (editable narrowed, readable not);
+    - the RLS refusal, and the after side refusing before the switch;
+    - the after list equal to the before list after the switch;
+    - an error other than NotFound stopping the after list;
+    - a viewer and an unapproved user both caught as differences;
+    - a list written and read back with mode 600;
+    - plus the list, comparison and file-format units.
+  - `scripts/appModules.test.ts` (4): the resolver, and plain Node loading `accessAfter.ts` with the hook and failing without it.
+  - `scripts/liveScripts.test.ts` (4): both scripts run as Node runs them, with no database setting: the usage, the path and setting refusals (nothing written, no database opened), and `--compare`'s three exit codes, with no id printed.
+  - `notes.contract.test.ts` (+2), `scriptOutput.test.ts` (+2 assertions).
+- **Found, and changed in the plan:**
+  1. **A sign-up between the import and the switch would have no account row,** and with implicit linking off, couldn't sign in after the cut-over. DL-T35 ran the import again before the switch, which left a few minutes open, and spec §10's cut-over list didn't run it at all. Both now run the import right after the switch and before the merge: the switch drops the old sign-up trigger, so nobody new gets a profile through Supabase after it. The test shows the import works after the switch.
+  2. **The old notes policies need no `auth` schema grant:** they call `auth.uid()` only inside `security definer` helpers with `search_path` pinned. A grant added to the stub made no difference to any test (a break showed it), so it was taken out again.
+  3. **The first break run left an `x.db` in the worktree:** two breaks let a script open the SQLite file the test named. The tests now point SQLite at a temporary folder and check that nothing is created there.
+- **Checks:** tsc 0 errors; boundaries: 327 files pass 7 rules, nothing listed; Vitest 1541 passed and 1 skipped (114 files); build exit 0; `git diff --check` clean. The notes contract tests ran on SQLite only here; Postgres and MySQL wait for CI.
+- **Not run yet:** nothing on live. The import's dry run and a trial before list are both read-only, and each needs a go-ahead. The trial would show whether live lets `postgres` act as `authenticated`, and that live's `auth.uid()` reads the claims as the stub's does. `--apply` waits for DL-T32, after expand.
+- **Deliberate breaks:** 80 of 80 caught (`mutate30.py`), in the notes rule, the import, both lists, the comparison, the file format, the loader, the scripts and the boundaries. The first run caught 67 of 82. The 15 misses were: 2 parts of the code that did nothing (the expand check's column count, and the stub's grant), both removed; and 13 gaps in the tests, all now covered. Those were: a Google identity with no profile, another provider's account row, the profile rule's three cases, a write that didn't land, claims left after the snapshot, no update policy, sort order, a user in one list only, a database error in the after list, and the loader's `src/` boundary.
