@@ -382,6 +382,14 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 
 **DL-T31 Rehearsal.** `scripts/rehearse-cutover.ts` runs the whole sequence on PGlite from the export, and stops at the first difference. Run it until it passes from start to end, and record the run in `decisions/qa/data-layer.md`.
 
+- **Done in DL-T31 (2027-01-02):** the rehearsal passed all 11 steps on live's export on its first run; nothing needed a fix. Changes from this plan:
+  - **The sequence lives in `src/server/db/rehearsal.ts`** (`runRehearsal`), as DL-T29's do, and the script only parses and prints. The after list comes in as a parameter, so the module needs no app code.
+  - **The drift step fixes the replay, not live:** DL-T29 planned no fix migration, so the replay's publication is emptied to match live's.
+  - **Beyond the access lists,** the switch and the reverse are checked row by row against a snapshot (only named value pairs may change), and the reverse against the expanded catalog and the migration records.
+  - **The second import stops nothing:** a row it could add would already stop the switch's check.
+  - **It takes a backup from before the expand only** (spec §10's order). Rehearsing a backup taken after DL-T32 needs a mode that expands the replay before the load.
+  - Details are in `decisions/sde/data-layer.md`; the run is in `decisions/qa/data-layer.md`.
+
 ## G. Prepare, verify, ship
 **DL-T32 to T36** follow the EM table. Notes:
 - **Expand** runs with `scripts/db-migrate.ts --apply --with-supabase 000015`, one transaction.

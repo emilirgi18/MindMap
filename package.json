@@ -17,6 +17,7 @@
     "export:live": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/export-live.ts",
     "accounts:import": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/import-supabase-accounts.ts",
     "access:check": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/access-check.ts",
+    "rehearse:cutover": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/rehearse-cutover.ts",
     "contrast": "ui-contrast src/app/theme.css"
   },
   "dependencies": {

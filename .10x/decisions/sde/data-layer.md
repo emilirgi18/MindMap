@@ -1405,3 +1405,53 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **The trial checked against the export:** the old notes rules applied by hand to the morning's export (`crosscheck30.ts`, counts only) give the same 579 pairs. All 9 users' readable sets match exactly, with no note missing or extra, and the editable sets match too. Two users read no notes.
 - **Not run yet:** `--apply` waits for DL-T32, after the expand step. The before list for the cut-over is taken in DL-T35, just before the switch; the trial file is only a first look.
 - **Deliberate breaks:** 80 of 80 caught (`mutate30.py`), in the notes rule, the import, both lists, the comparison, the file format, the loader, the scripts and the boundaries. The first run caught 67 of 82. The 15 misses were: 2 parts of the code that did nothing (the expand check's column count, and the stub's grant), both removed; and 13 gaps in the tests, all now covered. Those were: a Google identity with no profile, another provider's account row, the profile rule's three cases, a write that didn't land, claims left after the snapshot, no update policy, sort order, a user in one list only, a database error in the after list, and the loader's `src/` boundary.
+
+## DL-T31 The cut-over rehearsal: passed on live's export (2027-01-02)
+- **Built:**
+  - **`src/server/db/rehearsal.ts`:** `runRehearsal(data, { openReplay, readAfter, now, onStep })` loads the export into a fresh replay of the old Supabase migrations and runs live's sequence. It stops at the first step whose check fails:
+    1. **load:** the replay's counts against the export's;
+    2. **drift:** no fix migration (DL-T29); the replay's publication is emptied, as live's is, and the step reports how many are left;
+    3. **baseline**, then **expand** (`0002` with `000015`), keeping the expanded catalog;
+    4. **import:** the dry run's problems stop it, then `applyAccountImport`;
+    5. **before list**, with a snapshot of every exported table;
+    6. **switch:** row by row, only the pairs in `SWITCH_CHANGES` may change (`dm`→`admin`, `player`→`editor`, `campaign`→`shared`, `restricted` false→true);
+    7. **import again:** reported only. A row it could add would already have stopped the switch's check;
+    8. **after list:** the same as the before list;
+    9. **reverse switch:** the catalog is the expanded one again, only `0001_baseline` and `0002_expand` are recorded, and against the snapshot only `REVERSE_CHANGES` remain (`restricted` stays copied);
+    10. **before list again:** the same as the first.
+  - **`rowChanges` and `checkChanges`:** rows are matched on each table's primary key (read from `pg_index`), else on the whole row; objects compare with their keys sorted. Reports hold counts and the names of tables and columns, never a value. A step's error goes through `describeError`.
+  - **The after list is a parameter** (`readAfter`), so the module keeps the relative `.ts` imports Node needs. The script passes `readAccessAfter` after `registerAppModules()`.
+  - **`scripts/rehearse-cutover.ts`** (`npm run rehearse:cutover -- --export <file>`) reads the export and prints each step as it passes. Exit 0 when every step passed, 1 when it stopped, 2 when it refused. It needs no database setting, opens only the replay in memory, and writes nothing.
+  - **`src/server/db/testing/exportFixture.ts`:** a fixture export made the way live's is, for the module's and the script's tests.
+- **The run on live's export** (`~/Backups/mindmap/mindmap-live-2027-01-02.json.gz`, 05:27 UTC): **passed all 11 steps**, in under 3 seconds:
+  - 11 tables and 472 rows loaded, the same as the export; 3 publication tables taken out;
+  - 9 account rows written, 0 profiles filled (the expand step fills them itself);
+  - 9 users, with 579 readable and 579 editable user-note pairs, before;
+  - the switch changed 5 roles, 3 workspace types and 2 `restricted` flags, and nothing else;
+  - the second import added nothing; the after list was the same as the before list;
+  - the reverse switch brought back the expanded catalog, forgot `0003_switch`, and left only the 2 `restricted` flags changed; the second before list was the same as the first.
+  - Recorded in `decisions/qa/data-layer.md`.
+- **Tests:**
+  - `rehearsal.test.ts` (14):
+    - it passes on the fixture, with each step's report and no id printed;
+    - it stops at the load (a table the replay lacks; a replay that already holds rows);
+    - at the import (a `sub` that isn't the Google id);
+    - at the switch (a trigger that stamps another column);
+    - at the after list (a lost note);
+    - at the reverse switch (a function reworded; a reverse file that leaves `0003_switch` recorded; a role not as before);
+    - at the second before list (`auth.uid()` answering for one user, outside what the catalog check reads);
+    - units for `rowChanges` and `checkChanges`.
+  - `liveScripts.test.ts` (+2): the usage and read refusals; a passing and a stopping run as Node runs the script, with no id or email printed.
+- **Found:**
+  1. **Nothing in the cut-over sequence needed a fix:** the rehearsal passed on its first run on live's export.
+  2. **Four checks no run could reach were taken out,** so every check left has a test that makes it fail:
+     - the second import's guards: a sign-up would already stop the switch's check;
+     - a recount after the import: the import checks its writes before it commits;
+     - a check that the publication was empty after the drop: the drop works or throws, and the report still counts what is left;
+     - an `[rehearsal]` tag for `describeError`: no rehearsal message goes through it.
+  3. **The rehearsal takes a backup from before the expand,** as spec §10 orders it. The replay is the old migrations, and `loadExport` refuses a table the replay lacks. An export taken after DL-T32 holds `account`, `session` and the new columns, so it can't be rehearsed as the code stands. A fresher backup before the cut-over, so a restore loses fewer writes, would need a mode that expands the replay before the load.
+  4. **`export:live` after the cut-over would copy secrets.** It exports every `public` table, so Better Auth's `session.token`, `account`'s `access_token`, `refresh_token`, `id_token` and `password`, and `verification.value` would go into the file. Before the cut-over those tables are empty or hold no tokens: the import writes ids only. For DL-T34: leave those columns or tables out before any export after the cut-over.
+  5. **Node's type stripping refuses parameter properties** (`constructor(readonly lines)`): the first run of the script stopped on it. It is a staff rule now.
+- **Checks:** tsc 0 errors; boundaries: 331 files pass 7 rules, nothing listed; Vitest 1557 passed and 1 skipped (115 files); build exit 0; `git diff --check` clean.
+- **Not run yet:** nothing on live, and none is needed: the rehearsal reads the export file only. CI for DL-T10 to DL-T31 waits for the next push.
+- **Deliberate breaks:** 37 of 38 caught (`mutate31.py`). They covered the steps, the row comparison, the run and the script, and what the rehearsal rehearses: the switch (a player made a viewer; `restricted` not copied) and the reverse switch (an editor made a DM; a notes policy that shows the trash; `0003_switch` left recorded). The one missed was the check that the publication was empty after the drop, which nothing could fail. It was taken out, and the break that skips the drop is still caught through the step's report.

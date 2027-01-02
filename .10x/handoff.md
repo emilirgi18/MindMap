@@ -1,6 +1,42 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T30, 2027-01-02) → **To:** SDE, DL-T31 (the rehearsal on PGlite)
+**From:** SDE (`data-layer` DL-T31, 2027-01-02) → **To:** SDE, DL-T32 (preparing live, with the user)
+
+- **DL-T31 done** (`decisions/sde/data-layer.md`; the run is in `decisions/qa/data-layer.md`):
+  - **`npm run rehearse:cutover -- --export <file>`** (`scripts/rehearse-cutover.ts`, `src/server/db/rehearsal.ts`) loads a backup export into a replay in memory and runs live's sequence. The steps are load, drift, baseline, expand, import, before list, switch, import again, after list, reverse switch and before list again, and it stops at the first check that fails.
+  - **On live's export of 2027-01-02 it passed all 11 steps:**
+    - the access lists were the same through the switch and after the reverse;
+    - the switch changed only the role and type names and 2 `restricted` flags;
+    - the reverse brought back the expanded catalog.
+  - Nothing in the sequence needed a fix.
+- **To run it again** (it needs no database setting and writes nothing):
+
+  ```
+  node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/rehearse-cutover.ts --export <the user's folder>/mindmap-live-2027-01-02.json.gz
+  ```
+
+- **Found, for later tasks:**
+  - **It rehearses only a backup from before the expand** (spec §10's order): `loadExport` refuses the new tables on the old-migration replay. To rehearse a fresher backup after DL-T32, so a restore would lose fewer writes, it needs a mode that expands the replay before the load.
+  - **`export:live` after the cut-over would copy Better Auth's secrets:** `session.token`, `account`'s `access_token`, `refresh_token`, `id_token` and `password`, and `verification.value`. Before the cut-over those tables are empty or hold no tokens. For DL-T34: leave them out before any export after the cut-over.
+- **Waiting on the user:**
+  - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T31 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T32 next** (`decisions/engineering-manager/data-layer.md`): prepare live, with compatible steps only, each with its own go-ahead:
+  - a drift fix: none (DL-T29);
+  - recording the baseline;
+  - expand: `0002` and `000015` in one transaction, through `scripts/db-migrate.ts --apply --with-supabase`;
+  - the account import with `--apply`.
+
+  The user adds the production Google redirect URI and the five production variables on Vercel.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T31 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T30 (2027-01-02)
 
 - **DL-T30 done, on fixtures** (`decisions/sde/data-layer.md`):
   - **`npm run accounts:import [-- --apply]`** (`scripts/import-supabase-accounts.ts`, `src/server/db/accountImport.ts`) writes one `account` row per Google identity (`google`, the Google `sub`). It also fills `email_verified` and `image` by the expand step's rule. A dry run unless `--apply`; a second run adds only what is new. It refuses before the expand step, and when a Google id is on another profile's row or an identity's `sub` disagrees. Better Auth's `findAccountOwnerByKey` finds each profile from its row (tested).
@@ -22,14 +58,6 @@
 - **Waiting on the user:**
   - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T30 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T31 next** (`decisions/engineering-manager/data-layer.md`, `senior-engineer/data-layer.md`): `scripts/rehearse-cutover.ts` on PGlite from the export. Drift fix, baseline, expand, import, before list, switch, import again, after list, compare, reverse switch and compare again, stopping at the first difference. Record the run in `decisions/qa/data-layer.md`.
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T30 are local commits.
-- **Nothing live changed:** both live runs were read-only.
 
 ## Earlier: DL-T29 (2027-01-02)
 
