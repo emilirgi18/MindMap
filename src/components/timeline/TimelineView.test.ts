@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import type { ReorderEvent } from '@emilirgi/ui'
 import type { TimelineItem } from '@/lib/data/types'
-import { cleanUpViews, render, resetViews, revision, routes, settle } from '@/lib/data/testing/views'
+import { READ_ONLY } from '@/lib/data/access'
+import { EDITOR_ACCESS, cleanUpViews, render, resetViews, revision, routes, settle, withAccess } from '@/lib/data/testing/views'
 
 // The timeline on its route and the revision (DL-T25): the kit's list is a
 // stub whose props the tests read and drive, the action a spy.
@@ -42,9 +43,9 @@ const shown = () => h.list?.items.map((n) => n.id)
 const answer = (items: TimelineItem[]) => routes.answer(TIMELINE, { items })
 const event: ReorderEvent = { keys: ['c'], target: 'a', position: 'before' }
 
-async function mount() {
-  answer(PAGE)
-  const view = await render(createElement(TimelineView, { workspaceId: W, initialNotes: [...PAGE] }))
+async function mount(access = EDITOR_ACCESS, page = PAGE) {
+  answer(page)
+  const view = await render(withAccess(access, createElement(TimelineView, { workspaceId: W, initialNotes: [...page] })))
   await settle()
   return view
 }
@@ -58,10 +59,29 @@ beforeEach(() => {
 afterEach(cleanUpViews)
 
 describe('TimelineView', () => {
+  it('someone who can’t write sees the timeline, following the route, and can’t move its rows (DL-T27)', async () => {
+    await mount(READ_ONLY)
+    expect(shown()).toEqual(['a', 'b', 'c'])
+    expect(h.list!.onReorder).toBeUndefined()
+    answer([item('b', 0)])
+    revision.moved(W)
+    await settle()
+    expect(shown()).toEqual(['b'])
+  })
+
+  it('an empty timeline tells only a writer how to fill it (DL-T27)', async () => {
+    const writers = await mount(EDITOR_ACCESS, [])
+    expect(writers.container.textContent).toContain('Put notes on it')
+    await writers.unmount()
+    const readers = await mount(READ_ONLY, [])
+    expect(readers.container.textContent).toContain('Nothing on the timeline yet')
+    expect(readers.container.textContent).not.toContain('Put notes on it')
+  })
+
   it('shows the page’s notes, then the timeline route’s answer in their place, in its order', async () => {
     answer([item('c', 0), item('a', 1000)])
     routes.hold = true
-    const view = await render(createElement(TimelineView, { workspaceId: W, initialNotes: [...PAGE] }))
+    const view = await render(withAccess(EDITOR_ACCESS, createElement(TimelineView, { workspaceId: W, initialNotes: [...PAGE] })))
     expect(shown()).toEqual(['a', 'b', 'c'])
     routes.release()
     await settle()

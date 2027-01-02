@@ -119,6 +119,8 @@ ADR: `.10x/adrs/008-portable-data-layer-and-better-auth.md` · Extends the conve
 - **A change shown before its action answers goes back when refused** (DL-T26): put it back, or read the route again, with a toast in plain words. `notifyWorkspaceChanged` runs only once the action has landed.
 - **A field that saves while someone types queues its saves and skips a value already stored** (DL-T26, `titleSaver.ts`). A later value then never lands first, leaving the field moves no revision, and an action that throws counts as refused without stopping the saves after it.
 - **A part that only needs fresh data while it is open reads only while open** (DL-T26: the palette's `LiveNotes`). Mount the reader with it, so a closed one asks nothing.
+- **Screens hide what the member can't do through `useWorkspaceAccess()`** (DL-T27). The workspace layout works out the flags with `can()` (`workspaceAccessOf`); screens never see a role name, and without a provider a screen is read-only. Where a page has a narrower flag of its own, such as the note page's `canEdit` for one note, the page's flag wins. The server checks every write anyway.
+- **A control the member can't use isn't drawn** (DL-T27), rather than drawn disabled, and a value they can't change shows as text. View tests wrap the view in `withAccess` from `testing/views.ts`.
 - **Page tests call the page as an async function** (DL-T23), on SQLite with the real `redirect()` and `notFound()` and the view components mocked, and read the result with `services/testing/pages.ts` (`outcome`, `propsOf`).
 
 ## Migrations and scripts

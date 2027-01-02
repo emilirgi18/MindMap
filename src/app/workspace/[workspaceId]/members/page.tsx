@@ -6,6 +6,7 @@ import { roleLabel } from '@/lib/labels'
 import { NotFound } from '@/server/errors'
 import * as invites from '@/server/repos/invites'
 import * as members from '@/server/repos/members'
+import { workspaceAccessOf } from '@/server/services/access'
 import { pageAccount, pageRead } from '@/server/services/pages'
 import { workspaceNameOf } from '@/server/services/workspaces'
 
@@ -16,13 +17,13 @@ export default async function MembersPage(props: { params: Promise<{ workspaceId
   const account = await pageAccount()
   const page = await pageRead(workspaceId, async (r) => {
     if (r.actor.workspaceType === 'personal') throw new NotFound()
-    const canInvite = r.can('invite.manage')
+    const { canInvite, canManageMembers } = workspaceAccessOf(r)
     const [name, people, pending] = await Promise.all([
       workspaceNameOf(r),
       members.list(r),
       canInvite ? invites.listPending(r) : Promise.resolve([]),
     ])
-    return { name, people, pending, canInvite, isOwner: r.actor.role === 'owner' }
+    return { name, people, pending, canInvite, canManageMembers }
   })
 
   // Sorted by the repository: owner, admins, editors, viewers. A role this code doesn't know is left off, as can() refuses it.
@@ -34,6 +35,7 @@ export default async function MembersPage(props: { params: Promise<{ workspaceId
   const inviteRows: InviteRow[] = page.pending.map((inv) => ({
     id: inv.id,
     token: inv.token,
+    role: inv.role,
     daysLeft: Math.max(0, Math.ceil((new Date(inv.expires_at).getTime() - now) / 86_400_000)),
   }))
 
@@ -50,14 +52,14 @@ export default async function MembersPage(props: { params: Promise<{ workspaceId
             <Heading level={2} size="card" id="people">
               People
             </Heading>
-            {page.isOwner && (
+            {page.canManageMembers && (
               <Text size="small" tone="muted">
-                A workspace has one {roleLabel('dm')} at a time: giving someone the role makes the current{' '}
-                {roleLabel('dm')} an {roleLabel('player')}.
+                {roleLabel('admin')}s see restricted notes and make invite links, and there can be several.{' '}
+                {roleLabel('editor')}s write; {roleLabel('viewer')}s read without changing anything.
               </Text>
             )}
           </div>
-          <MembersView members={memberRows} workspaceId={workspaceId} currentUserId={account.id} isOwner={page.isOwner} />
+          <MembersView members={memberRows} workspaceId={workspaceId} currentUserId={account.id} canManage={page.canManageMembers} />
         </section>
 
         {page.canInvite && <InvitePanel invites={inviteRows} workspaceId={workspaceId} />}

@@ -58,6 +58,7 @@ describe('paletteGroups', () => {
     places: workspacePlaces('w1', 'shared'),
     workspaces: [workspace('w0', 'My Notes', 'personal'), workspace('w1', 'Test fixtures'), workspace('w2', 'Book club')],
     currentWorkspaceId: 'w1',
+    canCreate: true,
   }
 
   it('offers the latest notes, every page, the other workspaces and New note before anything is typed', () => {
@@ -81,6 +82,12 @@ describe('paletteGroups', () => {
     expect(names(paletteGroups('kanban', data))).toEqual([['Pages', ['Board']]])
     expect(names(paletteGroups('new', data))).toEqual([['Actions', ['New note']]])
     expect(paletteGroups('zzz', data)).toEqual([])
+  })
+
+  it('offers no New note to someone who can’t write (DL-T27)', () => {
+    const reader = { ...data, canCreate: false }
+    expect(names(paletteGroups('', reader)).map(([group]) => group)).toEqual(['Recent notes', 'Pages', 'Workspaces'])
+    expect(paletteGroups('new', reader)).toEqual([])
   })
 
   it('lists a few recent notes, and more for a query', () => {

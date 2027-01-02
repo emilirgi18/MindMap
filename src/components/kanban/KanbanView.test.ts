@@ -4,7 +4,8 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import type { ReorderEvent } from '@emilirgi/ui'
 import type { BoardCardMove, BoardColumn } from '@/components/board/Board'
 import type { Board as BoardData, BoardCard } from '@/lib/data/types'
-import { cleanUpViews, render, resetViews, revision, routes, settle } from '@/lib/data/testing/views'
+import { READ_ONLY } from '@/lib/data/access'
+import { EDITOR_ACCESS, cleanUpViews, render, resetViews, revision, routes, settle, withAccess } from '@/lib/data/testing/views'
 
 // The board view on its route and the revision (DL-T25): the Board and the
 // dialogs are stubs whose props the tests drive, the actions are spies.
@@ -75,9 +76,9 @@ const ok = { data: undefined }
 
 const PAGE: BoardData = { columns: [column('todo', 0), column('done', 1000)], cards: [card('a', 'todo', 0), card('b', 'todo', 1000)] }
 
-async function mount(page: BoardData = PAGE) {
+async function mount(page: BoardData = PAGE, access = EDITOR_ACCESS) {
   answer(page)
-  const view = await render(createElement(KanbanView, { workspaceId: W, initialColumns: [...page.columns], initialNotes: [...page.cards] }))
+  const view = await render(withAccess(access, createElement(KanbanView, { workspaceId: W, initialColumns: [...page.columns], initialNotes: [...page.cards] })))
   await settle()
   return view
 }
@@ -91,10 +92,48 @@ beforeEach(() => {
 afterEach(cleanUpViews)
 
 describe('KanbanView', () => {
+  describe('what the member may do (DL-T27)', () => {
+    it('a writer gets Add column, the column menus and the moves', async () => {
+      const view = await mount()
+      expect(view.container.textContent).toContain('Add column')
+      expect([h.board.onMoveCard, h.board.onReorderColumns, h.board.onDraggingChange, h.board.columnMenu].map((f) => typeof f)).toEqual([
+        'function',
+        'function',
+        'function',
+        'function',
+      ])
+    })
+
+    it('someone who can’t write sees the board, following the route, with no moves, column menus or Add column', async () => {
+      const view = await mount(PAGE, READ_ONLY)
+      expect(drawn()).toEqual({ todo: ['a', 'b'], done: [] })
+      expect([h.board.onMoveCard, h.board.onReorderColumns, h.board.onDraggingChange, h.board.columnMenu]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ])
+      expect(view.container.textContent).not.toContain('Add column')
+      answer({ columns: [column('todo', 0)], cards: [card('c', 'todo', 0)] })
+      revision.moved(W)
+      await settle()
+      expect(drawn()).toEqual({ todo: ['c'] })
+    })
+
+    it('an empty board tells only a writer how to fill it', async () => {
+      const writers = await mount({ columns: [], cards: [] })
+      expect(writers.container.textContent).toContain('Add a column, then')
+      await writers.unmount()
+      const readers = await mount({ columns: [], cards: [] }, READ_ONLY)
+      expect(readers.container.textContent).toContain('No columns yet')
+      expect(readers.container.textContent).not.toContain('Add a column')
+    })
+  })
+
   it('draws the page’s board, then the board route’s answer in its place', async () => {
     answer({ columns: [column('todo', 0), column('later', 500), column('done', 1000)], cards: [card('c', 'done', 0), card('b', 'todo', 1000), card('a', 'todo', 0)] })
     routes.hold = true
-    await render(createElement(KanbanView, { workspaceId: W, initialColumns: [...PAGE.columns], initialNotes: [...PAGE.cards] }))
+    await render(withAccess(EDITOR_ACCESS, createElement(KanbanView, { workspaceId: W, initialColumns: [...PAGE.columns], initialNotes: [...PAGE.cards] })))
     expect(drawn()).toEqual({ todo: ['a', 'b'], done: [] })
     routes.release()
     await settle()

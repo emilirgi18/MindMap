@@ -7,6 +7,7 @@ import { applyCardMove } from '@/components/board/boardMoves'
 import { createDragHold } from '@/components/board/dragHold'
 import { useFocusLater, WATCH_DIALOG_MS } from '@/components/useFocusLater'
 import { AddIcon, RestrictedIcon } from '@/components/icons'
+import { useWorkspaceAccess } from '@/components/shell/workspaceAccess'
 import {
   createKanbanColumn,
   deleteKanbanColumn,
@@ -35,7 +36,12 @@ type OpenDialog = 'add' | 'rename' | 'delete' | null
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+/**
+ * The workspace's board. Someone who can't write (a viewer) sees it as it is: no Add column, no
+ * column menus, and cards that can't be dragged or moved from their menus.
+ */
 export default function KanbanView({ initialColumns, initialNotes, workspaceId }: Props) {
+  const { canWrite } = useWorkspaceAccess()
   const [columns, setColumns] = useState(
     [...initialColumns].sort((a, b) => a.position - b.position),
   )
@@ -197,17 +203,19 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
         title="Board"
         description={`${plural(columns.length, 'column', 'columns')} · ${plural(cardCount, 'card', 'cards')}`}
         actions={
-          <Button variant="secondary" onPress={() => setOpenDialog('add')} data-add-column="">
-            <AddIcon />
-            Add column
-          </Button>
+          canWrite ? (
+            <Button variant="secondary" onPress={() => setOpenDialog('add')} data-add-column="">
+              <AddIcon />
+              Add column
+            </Button>
+          ) : undefined
         }
         className="shrink-0 px-4 pt-4 md:px-6 md:pt-6"
       />
       <div className="min-h-0 flex-1">
         {columns.length === 0 ? (
           <EmptyState title="No columns yet" size="page">
-            Add a column, then put notes on the board from the Board column field on each note.
+            {canWrite ? 'Add a column, then put notes on the board from the Board column field on each note.' : undefined}
           </EmptyState>
         ) : (
           <Board
@@ -232,10 +240,10 @@ export default function KanbanView({ initialColumns, initialNotes, workspaceId }
                 </>
               )
             }}
-            onMoveCard={onMoveCard}
-            onReorderColumns={onReorderColumns}
-            onDraggingChange={onDraggingChange}
-            columnMenu={(column) => (
+            onMoveCard={canWrite ? onMoveCard : undefined}
+            onReorderColumns={canWrite ? onReorderColumns : undefined}
+            onDraggingChange={canWrite ? onDraggingChange : undefined}
+            columnMenu={!canWrite ? undefined : (column) => (
               <>
                 <MenuItem id="rename" onAction={() => openColumnDialog('rename', column)}>
                   Rename

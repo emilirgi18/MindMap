@@ -39,10 +39,11 @@ function place(workspaceId = W, noteId = SOURCE) {
   document.body.append(editor)
 }
 
-async function mount(attrs: { title: string; noteId?: string | null; href?: string | null }) {
+async function mount(attrs: { title: string; noteId?: string | null; href?: string | null }, isEditable = true) {
   const props = {
     node: { attrs: { noteId: null, href: null, ...attrs } },
     updateAttributes: (next: Record<string, unknown>) => updates.push(next),
+    editor: { isEditable },
   } as unknown as NodeViewProps
   const view = await render(createElement(WikilinkView, props))
   await settle()
@@ -107,6 +108,29 @@ describe('WikilinkView', () => {
     const view = await mount({ title: 'Town' })
     expect(routes.calls).toEqual([])
     expect(view.container.querySelector('button')).not.toBeNull()
+  })
+
+  describe('in a read-only editor (a viewer’s, DL-T27)', () => {
+    it('links to the note it finds, but saves no link and changes no text', async () => {
+      routes.answer(byTitle('Town'), { id: 'found' })
+      const view = await mount({ title: 'Town' }, false)
+      expect(view.container.querySelector('a')?.getAttribute('href')).toBe(`/workspace/${W}/note/found`)
+      expect(h.addLink).not.toHaveBeenCalled()
+      expect(updates).toEqual([])
+      expect(revision.notified).not.toHaveBeenCalled()
+    })
+
+    it('no note of that title: plain text, no button to make one', async () => {
+      routes.answer(byTitle('Nowhere'), { id: null })
+      const view = await mount({ title: 'Nowhere' }, false)
+      expect(view.container.querySelector('button')).toBeNull()
+      expect(view.container.textContent).toBe('Nowhere')
+    })
+
+    it('a wikilink that already points at its note is a link', async () => {
+      const view = await mount({ title: 'Town', noteId: 'known', href: `/workspace/${W}/note/known` }, false)
+      expect(view.container.querySelector('a')?.getAttribute('href')).toBe(`/workspace/${W}/note/known`)
+    })
   })
 
   describe('making the note', () => {

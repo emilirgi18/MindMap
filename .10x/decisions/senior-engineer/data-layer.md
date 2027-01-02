@@ -324,6 +324,12 @@ Plan: `decisions/engineering-manager/data-layer.md` · ADR-008 · Standards: `de
 - Components read it to hide write controls.
 - The TipTap editor sets `editable: !canWrite`.
 - The board and timeline turn off drag and drop and the keyboard moves.
+- **Done in DL-T27 (2027-01-02):** the viewer's read-only interface, the invite role choice and the members role menu. Changes from this plan:
+  - **The context holds the four flags, not the role,** so no screen compares role names. Without a provider, a screen is read-only.
+  - **The editor is `editable: Boolean(collab) && canEdit`:** the note page's per-note flag, not `!canWrite`, which was the wrong way round.
+  - **Wikilinks in a read-only editor** find their note but save nothing and offer no Make button.
+  - **`NoteView` has no tests,** so the read-only editor and the hidden toolbar are checked only by reading the code; the production viewer check covers them.
+  - Details are in `decisions/sde/data-layer.md`.
 
 **DL-T28 Leftovers.** Delete the files and the package, and run the boundary check with an empty allowlist. The build must pass with no Supabase environment variables except the two the browser's Realtime client needs.
 

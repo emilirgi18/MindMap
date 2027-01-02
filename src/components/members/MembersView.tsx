@@ -3,7 +3,7 @@
 import { useActionState, useMemo } from 'react'
 import { MemberList, type Member } from '@emilirgi/ui'
 import { changeMember, type MemberFormState } from '@/lib/actions/members'
-import type { Role } from '@/lib/data/roles'
+import { ASSIGNABLE_ROLES, type Role } from '@/lib/data/roles'
 import { roleLabel } from '@/lib/labels'
 
 export interface MemberRow {
@@ -17,17 +17,14 @@ interface Props {
   members: MemberRow[]
   workspaceId: string
   currentUserId: string
-  /** Only the owner changes roles and removes people (member.manage checks it again). */
-  isOwner: boolean
+  /** May change roles and remove people: the owner (member.manage, which checks it again). */
+  canManage: boolean
 }
 
-/** The roles the owner can give, in the order offered: the values changeMember takes. Viewer comes with DL-T27. */
-const ROLES = [
-  { id: 'admin', label: roleLabel('admin') },
-  { id: 'editor', label: roleLabel('editor') },
-]
+/** The roles the owner can give, in the order offered: the values changeMember takes. Several members may be admins. */
+const ROLES = ASSIGNABLE_ROLES.map((id) => ({ id, label: roleLabel(id) }))
 
-export default function MembersView({ members, workspaceId, currentUserId, isOwner }: Props) {
+export default function MembersView({ members, workspaceId, currentUserId, canManage }: Props) {
   const action = useMemo(() => changeMember.bind(null, workspaceId), [workspaceId])
   const [state, formAction] = useActionState(action, {} as MemberFormState)
 
@@ -38,14 +35,14 @@ export default function MembersView({ members, workspaceId, currentUserId, isOwn
     // The owner's role isn't one this list gives, so it goes in as its words: an unknown role shows as it is.
     role: m.role === 'owner' ? roleLabel('owner') : m.role,
     you: m.userId === currentUserId,
-    canEdit: isOwner && m.role !== 'owner' && m.userId !== currentUserId,
+    canEdit: canManage && m.role !== 'owner' && m.userId !== currentUserId,
   }))
 
   return (
     <MemberList
       members={list}
       roles={ROLES}
-      canEdit={isOwner}
+      canEdit={canManage}
       action={formAction}
       message={state.message}
       tone="danger"

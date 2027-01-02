@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
 import type { WorkspaceTree } from '@/lib/data/types'
-import { cleanUpViews, render, resetViews, revision, routes, settle } from '@/lib/data/testing/views'
+import { READ_ONLY, type WorkspaceAccess } from '@/lib/data/access'
+import { OWNER_ACCESS, cleanUpViews, render, resetViews, revision, routes, settle, withAccess } from '@/lib/data/testing/views'
 import type { NoteListItem, WorkspaceWithRole } from '@/lib/types'
 
 // The palette's notes (DL-T26): the layout's, and the tree route's while it
@@ -32,8 +33,8 @@ const tree = (...notes: NoteListItem[]): WorkspaceTree => ({
   tags: [],
 })
 const WORKSPACES: WorkspaceWithRole[] = [{ id: W, name: 'Mine', type: 'personal', role: 'owner' } as WorkspaceWithRole]
-const palette = (notes: NoteListItem[]) =>
-  createElement(WorkspacePalette, { notes, workspaces: WORKSPACES, currentWorkspaceId: W, currentRole: 'owner' })
+const palette = (notes: NoteListItem[], access: WorkspaceAccess = OWNER_ACCESS) =>
+  withAccess(access, createElement(WorkspacePalette, { notes, workspaces: WORKSPACES, currentWorkspaceId: W }))
 /** The notes the palette offers. */
 const offered = () =>
   h.palette!.sections.flatMap((s) => s.items).filter((i) => i.id.startsWith('note:')).map((i) => i.label)
@@ -77,6 +78,18 @@ describe('WorkspacePalette', () => {
     await settle()
     expect(routes.calls).toEqual([TREE])
     expect(offered()).toEqual(['Beta'])
+  })
+
+  it('offers New note to a writer only, and marks restricted notes only for those who see them (DL-T27)', async () => {
+    const secret = { ...listed('s', 'Secret'), restricted: true }
+    const ids = () => h.palette!.sections.flatMap((s) => s.items).map((i) => i.id)
+    const view = await render(palette([secret]))
+    expect(ids()).toContain('new-note')
+    const icon = () => h.palette!.sections.flatMap((s) => s.items).find((i) => i.id === 'note:s') as unknown as { icon: { type: unknown } }
+    const ownersIcon = icon().icon.type
+    await view.rerender(palette([secret], READ_ONLY))
+    expect(ids()).not.toContain('new-note')
+    expect(icon().icon.type).not.toBe(ownersIcon)
   })
 
   it('a new render of the layout takes the place of what it read', async () => {

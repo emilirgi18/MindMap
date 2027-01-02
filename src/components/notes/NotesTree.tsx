@@ -33,7 +33,8 @@ import { wouldNestInItself } from '@/lib/folderNesting'
 import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import type { WorkspaceTree } from '@/lib/data/types'
 import { useWorkspaceData } from '@/lib/data/useWorkspaceData'
-import type { FolderItem, NoteListItem, WorkspaceRole } from '@/lib/types'
+import type { FolderItem, NoteListItem } from '@/lib/types'
+import { useWorkspaceAccess } from '@/components/shell/workspaceAccess'
 import { buildNoteTree, folderKey, folderPath, noteKey, parseKey, treeItems, type NoteTreeNode } from './noteTree'
 import { ConfirmDeleteDialog, RenameFolderDialog } from './TreeDialogs'
 
@@ -55,18 +56,17 @@ const MORE_BUTTON =
  * The workspace's notes in the sidebar: folders and notes on the kit's Tree, the current note
  * selected. A row opens its note or its folder; its menu holds the rest, moving included. No
  * dragging: the kit's drag adds a grip to every row and offers moves up and down, and no order is
- * stored here (R2-T4 notes). Search is the header's palette (⌘K).
+ * stored here (R2-T4 notes). Search is the header's palette (⌘K). Someone who can't write (a
+ * viewer) gets the tree without its New and More controls.
  */
 export function NotesTree({
   notes,
   folders,
   workspaceId,
-  currentRole,
 }: {
   notes: NoteListItem[]
   folders: FolderItem[]
   workspaceId: string
-  currentRole: WorkspaceRole
 }) {
   // The tree as last read: the layout's render (again after each change made here), or the tree
   // route's answer, read again whenever the workspace changes, whichever came last.
@@ -90,8 +90,8 @@ export function NotesTree({
   const [pending, setPending] = useState<Pending>(null)
   // the drawer on a phone draws a second copy of the sidebar
   const headingId = useId()
-  // Only owners and admins can see restricted notes at all, so only they see them marked.
-  const canSeeRestricted = currentRole === 'owner' || currentRole === 'admin'
+  // Only those who can see restricted notes at all see them marked; only writers get the controls.
+  const { canSeeRestricted, canWrite } = useWorkspaceAccess()
 
   // Every folder starts open, as before, and so does each new one.
   const folderKeys = tree.folders.map((f) => folderKey(f.id))
@@ -290,7 +290,7 @@ export function NotesTree({
             {restricted && <span className="sr-only">, restricted</span>}
           </>
         }
-        end={noteMenu({ id: note.id, name, folderId: note.folder_id })}
+        end={canWrite ? noteMenu({ id: note.id, name, folderId: note.folder_id }) : undefined}
       />
     )
   }
@@ -312,7 +312,7 @@ export function NotesTree({
         className="group"
         start={expanded.has(node.key) ? <FolderOpenIcon /> : <FolderIcon />}
         title={node.name}
-        end={folderMenu(folder)}
+        end={canWrite ? folderMenu(folder) : undefined}
       >
         {node.children.map(renderNode)}
       </TreeItem>
@@ -328,12 +328,16 @@ export function NotesTree({
         <IconButton label="Refresh notes" size="sm" onPress={() => void refetch()}>
           <RefreshIcon />
         </IconButton>
-        <IconButton label="New folder" size="sm" isDisabled={isPending} onPress={() => newFolder()}>
-          <NewFolderIcon />
-        </IconButton>
-        <IconButton label="New note" size="sm" isDisabled={isPending} onPress={() => newNote()}>
-          <NewNoteIcon />
-        </IconButton>
+        {canWrite && (
+          <>
+            <IconButton label="New folder" size="sm" isDisabled={isPending} onPress={() => newFolder()}>
+              <NewFolderIcon />
+            </IconButton>
+            <IconButton label="New note" size="sm" isDisabled={isPending} onPress={() => newNote()}>
+              <NewNoteIcon />
+            </IconButton>
+          </>
+        )}
       </div>
 
 

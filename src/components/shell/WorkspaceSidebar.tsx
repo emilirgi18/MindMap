@@ -16,13 +16,11 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 export function WorkspaceSidebar({
   workspaces,
   currentWorkspaceId,
-  currentRole,
   notes,
   folders,
 }: {
   workspaces: WorkspaceWithRole[]
   currentWorkspaceId: string
-  currentRole: WorkspaceWithRole['role']
   notes: NoteListItem[]
   folders: FolderItem[]
 }) {
@@ -54,7 +52,7 @@ export function WorkspaceSidebar({
         headerCompact={<WorkspaceSwitcher workspaces={workspaces} currentWorkspaceId={currentWorkspaceId} compact />}
       />
       <div className="nav-strip:hidden">
-        <NotesTree notes={notes} folders={folders} workspaceId={currentWorkspaceId} currentRole={currentRole} />
+        <NotesTree notes={notes} folders={folders} workspaceId={currentWorkspaceId} />
       </div>
     </div>
   )

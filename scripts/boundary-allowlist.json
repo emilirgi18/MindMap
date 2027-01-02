@@ -7,10 +7,7 @@
   ],
   "db": [],
   "client-server": [],
-  "copy": [
-    "src/app/workspace/[workspaceId]/members/page.tsx",
-    "src/components/members/InvitePanel.tsx"
-  ],
+  "copy": [],
   "server-only": [
     "src/server/db/values.ts",
     "src/server/docs/mergeDocs.ts",

@@ -42,7 +42,14 @@ export type PaletteGroup = {
 /** The palette's groups for `query`, in the order shown, leaving out the empty ones. */
 export function paletteGroups(
   query: string,
-  data: { notes: NoteListItem[]; places: Place[]; workspaces: WorkspaceWithRole[]; currentWorkspaceId: string }
+  data: {
+    notes: NoteListItem[]
+    places: Place[]
+    workspaces: WorkspaceWithRole[]
+    currentWorkspaceId: string
+    /** Offer New note: false for someone who can't write (a viewer). */
+    canCreate: boolean
+  }
 ): PaletteGroup[] {
   const q = fold(query.trim())
   const matches = (...words: string[]) => !q || words.some((w) => fold(w).includes(q))
@@ -56,7 +63,7 @@ export function paletteGroups(
   const workspaces: PaletteEntry[] = data.workspaces
     .filter((w) => w.id !== data.currentWorkspaceId && matches(w.name))
     .map((workspace) => ({ kind: 'workspace', workspace }))
-  const actions: PaletteEntry[] = matches('New note', ...NEW_NOTE_WORDS) ? [{ kind: 'new-note' }] : []
+  const actions: PaletteEntry[] = data.canCreate && matches('New note', ...NEW_NOTE_WORDS) ? [{ kind: 'new-note' }] : []
 
   const groups: PaletteGroup[] = [
     { id: 'notes', title: q ? 'Notes' : 'Recent notes', entries: notes },

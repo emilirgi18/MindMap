@@ -35,17 +35,25 @@ function editorPlace(): { workspaceId: string; sourceNoteId: string } {
   }
 }
 
-/** A wikilink in the text: the note it names, linked; or a button to make it. Exported for its tests. */
-export function WikilinkView({ node, updateAttributes }: NodeViewProps) {
+/**
+ * A wikilink in the text: the note it names, linked; or a button to make it. In a read-only editor
+ * (a viewer's) it finds the note to link to but changes nothing: no link saved, no text changed, and
+ * no button to make a missing note. Exported for its tests.
+ */
+export function WikilinkView({ node, updateAttributes, editor }: NodeViewProps) {
   const attrs = node.attrs as WikilinkAttrs
   const router = useRouter()
+  const readOnly = !editor.isEditable
+  // In a read-only editor: where the note it names is, found but not written into the text.
+  const [foundHref, setFoundHref] = useState<string | null>(null)
   const [resolving, setResolving] = useState(!attrs.noteId)
   // The lookup failed: shown as plain text, so a click can't make a second note of that name.
   const [unknown, setUnknown] = useState(false)
   const [creating, setCreating] = useState(false)
   const didResolve = useRef(false)
 
-  const { title, noteId, href } = attrs
+  const { title, noteId } = attrs
+  const href = attrs.href ?? foundHref
 
   // A new wikilink: the note of that title (GET /api/w/[id]/notes/by-title), linked from this one.
   useEffect(() => {
@@ -67,6 +75,12 @@ export function WikilinkView({ node, updateAttributes }: NodeViewProps) {
       }
       if (!id) {
         // No note of that title (or more than one): shown as missing, not made until clicked
+        setResolving(false)
+        return
+      }
+
+      if (readOnly) {
+        setFoundHref(`/workspace/${workspaceId}/note/${id}`)
         setResolving(false)
         return
       }
@@ -111,7 +125,7 @@ export function WikilinkView({ node, updateAttributes }: NodeViewProps) {
 
   return (
     <NodeViewWrapper as="span" className="wikilink-wrapper">
-      {resolving || unknown ? (
+      {resolving || unknown || (readOnly && !href) ? (
         <span className="text-muted">{title}</span>
       ) : !href ? (
         <button

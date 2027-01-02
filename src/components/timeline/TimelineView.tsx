@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import { Badge, EmptyState, ListView, ListViewItem, PageHeader, reorderItems, toast, type ReorderEvent } from '@emilirgi/ui'
 import { RestrictedIcon } from '@/components/icons'
+import { useWorkspaceAccess } from '@/components/shell/workspaceAccess'
 import { reorderTimeline } from '@/lib/actions/timeline'
 import { notifyWorkspaceChanged } from '@/lib/data/revision'
 import type { TimelineItem } from '@/lib/data/types'
@@ -19,7 +20,9 @@ interface Props {
 /** Tags shown on a row; the rest are counted. */
 const SHOWN_TAGS = 2
 
+/** The workspace's timeline, in order. Someone who can't write (a viewer) can't move its rows. */
 export default function TimelineView({ initialNotes, workspaceId }: Props) {
+  const { canWrite } = useWorkspaceAccess()
   // In order, as the route answers them.
   const [notes, setNotes] = useState(initialNotes)
 
@@ -59,13 +62,13 @@ export default function TimelineView({ initialNotes, workspaceId }: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6 md:px-6">
         {notes.length === 0 ? (
           <EmptyState title="Nothing on the timeline yet" size="page">
-            Put notes on it with the On the timeline switch on each note, then drag them into order.
+            {canWrite ? 'Put notes on it with the On the timeline switch on each note, then drag them into order.' : undefined}
           </EmptyState>
         ) : (
           <ListView
             aria-label="Timeline"
             items={notes}
-            onReorder={onReorder}
+            onReorder={canWrite ? onReorder : undefined}
             dependencies={[order]}
             className="max-w-3xl"
           >

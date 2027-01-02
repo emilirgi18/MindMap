@@ -19,6 +19,7 @@ const h = vi.hoisted(() => {
     userId: null as string | null,
     cookie: undefined as string | undefined,
     ui: {
+      WorkspaceAccessProvider: stub('WorkspaceAccessProvider'),
       WorkspaceShell: stub('WorkspaceShell'),
       WorkspaceSidebar: stub('WorkspaceSidebar'),
       WorkspacePalette: stub('WorkspacePalette'),
@@ -44,6 +45,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: (name: string) => (name === 'mm_sidebar' && h.cookie ? { name, value: h.cookie } : undefined) }),
 }))
 vi.mock('@/components/shell/WorkspaceShell', () => ({ WorkspaceShell: h.ui.WorkspaceShell }))
+vi.mock('@/components/shell/workspaceAccess', () => ({ WorkspaceAccessProvider: h.ui.WorkspaceAccessProvider }))
 vi.mock('@/components/shell/WorkspaceSidebar', () => ({ WorkspaceSidebar: h.ui.WorkspaceSidebar }))
 vi.mock('@/components/shell/WorkspacePalette', () => ({ WorkspacePalette: h.ui.WorkspacePalette }))
 vi.mock('@/components/kanban/KanbanView', () => ({ default: h.ui.KanbanView }))
@@ -138,7 +140,7 @@ describe('the workspace layout', () => {
       ['Alpha crew', 'shared', 'viewer'],
       ['Zeta team', 'shared', 'editor'],
     ])
-    expect([sidebar.currentWorkspaceId, sidebar.currentRole]).toEqual([f.W, 'editor'])
+    expect(sidebar.currentWorkspaceId).toBe(f.W)
     // Latest first; the restricted note and the trash are left out for an editor.
     const notes = sidebar.notes as NoteListItem[]
     expect(notes.map((n) => [n.id, n.restricted, n.folder_id, n.tags])).toEqual([
@@ -148,7 +150,27 @@ describe('the workspace layout', () => {
     expect(ids(sidebar.folders)).toEqual([FOLDER])
 
     const palette = propsOf(tree, h.ui.WorkspacePalette)
-    expect(palette).toEqual({ notes, workspaces, currentWorkspaceId: f.W, currentRole: 'editor' })
+    expect(palette).toEqual({ notes, workspaces, currentWorkspaceId: f.W })
+  })
+
+  it('hands every screen below it what the member may do there, from can() (DL-T27)', async () => {
+    const accessOf = async (user: string, workspaceId = f.W) => {
+      h.userId = user
+      return propsOf(await rendered(layout(workspaceId)), h.ui.WorkspaceAccessProvider).access
+    }
+    const access = (canWrite: boolean, canSeeRestricted: boolean, canInvite: boolean, canManageMembers: boolean) => ({
+      canWrite,
+      canSeeRestricted,
+      canInvite,
+      canManageMembers,
+    })
+    expect(await accessOf(f.U.owner)).toEqual(access(true, true, true, true))
+    expect(await accessOf(f.U.admin)).toEqual(access(true, true, true, false))
+    expect(await accessOf(f.U.editor)).toEqual(access(true, false, false, false))
+    expect(await accessOf(f.U.viewer)).toEqual(access(false, false, false, false))
+    // A personal workspace's owner takes no invites and has nobody to manage; a viewer elsewhere only reads.
+    expect(await accessOf(f.U.editor, PERSONAL)).toEqual(access(true, true, false, false))
+    expect(await accessOf(f.U.editor, CREW)).toEqual(access(false, false, false, false))
   })
 
   it('shows an owner the restricted note, marked, and follows the sidebar cookie and the site admin', async () => {
@@ -159,7 +181,7 @@ describe('the workspace layout', () => {
     const shell = propsOf(tree, h.ui.WorkspaceShell)
     expect([shell.isSiteAdmin, shell.sidebarFolded]).toEqual([true, true])
     const sidebar = propsOf(tree, h.ui.WorkspaceSidebar)
-    expect([sidebar.currentWorkspaceId, sidebar.currentRole]).toEqual([f.W, 'owner'])
+    expect(sidebar.currentWorkspaceId).toBe(f.W)
     expect((sidebar.notes as NoteListItem[]).map((n) => [n.id, n.restricted, n.tags])).toEqual([
       [SECRET, true, ['hidden']],
       [B, false, []],
@@ -208,6 +230,10 @@ describe('the workspace pages', () => {
     h.userId = f.U.editor
     const tree = await rendered(HomePage(params(PERSONAL)))
     expect(propsOf(tree, h.ui.NewNoteButton)).toEqual({ workspaceId: PERSONAL })
+    // A viewer, in a workspace with no notes, isn't offered one (DL-T27).
+    const readers = await rendered(HomePage(params(CREW)))
+    expect(has(readers, h.ui.NewNoteButton)).toBe(false)
+    expect(propsOf(readers, h.ui.EmptyState).children).toBe('Notes show here once someone in the workspace writes one.')
   })
 
   it('the board hands its view the columns and the cards this member may see, with excerpts and tags', async () => {
@@ -272,19 +298,21 @@ describe('the workspace pages', () => {
     const members = view.members as { userId: string; role: string }[]
     expect(members.map((m) => m.role)).toEqual(['owner', 'admin', 'editor', 'editor', 'viewer'])
     expect(members[0].userId).toBe(f.U.owner)
-    expect([view.workspaceId, view.currentUserId, view.isOwner]).toEqual([f.W, f.U.owner, true])
+    expect([view.workspaceId, view.currentUserId, view.canManage]).toEqual([f.W, f.U.owner, true])
     expect(propsOf(owners, h.ui.PageHeader).description).toBe('Zeta team · 5 members')
     const panel = propsOf(owners, h.ui.InvitePanel)
     expect(panel.workspaceId).toBe(f.W)
-    expect((panel.invites as { token: string; daysLeft: number }[]).map((i) => [i.token, i.daysLeft])).toEqual([[token, 7]])
+    expect((panel.invites as { token: string; role: string; daysLeft: number }[]).map((i) => [i.token, i.role, i.daysLeft])).toEqual([[token, 'viewer', 7]])
 
     h.userId = f.U.admin
     const admins = await rendered(MembersPage(params(f.W)))
-    expect([propsOf(admins, h.ui.MembersView).isOwner, has(admins, h.ui.InvitePanel)]).toEqual([false, true])
+    expect([propsOf(admins, h.ui.MembersView).canManage, has(admins, h.ui.InvitePanel)]).toEqual([false, true])
+    // Only the owner, who gives roles, is told what each one may do.
+    expect([has(owners, h.ui.Text), has(admins, h.ui.Text)]).toEqual([true, false])
     for (const who of [f.U.editor, f.U.viewer]) {
       h.userId = who
       const tree = await rendered(MembersPage(params(f.W)))
-      expect([propsOf(tree, h.ui.MembersView).isOwner, has(tree, h.ui.InvitePanel)]).toEqual([false, false])
+      expect([propsOf(tree, h.ui.MembersView).canManage, has(tree, h.ui.InvitePanel)]).toEqual([false, false])
     }
     // A personal workspace has no members page.
     h.userId = f.U.editor

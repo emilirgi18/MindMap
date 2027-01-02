@@ -51,7 +51,7 @@ const later = <T,>() => {
 }
 const options = (container: HTMLElement) => [...container.querySelectorAll('[data-item]')].map((e) => e.getAttribute('data-item'))
 
-async function mount(page = { columns: [column('todo')], column: null as string | null, onTimeline: false }, answer?: NotePlacement) {
+async function mount(page = { columns: [column('todo')], column: null as string | null, onTimeline: false }, answer?: NotePlacement, canEdit = true) {
   routes.answer(PLACEMENT, answer ?? { columns: page.columns, kanban_column_id: page.column, on_timeline: page.onTimeline })
   const view = await render(
     createElement(BoardPanel, {
@@ -60,6 +60,7 @@ async function mount(page = { columns: [column('todo')], column: null as string 
       kanbanColumns: page.columns,
       initialKanbanColumnId: page.column,
       initialOnTimeline: page.onTimeline,
+      canEdit,
     }),
   )
   await settle()
@@ -68,6 +69,8 @@ async function mount(page = { columns: [column('todo')], column: null as string 
 
 beforeEach(() => {
   resetViews()
+  h.select = null as unknown as SelectProps
+  h.toggle = null as unknown as SwitchProps
   h.toast.mockClear()
   for (const action of [h.setNoteColumn, h.addNoteToTimeline, h.removeNoteFromTimeline]) action.mockReset().mockResolvedValue(ok)
 })
@@ -94,6 +97,20 @@ describe('BoardPanel', () => {
     revision.moved(W)
     await settle()
     expect(h.select.selectedKey).toBe('todo')
+  })
+
+  it('someone who can’t edit the note sees where it shows, as text, following the route (DL-T27)', async () => {
+    const view = await mount({ columns: [column('todo')], column: 'todo', onTimeline: true }, undefined, false)
+    expect(h.select).toBeNull()
+    expect(h.toggle).toBeNull()
+    expect(view.container.textContent).toContain('Board column')
+    expect(view.container.textContent).toContain('TODO')
+    expect(view.container.textContent).toContain('On the timeline')
+    routes.answer(PLACEMENT, { columns: [column('todo')], kanban_column_id: null, on_timeline: false })
+    revision.moved(W)
+    await settle()
+    expect(view.container.textContent).toContain('Not on the board')
+    expect(view.container.textContent).toContain('Not on the timeline')
   })
 
   it('no columns: the field is off and says why', async () => {

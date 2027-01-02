@@ -1,6 +1,25 @@
 # Handoff
 
-**From:** SDE (`data-layer` DL-T26, 2027-01-02) → **To:** SDE, DL-T27 (the viewer's read-only interface, the invite role choice and the members role menu)
+**From:** SDE (`data-layer` DL-T27, 2027-01-02) → **To:** SDE, DL-T28 (removing the Supabase leftovers)
+
+- **DL-T27 done** (`decisions/sde/data-layer.md`):
+  - **`WorkspaceAccessProvider`** (`components/shell/workspaceAccess.tsx`) sits in the workspace layout, with the flags `workspaceAccessOf(r)` works out with `can()`: `canWrite`, `canSeeRestricted`, `canInvite` and `canManageMembers` (`lib/data/access.ts`). `useWorkspaceAccess()` reads them; without a provider a screen is read-only.
+  - **For a viewer:** no New, move, rename or delete controls in the tree; no New note in the palette or on the home page; a board and timeline that don't move and have no column controls; a read-only editor with no toolbar; the board panel as text; wikilinks that save nothing.
+  - **Invites** carry the role picked (Editor or Viewer), and each open link shows it. **The members menu** offers Admin, Editor and Viewer.
+  - **The copy allowlist is empty.** The supabase list still has `lib/supabase/admin.ts`, `client.ts` and `server.ts`, which nothing imports now.
+- **Not covered by tests:** `NoteView`'s read-only editor and hidden toolbar (there are no `NoteView` tests); the production viewer check covers them.
+- **Waiting on the user:**
+  - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
+- **Not run yet:** CI for DL-T10 to DL-T27 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
+- **Not tried in a browser:** the pages, the poller, the views, the panels and the viewer's interface run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
+- **Still open for the user:**
+  - whether deleting a folder also trashes what's in it (DL-T10);
+  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
+- **DL-T28 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): delete `src/lib/supabase/*`, `database.types.ts`, `@supabase/ssr` and `npm run types`, and run the boundary check with an empty allowlist. The build must pass with no Supabase environment variables except the two the browser's Realtime client needs.
+- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T27 are local commits.
+- **Nothing live changed.**
+
+## Earlier: DL-T26 (2027-01-02)
 
 - **DL-T26 done** (`decisions/sde/data-layer.md`):
   - **The note's panels on their routes:** `BoardPanel` reads `notes/[noteId]/board`, `TagsPanel` reads `notes/[noteId]/tags` (and `tags` for suggestions), `NoteLinksPanel` reads `notes/[noteId]/links` and searches `notes/search`, and `NoteGraphPanel` reads `graph`, all through `useWorkspaceData`.
@@ -14,14 +33,6 @@
 - **Known:** the note's graph panel shares the workspace graph's cap of 500 latest edited notes, so a note outside them shows alone.
 - **Waiting on the user:**
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
-- **Not run yet:** CI for DL-T10 to DL-T26 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23). That needs the next push [go-ahead].
-- **Not tried in a browser:** the pages, the poller, the views and the panels run in tests only; a signed-in run needs DL-T16's Google values or `seed:local -- --sessions`.
-- **Still open for the user:**
-  - whether deleting a folder also trashes what's in it (DL-T10);
-  - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
-- **DL-T27 next** (`decisions/engineering-manager/data-layer.md` and `senior-engineer/data-layer.md`): `WorkspaceAccessProvider` in the workspace layout with the flags `can()` works out on the server; components hide write controls with it; the editor is read-only for viewers; the board and timeline turn off dragging and the keyboard moves; the invite role choice and the members role menu (Admin, Editor, Viewer; several admins).
-- **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T26 are local commits.
-- **Nothing live changed.**
 
 ## Earlier: DL-T25 (2027-01-02)
 

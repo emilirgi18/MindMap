@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
 import type { WorkspaceTree } from '@/lib/data/types'
-import { cleanUpViews, render, resetViews, revision, routes, settle } from '@/lib/data/testing/views'
+import { READ_ONLY, type WorkspaceAccess } from '@/lib/data/access'
+import { EDITOR_ACCESS, OWNER_ACCESS, cleanUpViews, render, resetViews, revision, routes, settle, withAccess } from '@/lib/data/testing/views'
 import type { FolderItem, NoteListItem } from '@/lib/types'
 
 // The sidebar's tree on its route and the revision (DL-T25), on the kit's
@@ -36,15 +37,15 @@ const routeTree = (notes: NoteListItem[], folders: FolderItem[] = []): Workspace
   notes: notes.map(({ tags: _, ...n }) => n),
   tags: notes.flatMap((n) => n.tags.map((name) => ({ note_id: n.id, name }))),
 })
-const tree = (props: { notes: NoteListItem[]; folders?: FolderItem[] }) =>
-  createElement(NotesTree, { workspaceId: W, currentRole: 'owner', folders: props.folders ?? [], notes: props.notes })
+const tree = (props: { notes: NoteListItem[]; folders?: FolderItem[] }, access: WorkspaceAccess = OWNER_ACCESS) =>
+  withAccess(access, createElement(NotesTree, { workspaceId: W, folders: props.folders ?? [], notes: props.notes }))
 const PAGE = [listed('a', 'Alpha')]
 const button = (container: HTMLElement, label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
 const press = (el: HTMLElement) => act(async () => el.click())
 
-async function mount(notes = PAGE, folders: FolderItem[] = []) {
+async function mount(notes = PAGE, folders: FolderItem[] = [], access: WorkspaceAccess = OWNER_ACCESS) {
   routes.answer(TREE, routeTree(notes, folders))
-  const view = await render(tree({ notes, folders }))
+  const view = await render(tree({ notes, folders }, access))
   await settle()
   return view
 }
@@ -124,6 +125,32 @@ describe('NotesTree', () => {
     await settle()
     expect(h.notes.createNote).toHaveBeenCalledWith(W, undefined)
     expect(revision.notified).toHaveBeenCalledWith(W)
+  })
+
+  describe('what the member may do (DL-T27)', () => {
+    const SECRET = { ...listed('s', 'Secret'), restricted: true }
+    const FOLDERS: FolderItem[] = [{ id: 'f', name: 'Lore', parent_id: null }]
+    const labels = (container: HTMLElement) => [...container.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label'))
+
+    it('a writer gets New folder, New note and each row’s More', async () => {
+      const view = await mount([listed('a', 'Alpha', 'f')], FOLDERS, EDITOR_ACCESS)
+      expect(labels(view.container)).toEqual(expect.arrayContaining(['New folder', 'New note', 'More for Lore', 'More for Alpha']))
+    })
+
+    it('someone who can’t write gets the tree to open notes from, with none of them', async () => {
+      const view = await mount([listed('a', 'Alpha', 'f')], FOLDERS, READ_ONLY)
+      expect(labels(view.container).filter((l) => /^(New|More)/.test(l ?? ''))).toEqual([])
+      expect(labels(view.container)).toContain('Refresh notes')
+      expect(view.container.textContent).toContain('Alpha')
+    })
+
+    it('only someone who sees restricted notes sees them marked', async () => {
+      const owners = await mount([SECRET], [], OWNER_ACCESS)
+      expect(owners.container.textContent).toContain('Secret, restricted')
+      await owners.unmount()
+      const others = await mount([SECRET], [], EDITOR_ACCESS)
+      expect(others.container.textContent).not.toContain('restricted')
+    })
   })
 
   it('a new note refused: a toast and nobody told', async () => {

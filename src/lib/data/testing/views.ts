@@ -5,12 +5,26 @@
 // - a fake of the revision module that the test moves by hand (`moved`), with
 //   `notifyWorkspaceChanged` a spy;
 // - `render` and `settle`, under React's act.
+// - `withAccess`: the member's access (DL-T27) around a view, as the
+//   workspace layout gives it; without it a view is read-only.
 // A test file mocks the revision module with `fakeRevisionModule` and calls
 // `resetViews` before each test and `cleanUpViews` after it.
 
-import { act, useEffect, useRef, type ReactElement } from 'react'
+import { act, createElement, useEffect, useRef, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { vi } from 'vitest'
+import { WorkspaceAccessProvider } from '@/components/shell/workspaceAccess'
+import type { WorkspaceAccess } from '@/lib/data/access'
+
+/** An editor's access: writes, but doesn't see restricted notes, invite or manage members. */
+export const EDITOR_ACCESS: WorkspaceAccess = { canWrite: true, canSeeRestricted: false, canInvite: false, canManageMembers: false }
+/** An owner's access in a shared workspace: everything. */
+export const OWNER_ACCESS: WorkspaceAccess = { canWrite: true, canSeeRestricted: true, canInvite: true, canManageMembers: true }
+
+/** The view inside the workspace layout's access, as a member with `access`. */
+export function withAccess(access: WorkspaceAccess, element: ReactElement): ReactElement {
+  return createElement(WorkspaceAccessProvider, { access, children: element })
+}
 
 type Answer = { status: number; body: unknown }
 

@@ -230,7 +230,8 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
 
   const editor = useEditor({
     immediatelyRender: false,
-    editable: Boolean(collab),
+    // Someone who can't edit the note (a viewer) reads it: nothing typed, pasted or dropped lands.
+    editable: Boolean(collab) && canEdit,
     extensions: [
       StarterKit.configure({ history: false }),
       Markdown.configure({ html: false, tightLists: true, bulletListMarker: '-' }),
@@ -271,7 +272,7 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
         return true
       },
     },
-  }, [collab])
+  }, [collab, canEdit])
 
   useEffect(() => { editorRef.current = editor }, [editor])
   // The page is keyed by note id, so this only follows title changes made elsewhere.
@@ -320,12 +321,7 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
       </div>
 
       {/* Formatting toolbar */}
-      {editor && collab && (
-        <Toolbar
-          editor={editor}
-          onImageFile={canEdit ? (file) => addImage(file) : undefined}
-        />
-      )}
+      {editor && collab && canEdit && <Toolbar editor={editor} onImageFile={(file) => addImage(file)} />}
 
       {/* Editor and the panels under it */}
       <div className="flex min-h-0 flex-1 flex-col px-4 py-4 md:px-10">
@@ -356,6 +352,7 @@ export default function NoteView({ note, canEdit, canRestrict, profile, kanbanCo
                 kanbanColumns={kanbanColumns}
                 initialKanbanColumnId={note.kanban_column_id ?? null}
                 initialOnTimeline={note.on_timeline ?? false}
+                canEdit={canEdit}
               />
             </div>
           </div>

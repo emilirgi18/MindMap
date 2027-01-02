@@ -10,6 +10,7 @@ import type { WorkspaceTree } from '@/lib/data/types'
 import { useWorkspaceData } from '@/lib/data/useWorkspaceData'
 import type { NoteListItem, WorkspaceWithRole } from '@/lib/types'
 import { paletteGroups, type PaletteEntry } from './palette'
+import { useWorkspaceAccess } from './workspaceAccess'
 import { PLACE_ICONS } from './placeIcons'
 import { workspacePlaces } from './places'
 
@@ -29,12 +30,10 @@ export function WorkspacePalette({
   notes,
   workspaces,
   currentWorkspaceId,
-  currentRole,
 }: {
   notes: NoteListItem[]
   workspaces: WorkspaceWithRole[]
   currentWorkspaceId: string
-  currentRole: WorkspaceWithRole['role']
 }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -46,8 +45,8 @@ export function WorkspacePalette({
     setLiveNotes(null)
   }
   const [, startTransition] = useTransition()
-  // as in the tree: only owners and admins see restricted notes, so only they see them marked
-  const canSeeRestricted = currentRole === 'owner' || currentRole === 'admin'
+  // as in the tree: only those who can see restricted notes see them marked, and only writers get New note
+  const { canSeeRestricted, canWrite } = useWorkspaceAccess()
   const type = workspaces.find((w) => w.id === currentWorkspaceId)?.type ?? 'personal'
 
   const item = (entry: PaletteEntry): CommandItem => {
@@ -92,6 +91,7 @@ export function WorkspacePalette({
     places: workspacePlaces(currentWorkspaceId, type),
     workspaces,
     currentWorkspaceId,
+    canCreate: canWrite,
   }).map((group) => ({ id: group.id, title: group.title, items: group.entries.map(item) }))
 
   return (

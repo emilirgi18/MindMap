@@ -1226,3 +1226,48 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - **The restricted switch:** a refusal kept; nobody told; not shown at once; the mark or the switch shown to everyone.
   - **The title:** a stored title saved again; a saved title not kept; saves out of order; a failure stopping the rest; a refusal shown as saved; nobody told; the page's title ignored. In the field: no delay; not unsaved while typing; a timer kept by a blur or by typing; a blur not saving; edits overwritten by the page; the page's title not shown or not stored; focus ignored; a stale status callback; nobody told.
   - **The palette:** reading while closed; never reading; the read ignored; a new layout render ignored; opening untracked.
+
+## DL-T27 The viewer's read-only interface, the invite role and the members role menu: done (2027-01-02)
+- **`src/lib/data/access.ts`:** `WorkspaceAccess { canWrite, canSeeRestricted, canInvite, canManageMembers }`, and `READ_ONLY` with every flag false. Shared with client components, so it imports nothing.
+- **`src/server/services/access.ts`:** `workspaceAccessOf(r)`. Each flag is `r.can()`'s answer, so the rules stay in one place:
+  - `canWrite`: `note.create` (the same writers as `folder.write`, `board.write` and `image.upload`);
+  - `canSeeRestricted`: `note.view` of a restricted note;
+  - `canInvite`: `invite.manage`;
+  - `canManageMembers`: `member.manage`, asked about an editor who isn't the actor.
+- **`src/components/shell/workspaceAccess.tsx`:** `WorkspaceAccessProvider` and `useWorkspaceAccess()`. Outside a provider, a screen is read-only.
+- **The workspace layout** reads the flags with the tree in one `pageRead` and puts the provider around the shell. The sidebar, the tree and the palette no longer take `currentRole`; they read `canSeeRestricted` and `canWrite`.
+- **For someone who can't write (a viewer):**
+  - **The tree** has no New folder or New note, and no row menus (move, rename, delete, new inside).
+  - **The palette** offers no New note (`paletteGroups` takes `canCreate`). Neither does the home page's empty state: the page asks `note.create` itself.
+  - **The board** has no Add column, column menus, drags or menu moves. **The timeline's** rows don't move. Neither empty state says how to fill it.
+  - **The note:** the editor is read-only (`editable: Boolean(collab) && canEdit`, with `canEdit` in `useEditor`'s deps), and the toolbar (formatting and image upload) is gone. The title was already disabled. The board panel shows the note's column and timeline as text.
+  - **The tags and links panels** already had no controls for them (DL-T26's `canEdit`), and the restricted switch follows `canRestrict`.
+  - **Wikilinks** in a read-only editor find the note to link to, but save no link, change no text, and offer no button to make a missing note.
+- **The invite panel** has a Joins as choice (the kit's SegmentedControl): Editor, chosen first, or Viewer. `createInvite(ws, role)` sends it, and each open link says the role it gives.
+- **The members list** offers Admin, Editor and Viewer (`ASSIGNABLE_ROLES`), and several members can be admins.
+  - The members page takes `canInvite` and `canManage` from `workspaceAccessOf`. `canManage` replaces `isOwner`, which was a role comparison.
+  - The owner's note about one admin at a time is now what each role may do.
+- **Boundaries:** the members page and the invite panel no longer use the old role words, so they are off the copy list, which is now empty. Still listed: supabase 3, server-only 5.
+- **Changes from the plan:**
+  - **No `role` in the context:** the flags are all a screen needs, and without the role no screen can compare role names.
+  - **The editor is editable when the member can write.** The plan's `editable: !canWrite` had it the wrong way round.
+  - **The note's screen keeps the page's `canEdit`** (`note.edit` with the note's restricted flag) rather than the layout's `canWrite`. The board panel takes it as a prop.
+  - **Wikilinks for viewers,** not in the plan: without it, a viewer's tab would try to save links and offer to make notes.
+- **Not covered by tests:** `NoteView` has none (TipTap and the collab provider). Its read-only editor and hidden toolbar are checked only by reading the code, and the production viewer check (spec §13) covers them.
+- **Tests (25 new):**
+  - New files: `InvitePanel` 5, `MembersView` 3, `workspaceAccess` 2.
+  - Added cases:
+    - the layout's access for the owner, an admin, an editor, a viewer, a personal workspace's owner, and a viewer elsewhere;
+    - the home page for a reader, and the members page's `canManage`, invite roles and the owner's note;
+    - the tree 3, the palette 1 and `paletteGroups` 1, the board 3, the timeline 2, the board panel 1, the wikilinks 3.
+  - The view tests wrap views in `withAccess`, with `EDITOR_ACCESS` and `OWNER_ACCESS` from `testing/views.ts`.
+- **Checks:** 1462 passed and 1 skipped (107 files); typecheck 0 errors; boundaries 312 files; build exit 0; `git diff --check` clean.
+- **Deliberate breaks:** all 46 caught, after one fix. The first run missed the owner's row getting a role menu: the only test was viewed by the owner, whose row is also theirs. A test viewed by someone else covers it.
+  - **The flags:** everyone writing or inviting; writing checked as viewing; restricted notes for all; managing oneself, or managing checked as inviting; `READ_ONLY` writing; the context's default writing; the provider dropping its access; the layout changing it.
+  - **The tree and the palette:** row menus or New buttons for everyone; restricted notes marked for everyone; New note for everyone, or `canCreate` ignored.
+  - **The board and the timeline:** Add column, card or column moves, the drag hold, column menus or the empty-state help for everyone; a writer losing moves; timeline rows moving for everyone, or its help shown to all.
+  - **The board panel:** controls for everyone; the column unnamed; the timeline words swapped.
+  - **The wikilinks:** always editable; a read-only editor saving; a found note not shown; the make button for readers.
+  - **The invites:** the role not sent; Viewer chosen first; any role kept; a row without its role; the roles reversed; the page losing an invite's role.
+  - **The members:** no Viewer; rows or the list editable by everyone; the owner's row editable; managing checked as inviting; the owner's note shown to inviters.
+  - **The home page:** New note for everyone.
