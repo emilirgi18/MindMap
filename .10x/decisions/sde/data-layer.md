@@ -1528,3 +1528,10 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
   - `Board.test.ts` now checks that nothing is logged, for a viewer and for an editor. It fails on `4888a92`'s board.
   - Checks: types clean, boundaries pass, Vitest 1568 passed with no drag warning in the suite.
   - Not in CI yet, and not rechecked in the browser: the real board renders in the jsdom test.
+
+## DL-T34: the export leaves out Better Auth's secrets (S-DL-1)
+- This closes DL-T31's note 4, "`export:live` after the cut-over would copy secrets".
+- `src/server/db/liveExport.ts` now has `OMITTED_TABLES` (`public.session`, `public.verification`) and `OMITTED_COLUMNS` (`public.account`: `access_token`, `refresh_token`, `id_token`, `password`). `readExport` leaves those tables out of the data and the counts, so the file, the snapshot and the replay still agree. After a restore everyone signs in again, and the account rows still link each Google account to its profile.
+- `liveExport.test.ts` has a new test, "readExport after the cut-over". It runs the real `0002_expand` on a replay, with a session, an account holding tokens and a password, and a verification row. It fails on the old code.
+- Checks: types clean, boundaries pass, Vitest 1569 passed and 1 skipped (117 files).
+- The rest of the review is in `decisions/security/data-layer.md`. S-DL-2 (the token's life) and S-DL-3 (the name's length) wait on the user.

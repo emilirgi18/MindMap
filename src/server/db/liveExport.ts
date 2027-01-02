@@ -8,9 +8,9 @@ import { isSupabase } from './migrateOps.ts'
 import { inReadOnlySnapshot } from './readOnly.ts'
 import { describeError } from './scriptOutput.ts'
 
-// The backup before the cut-over (spec §10, DL-T29): every table in public,
-// and of Supabase Auth only the columns the account import (DL-T30) needs,
-// read in one read-only snapshot and written as gzip JSON.
+// The backup before the cut-over (spec §10, DL-T29): every table in public
+// but Better Auth's secrets, and of Supabase Auth only the columns the account
+// import (DL-T30) needs, read in one read-only snapshot and written as gzip JSON.
 //
 // The file holds member data (emails, names, note text), so it goes to a
 // folder the user picks outside any git repository, with file mode 600, and
@@ -24,6 +24,18 @@ export const EXPORT_SUFFIX = '.json.gz'
 export const AUTH_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   'auth.users': ['id', 'email', 'raw_user_meta_data'],
   'auth.identities': ['user_id', 'provider', 'provider_id', 'identity_data'],
+}
+
+/**
+ * Better Auth's secrets, never in a backup (DL-T34): session tokens, sign-in
+ * state, and the Google tokens and any password on each account. Before the
+ * cut-over these tables are empty or hold ids only; after it they hold live
+ * tokens. A restore signs everyone out, and the account rows still say whose
+ * Google account is whose.
+ */
+export const OMITTED_TABLES: readonly string[] = ['public.session', 'public.verification']
+export const OMITTED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  'public.account': ['access_token', 'refresh_token', 'id_token', 'password'],
 }
 
 export interface ExportedTable {
@@ -67,7 +79,7 @@ async function columnsOf(db: Kysely<any>, schema: string, name: string) {
 }
 
 /**
- * Every table in public and the auth columns, with each table's row count,
+ * Every table in public but OMITTED_TABLES, and the auth columns, with each table's row count,
  * from one read-only snapshot. The counts come from `count(*)` in the same
  * snapshot, and must match the rows read.
  */
@@ -78,7 +90,7 @@ export async function readExport(db: Kysely<any>, now: Date = new Date()): Promi
       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
       order by 1`.execute(trx)
     const wanted: [string, readonly string[] | null][] = [
-      ...publicTables.map((t): [string, null] => [`public.${t.name}`, null]),
+      ...publicTables.map((t): [string, null] => [`public.${t.name}`, null]).filter(([name]) => !OMITTED_TABLES.includes(name)),
       ...Object.entries(AUTH_COLUMNS),
     ]
 
@@ -86,7 +98,8 @@ export async function readExport(db: Kysely<any>, now: Date = new Date()): Promi
     const counts: Record<string, number> = {}
     for (const [name, only] of wanted) {
       const [schema, rel] = name.split('.')
-      const columns = only ?? (await columnsOf(trx, schema, rel)).map((c) => c.name)
+      const omitted = OMITTED_COLUMNS[name] ?? []
+      const columns = only ?? (await columnsOf(trx, schema, rel)).map((c) => c.name).filter((c) => !omitted.includes(c))
       const picked = sql`select ${sql.join(columns.map((c) => sql.ref(c)))} from ${table(name)}`
       const { rows } = await sql<{ row: Record<string, unknown> }>`select to_jsonb(t) as "row" from (${picked}) t`.execute(trx)
       const { rows: counted } = await sql<{ n: number }>`select count(*)::int as n from ${table(name)}`.execute(trx)

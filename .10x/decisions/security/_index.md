@@ -8,3 +8,5 @@
 - Active: [editor-deps](editor-deps.md) (production audit at 0; branch `editor-deps`)
 - Active: [leave-flush-fix](leave-flush-fix.md) (ADR-006: no blockers; merges only for users who can already save the note)
 - Active: [private-images](private-images.md) (ADR-007: no blockers; S-R1-1 closes when 000014 is applied after the deploy)
+- Active: [data-layer](data-layer.md) (ADR-008, DL-T34: no blockers for the cut-over. S-DL-1, the export copying Better Auth's secrets, is fixed. S-DL-2, a collab token lasting 1 hour after someone loses access, and S-DL-3, names of any length, wait on the user. Several LOWs go to DL-T35 and DL-T36)
+- From the data-layer switch on (ADR-008): `anon` and `authenticated` hold no grant, policy or function in `public`, and none on storage. A collab token is a full `authenticated` JWT, so any grant or policy added for those roles is open to every signed-in user. Approval, membership and role are read from the database on every scope, not from the session cookie, and RLS no longer takes part.

@@ -17,6 +17,9 @@ import {
   writeExportFile,
   type LiveExport,
 } from './liveExport'
+import { withBaselineMarked, withSupabaseSteps } from './migrateOps'
+import { createMigrator } from './migrator'
+import { migrations } from './migrations'
 import { openSupabaseReplay, type SupabaseReplay } from './testing/supabase'
 import { testId } from './testing/rows'
 
@@ -138,6 +141,41 @@ describe('readExport', () => {
     expect(note).toMatchObject({ body: 'line one\nline two\ttab', dm_only: true, yjs_version: 3 })
     expect(String(note?.updated_at)).toContain('10:00:00.123456')
   })
+})
+
+describe('readExport after the cut-over (DL-T34)', () => {
+  it("leaves out Better Auth's secrets: sessions, sign-in state, and each account's tokens and password", async () => {
+    const r = await openSupabaseReplay()
+    try {
+      const migrator = createMigrator(r.db, await withSupabaseSteps(await withBaselineMarked(r.db, migrations), r.root))
+      const { error } = await migrator.migrateTo('0002_expand')
+      if (error) throw error
+      const user = testId('x-signed-in')
+      const stamp = "'2027-01-02 12:00:00+00'"
+      await r.exec(`
+        insert into auth.users (id, email) values ('${user}', 'signed-in@example.test');
+        insert into public.session (id, expires_at, token, created_at, updated_at, user_id)
+          values ('${testId('x-session')}', ${stamp}, 'secret-session-token', ${stamp}, ${stamp}, '${user}');
+        insert into public.account (id, account_id, provider_id, user_id, access_token, refresh_token, id_token, password, scope, created_at, updated_at)
+          values ('${testId('x-account')}', 'google-sub-1', 'google', '${user}', 'secret-access', 'secret-refresh', 'secret-id-token', 'secret-password', 'openid email', ${stamp}, ${stamp});
+        insert into public.verification (id, identifier, value, expires_at, created_at, updated_at)
+          values ('${testId('x-verification')}', 'oauth-state', 'secret-state', ${stamp}, ${stamp}, ${stamp});
+      `)
+
+      const { data, counts } = await readExport(r.db)
+      expect(Object.keys(data.tables)).not.toContain('public.session')
+      expect(Object.keys(data.tables)).not.toContain('public.verification')
+      expect(Object.keys(counts)).not.toContain('public.session')
+      const account = data.tables['public.account']
+      expect(account.columns).toEqual(['id', 'account_id', 'provider_id', 'user_id', 'access_token_expires_at', 'refresh_token_expires_at', 'scope', 'created_at', 'updated_at'])
+      expect(account.rows).toEqual([expect.objectContaining({ account_id: 'google-sub-1', provider_id: 'google', user_id: user })])
+      expect(counts['public.account']).toBe(1)
+      // Nowhere in the file, under any name.
+      expect(Buffer.from(JSON.stringify(data)).toString()).not.toMatch(/secret-/)
+    } finally {
+      await r.close()
+    }
+  }, 120_000)
 })
 
 describe('encodeExport and decodeExport', () => {
