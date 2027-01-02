@@ -1,7 +1,9 @@
 import 'server-only'
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 import type { Kysely } from 'kysely'
+import { parseName, PERSON_NAME_MAX } from '@/lib/data/names'
 import { dialectOf, getDb, type Database } from '@/server/db'
 import { newId } from '@/server/db/values'
 import { logUnexpected } from '@/server/errors'
@@ -36,6 +38,34 @@ function log(level: 'debug' | 'info' | 'warn' | 'error', message: string, ...arg
   if (level !== 'warn' && level !== 'error') return
   console.error(`[auth] ${level}: ${message}`)
   for (const arg of args) if (arg instanceof Error) logUnexpected('[auth]', arg)
+}
+
+/** The longest profile picture address a user may set. The app doesn't show it today. */
+export const IMAGE_URL_MAX = 2048
+
+const refuse = (message: string) => APIError.fromStatus('BAD_REQUEST', { message })
+
+/**
+ * Checks a change to a user before Better Auth writes it (S-DL-3, DL-T34).
+ * Better Auth's own /api/auth/update-user takes any JSON for `name` and
+ * `image`, and co-members see the name. A name must be 1 to PERSON_NAME_MAX
+ * characters with no control characters, and it is stored trimmed. An image
+ * must be an https address of at most IMAGE_URL_MAX characters, or null.
+ * Fields the change doesn't touch (Better Auth's own updates, such as
+ * `emailVerified`) pass as they are.
+ */
+export function checkUserUpdate(data: Record<string, unknown>): { data: Record<string, unknown> } {
+  const checked = { ...data }
+  if (data.name !== undefined) {
+    const name = parseName(data.name, PERSON_NAME_MAX)
+    if (name === null) throw refuse(`A name is 1 to ${PERSON_NAME_MAX} characters.`)
+    checked.name = name
+  }
+  if (data.image !== undefined && data.image !== null) {
+    const ok = typeof data.image === 'string' && data.image.length <= IMAGE_URL_MAX && /^https:\/\//i.test(data.image)
+    if (!ok) throw refuse('A picture is an https address.')
+  }
+  return { data: checked }
 }
 
 export function authOptions(config: AuthConfig) {
@@ -88,6 +118,9 @@ export function authOptions(config: AuthConfig) {
     },
     databaseHooks: {
       user: {
+        update: {
+          before: async (data) => checkUserUpdate(data),
+        },
         create: {
           // Runs once Better Auth's own transaction has committed (DL-T2). A
           // failure doesn't undo the sign-up: the home page makes the

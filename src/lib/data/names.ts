@@ -11,6 +11,8 @@ export const WORKSPACE_NAME_MAX = 80
 export const COLUMN_NAME_MAX = 60
 /** The tags column is varchar(100) on MySQL. */
 export const TAG_NAME_MAX = 100
+/** A person's own name, as Better Auth's update-user may set it (S-DL-3). Like a workspace's. */
+export const PERSON_NAME_MAX = 80
 export const DEFAULT_NOTE_TITLE = 'Untitled'
 export const DEFAULT_FOLDER_NAME = 'New folder'
 /** Everyone's own workspace, made at sign-up, as today's trigger names it. */

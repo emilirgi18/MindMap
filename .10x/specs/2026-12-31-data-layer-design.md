@@ -127,12 +127,12 @@ Conventions:
 ## 6. Realtime tokens for Yjs
 - **The token route:**
   - `GET /api/realtime/token?note=<noteId>` checks that the user can view the note (otherwise 404).
-  - It signs an HS256 JWT with `SUPABASE_JWT_SECRET`, valid for 1 hour. The claims are `role: 'authenticated'`, `sub` (the user id), `exp`, and `collab: { read: ['collab:<noteId>'], write: [...] }`. `write` holds the topic only when the user can edit the note.
+  - It signs an HS256 JWT with `SUPABASE_JWT_SECRET`, valid for 10 minutes (1 hour until DL-T34's S-DL-2: nothing can revoke a token, so its life is how long someone who loses access can still use it). The claims are `role: 'authenticated'`, `sub` (the user id), `exp`, and `collab: { read: ['collab:<noteId>'], write: [...] }`. `write` holds the topic only when the user can edit the note.
   - The project's anon key is a legacy JWT, so the project still has a legacy JWT secret.
 - **Channel policies:** new `realtime.messages` policies for `authenticated` allow receiving when the channel's topic is in `collab.read`, and sending when it is in `collab.write`. They read no app tables. A viewer receives edits live but can't send any.
 - **The browser:**
   - `transport.supabase.ts` calls `supabase.realtime.setAuth(token)` before joining.
-  - It renews the token 10 minutes before expiry, and fetches a new one if a join is refused.
+  - It renews the token 3 minutes before expiry (10 minutes until DL-T34), and fetches a new one if a join is refused.
 - **Spike first (planning's first task):** prove on the live project that Realtime accepts a server-signed token on a private channel, and refuses a token without the topic.
   - If it fails, the build stops and the ADR picks a fallback with the user.
   - The fallbacks: Supabase third-party auth, a Yjs socket host, or keeping Supabase Auth only to mint Realtime tokens.

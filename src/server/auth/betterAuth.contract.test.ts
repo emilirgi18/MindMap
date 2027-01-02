@@ -85,6 +85,20 @@ for (const engine of testEngines()) {
       expect(fromDbBool((await profile(user.id)).approved)).toBe(false)
     })
 
+    it('keeps a name to 1–80 characters and a picture to an https address, through update-user (S-DL-3)', async () => {
+      const { user, headers } = await signUp('Kept')
+      for (const body of [{ name: 'n'.repeat(81) }, { name: 42 }, { name: '' }, { name: 'Tab\tName' }, { image: 'javascript:alert(1)' }]) {
+        const answer = await post('/update-user', body, headers)
+        expect(answer.status).toBe(400)
+      }
+      expect(await profile(user.id)).toMatchObject({ full_name: 'Kept', image: null })
+
+      expect((await post('/update-user', { name: `  ${'n'.repeat(80)}  ` }, headers)).status).toBe(200)
+      expect((await profile(user.id)).full_name).toBe('n'.repeat(80))
+      expect((await post('/update-user', { image: 'https://img.example/me.png' }, headers)).status).toBe(200)
+      expect((await profile(user.id)).image).toBe('https://img.example/me.png')
+    })
+
     it('has no email and password sign-up', async () => {
       const email = `nobody.${n++}@example.test`
       const response = await post('/sign-up/email', { email, password: 'a-long-enough-password', name: 'Nobody', approved: true })

@@ -93,7 +93,7 @@ browser ──► Supabase Storage (PUT to a signed upload URL only)
 | Two writes at once in one workspace | Last write wins for simple fields, as today | The revision row serializes commits per workspace; Yjs merges documents |
 | Session cookie cache stale (up to 5 min) | A sign-out elsewhere takes up to 5 min to apply | Approval and role are read from the database on every scope |
 | Client sends another workspace's ids | Nothing changes; 404 or `{ error }` | Every write matches `workspace_id` (S-R2-1) |
-| A user loses access while viewing | The next refetch answers 404; the view shows "not found" | A deliberate, small leak window of one poll |
+| A user loses access while viewing | The next refetch answers 404; the view shows "not found" | A deliberate, small leak window of one poll. On the live channel, a token they already hold keeps working until it ends: at most 10 minutes (S-DL-2, DL-T34; it was 1 hour) |
 
 ## Trade-offs accepted
 - **Polling** brings up to about 5 s of delay, and the revision reveals activity. In return there are no sockets and no Supabase dependency for events.

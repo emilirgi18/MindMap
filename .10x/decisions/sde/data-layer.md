@@ -1534,4 +1534,14 @@ Nothing live was changed. The checks of live were read-only and schema-only: cat
 - `src/server/db/liveExport.ts` now has `OMITTED_TABLES` (`public.session`, `public.verification`) and `OMITTED_COLUMNS` (`public.account`: `access_token`, `refresh_token`, `id_token`, `password`). `readExport` leaves those tables out of the data and the counts, so the file, the snapshot and the replay still agree. After a restore everyone signs in again, and the account rows still link each Google account to its profile.
 - `liveExport.test.ts` has a new test, "readExport after the cut-over". It runs the real `0002_expand` on a replay, with a session, an account holding tokens and a password, and a verification row. It fails on the old code.
 - Checks: types clean, boundaries pass, Vitest 1569 passed and 1 skipped (117 files).
-- The rest of the review is in `decisions/security/data-layer.md`. S-DL-2 (the token's life) and S-DL-3 (the name's length) wait on the user.
+- The rest of the review is in `decisions/security/data-layer.md`.
+
+## DL-T34: a 10-minute collab token, and checked names (S-DL-2, S-DL-3; the user: "Fix them here")
+- **S-DL-2:**
+  - `COLLAB_TOKEN_SECONDS` is 600 (it was 3600), and the browser's `RENEW_BEFORE_MS` is 3 minutes (it was 10). A token can't be revoked, so its life is how long someone who loses access keeps the live channel. An editor could keep sending there.
+  - `realtimeToken.supabase.test.ts` checks the pair together: at most 10 minutes, a margin of at least four heartbeats, and at least 5 minutes between requests.
+  - The spec's §6 and the architect's failure table say 10 minutes now. ADR-008 still says an hour, as accepted.
+- **S-DL-3:**
+  - `checkUserUpdate` (`src/server/auth/betterAuth.ts`) is Better Auth's `user.update.before` hook.
+  - A name is `parseName(…, PERSON_NAME_MAX)`: 1 to 80 characters with no control characters, stored trimmed. A picture is an https address of at most 2048 characters, or null. Anything else gets Better Auth's 400.
+  - Unit tests are in `betterAuth.test.ts`. A contract test through `/api/auth/update-user` fails without the hook.

@@ -8,8 +8,14 @@ import { createHmac } from 'node:crypto'
 // receive, `write` to send (the "collab: claim" policies in 000015). The
 // policies read no app tables, so the token is the whole grant.
 
-/** A token lasts an hour. The browser renews it 10 minutes before the end. */
-export const COLLAB_TOKEN_SECONDS = 3600
+/**
+ * A token lasts 10 minutes, and the browser renews it 3 minutes before the
+ * end. Nothing can revoke a token once it's signed, so this is how long
+ * someone who loses access to a note can still receive on its channel, and an
+ * editor still send (S-DL-2, DL-T34; ADR-008 had an hour). Each renewal
+ * checks access again.
+ */
+export const COLLAB_TOKEN_SECONDS = 600
 
 export interface CollabGrant {
   readonly userId: string

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CollabTokenSource, fetchCollabToken, RENEW_BEFORE_MS, type CollabToken } from './realtimeToken'
 
-const HOUR = 60 * 60 * 1000
+/** A token's life, as the server signs it (COLLAB_TOKEN_SECONDS). */
+const LIFE = 10 * 60 * 1000
 
 function source(start = 1_000_000) {
   let clock = start
@@ -9,7 +10,7 @@ function source(start = 1_000_000) {
   let n = 0
   const fetchToken = vi.fn(async (ids: readonly string[]): Promise<CollabToken> => {
     calls.push([...ids])
-    return { token: `token-${++n}`, expiresAt: clock + HOUR }
+    return { token: `token-${++n}`, expiresAt: clock + LIFE }
   })
   const tokens = new CollabTokenSource(fetchToken, () => clock)
   return { tokens, calls, fetchToken, advance: (ms: number) => (clock += ms) }
@@ -22,11 +23,12 @@ describe('CollabTokenSource', () => {
     expect(calls).toEqual([])
   })
 
-  it('fetches once for the open notes, then answers from the cache until 10 minutes before the end', async () => {
+  it('fetches once for the open notes, then answers from the cache until 3 minutes before the end', async () => {
     const { tokens, calls, advance } = source()
     tokens.add('a')
     expect(await tokens.get()).toBe('token-1')
-    advance(HOUR - RENEW_BEFORE_MS - 1)
+    expect(RENEW_BEFORE_MS).toBe(3 * 60 * 1000)
+    advance(LIFE - RENEW_BEFORE_MS - 1)
     expect(await tokens.get()).toBe('token-1')
     advance(1)
     expect(await tokens.get()).toBe('token-2')
@@ -83,7 +85,7 @@ describe('CollabTokenSource', () => {
     tokens.invalidate()
     const inFlight = tokens.get()
     tokens.invalidate()
-    release({ token: 'stale', expiresAt: Date.now() + HOUR })
+    release({ token: 'stale', expiresAt: Date.now() + LIFE })
     expect(await inFlight).toBe('stale')
     expect(await tokens.get()).toBe('token-3')
     expect(fetchToken).toHaveBeenCalledTimes(4)

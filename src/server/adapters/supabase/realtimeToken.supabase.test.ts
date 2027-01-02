@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { RENEW_BEFORE_MS } from '@/lib/collab/realtimeToken'
 import { COLLAB_TOKEN_SECONDS, readRealtimeConfig, RealtimeConfigError, signCollabToken } from './realtimeToken.supabase'
 
 const SECRET = 'a-jwt-secret-that-is-only-for-these-tests'
@@ -20,7 +21,7 @@ describe('signCollabToken', () => {
     expect(signature).not.toBe(createHmac('sha256', 'another-secret-entirely-for-the-test').update(`${header}.${payload}`).digest('base64url'))
   })
 
-  it('carries the user, the authenticated role, an hour’s life and the exact topics, writing only what it reads', () => {
+  it('carries the user, the authenticated role, a 10-minute life and the exact topics, writing only what it reads', () => {
     const iat = Math.floor(now.getTime() / 1000)
     expect(decode(payload)).toEqual({
       sub: 'u1',
@@ -30,8 +31,18 @@ describe('signCollabToken', () => {
       exp: iat + COLLAB_TOKEN_SECONDS,
       collab: { read: ['collab:a', 'collab:b'], write: ['collab:a'] },
     })
-    expect(COLLAB_TOKEN_SECONDS).toBe(3600)
-    expect(expiresAt).toBe((iat + 3600) * 1000)
+    expect(COLLAB_TOKEN_SECONDS).toBe(600)
+    expect(expiresAt).toBe((iat + 600) * 1000)
+  })
+
+  it('lives long enough for the browser to renew it in time, and no longer (S-DL-2)', () => {
+    const life = COLLAB_TOKEN_SECONDS * 1000
+    // Someone who loses access keeps a token this long at most: it can't be revoked.
+    expect(life).toBeLessThanOrEqual(10 * 60 * 1000)
+    // The browser renews with room for four 25-second heartbeats to retry first...
+    expect(RENEW_BEFORE_MS).toBeGreaterThanOrEqual(4 * 25_000)
+    // ...and uses most of each token, so a page asks at most every 5 minutes.
+    expect(life - RENEW_BEFORE_MS).toBeGreaterThanOrEqual(5 * 60 * 1000)
   })
 })
 

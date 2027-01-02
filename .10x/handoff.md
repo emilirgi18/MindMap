@@ -1,12 +1,12 @@
 # Handoff
 
-**From:** Security (`data-layer` DL-T34, 2027-01-02) → **To:** the user (two fixes to decide), then DevOps and SDE (DL-T35, the cut-over)
+**From:** Security (`data-layer` DL-T34, 2027-01-02) → **To:** DevOps and SDE (DL-T35, the cut-over)
 
 - **Verdict: no blockers for the cut-over** (`reviews/2027-01-02-data-layer-security-review.md`; threat model and findings in `decisions/security/data-layer.md`).
 - **Fixed here, S-DL-1 (MEDIUM):** `export:live` left nothing out, so an export after the cut-over would have held live session tokens, sign-in state and Google tokens. It now leaves out `session`, `verification`, and `account`'s token and password columns (`src/server/db/liveExport.ts`). The new test, on a replay after the real expand, fails on the old code.
-- **Waiting on the user:**
-  - **S-DL-2 (MEDIUM):** a collab token lasts 1 hour and can't be revoked. An editor who is removed or made a viewer can keep sending edits on the notes they hold tokens for until it ends, and the others' clients save them. Proposed: a 10-minute token renewed 3 minutes before the end. ADR-008 says 1 hour. Decide before the deploy.
-  - **S-DL-3 (LOW):** Better Auth's `/api/auth/update-user` accepts a name of any length. Proposed: a `user.update.before` hook that refuses names over 80 characters.
+- **Fixed on the user's go-ahead ("Fix them here"):**
+  - **S-DL-2 (MEDIUM):** a collab token can't be revoked. It lasted an hour, so an editor who was removed or made a viewer could keep sending edits until it ended, and the others' clients saved them. It now lasts 10 minutes and is renewed 3 minutes before the end. The spec and the architect's failure table say so; ADR-008 still says an hour.
+  - **S-DL-3 (LOW):** Better Auth's `/api/auth/update-user` took a name of any length, and any value as a picture. Its update hook now allows names of 1 to 80 characters, stored trimmed, and pictures only as https addresses.
 - **For DL-T35:** `BETTER_AUTH_URL` must be the https production origin (secure cookies, the trusted origin).
 - **For DL-T36:**
   - S-DL-5: revoke Supabase's default function grants for `anon` and `authenticated` (`000017`).
@@ -15,7 +15,7 @@
   - O-1: a wikilink's stored address isn't checked;
   - O-2: images from any site, and no CSP;
   - O-3: no size limit on the bucket.
-- **Gates:** types clean; boundaries pass; Vitest 1569 passed (1 new); `npm audit --omit=dev` 0.
+- **Gates:** types clean; boundaries pass; Vitest 1576 passed (8 new); `npm audit --omit=dev` 0.
 - **Still waiting on the user** (from DL-T32):
   - the production Google redirect URI and the five Vercel variables;
   - DL-T16's local Google values;

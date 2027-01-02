@@ -2,7 +2,9 @@
 // has open, from GET /api/realtime/token. The Realtime client asks for it
 // through its accessToken callback on connect, before each join and on every
 // heartbeat, so it gets the cached token nearly always, and a new one once
-// the notes change or the token is within 10 minutes of its end.
+// the notes change or the token is within 3 minutes of its end. A token lasts
+// 10 minutes (COLLAB_TOKEN_SECONDS on the server), so a page asks about every
+// 7 minutes, and the server checks access each time.
 
 export interface CollabToken {
   token: string
@@ -10,8 +12,12 @@ export interface CollabToken {
   expiresAt: number
 }
 
-/** Renew this long before the end, so the server never closes a channel at expiry. */
-export const RENEW_BEFORE_MS = 10 * 60 * 1000
+/**
+ * Renew this long before the end, so the server never closes a channel at
+ * expiry. It leaves room for several heartbeats (25 s) to retry a failed
+ * request first.
+ */
+export const RENEW_BEFORE_MS = 3 * 60 * 1000
 /** The token route takes at most this many notes. */
 export const TOKEN_MAX_NOTES = 5
 
