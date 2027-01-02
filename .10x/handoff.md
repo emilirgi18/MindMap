@@ -16,8 +16,10 @@
   node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=<the main checkout>/.env.local scripts/access-check.ts --before --out <the user's folder>/access-before-YYYY-MM-DD.json.gz
   ```
 
+- **On live (2027-01-02, read-only, with the user's go-ahead):**
+  - **The import's dry run:** 9 Google identities, 9 account rows to add, no problems.
+  - **A trial before list** worked: live lets `postgres` act as `authenticated`. It found 9 users, with 579 readable and 579 editable user-note pairs, in `~/Backups/mindmap/access-before-trial-2027-01-02.json.gz` (mode 600). The old rules applied by hand to the export give the same notes for all 9 users.
 - **Waiting on the user:**
-  - **Optional, read-only [go-ahead each]:** the import's dry run on live (expected: 9 identities, 9 rows to add, nothing to look at), and a trial before list. The trial shows whether live lets `postgres` act as `authenticated`, and that live's `auth.uid()` reads the claims as the stub's does.
   - **Optional:** whether the Supabase plan keeps backups of its own, and when (spec §10 notes their time).
   - **DL-T16's Google round trip:** the Google client id and secret in the worktree's `.env.local`, and the localhost redirect URI on the OAuth client.
 - **Not run yet:** CI for DL-T10 to DL-T30 (Postgres 17 and MySQL 8.4 for DL-T10 to DL-T23, and the notes contract tests). That needs the next push [go-ahead].
@@ -27,7 +29,7 @@
   - whether any live workspace name is longer than 80 characters (DL-T14) [go-ahead for a read-only count].
 - **DL-T31 next** (`decisions/engineering-manager/data-layer.md`, `senior-engineer/data-layer.md`): `scripts/rehearse-cutover.ts` on PGlite from the export. Drift fix, baseline, expand, import, before list, switch, import again, after list, compare, reverse switch and compare again, stopping at the first difference. Record the run in `decisions/qa/data-layer.md`.
 - **On GitHub:** everything up to `60777c9`. The DL-T9 record and DL-T10 to DL-T30 are local commits.
-- **Nothing live changed.**
+- **Nothing live changed:** both live runs were read-only.
 
 ## Earlier: DL-T29 (2027-01-02)
 
